@@ -1,0 +1,338 @@
+@font-face {
+  font-family: 'Branden Raulner';
+  src: url('/fonts/BrandenRaulner-Regular.woff2') format('woff2'),
+       url('/fonts/BrandenRaulner-Regular.woff') format('woff');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+.printOverlay {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background-color: rgba(0, 0, 0, 0.5);
+    padding: 20px;
+    min-height: 100vh;
+}
+
+/* --- A4 Page Styles --- */
+.a4Page {
+    width: 21cm;
+    min-height: 29.7cm;
+    padding: 1.5cm;
+    margin: 1cm auto;
+    background-color: white;
+    box-shadow: 0 0 0.5cm rgba(0, 0, 0, 0.3);
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 10pt;
+    line-height: 1.4;
+    color: #000000;
+
+    /* --- FIX STEP 1: Make the page itself a flex container --- */
+    display: flex;
+    flex-direction: column;
+}
+
+.invoiceWrapper {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+
+    /* --- FIX STEP 2: Make the wrapper grow to fill the page --- */
+    flex-grow: 1;
+}
+
+.mainContent {
+    flex: 1; /* This remains correct, it allows the content to grow */
+}
+
+/* --- Header Section --- */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #eee;
+}
+
+.logoContainer {
+    flex-shrink: 0;
+    margin-right: 20px;
+}
+
+.companyLogo {
+    max-width: 180px;
+    height: auto;
+}
+
+.companyDetails {
+    text-align: right;
+    flex-grow: 1;
+    /* --- FONT CHANGE: Apply the custom font here --- */
+    font-family: 'Branden Raulner', sans-serif; /* Use the imported font with a fallback */
+}
+
+.companyNameGroup {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin-bottom: 8px;
+}
+
+.companyNameText {
+    margin: 0;
+    margin-left: 8px;
+    /* --- FONT CHANGE: Adjust font size if needed for the new font --- */
+    font-size: 14pt; /* Make the name stand out */
+}
+
+.companyDetailGroup {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin-bottom: 4px;
+}
+
+.companyDetailText {
+    margin: 0;
+    margin-left: 8px;
+    /* --- FONT CHANGE: Adjust font size if needed for the new font --- */
+    font-size: 10pt;
+}
+
+.icon {
+    color: #555;
+}
+
+/* --- Invoice Title --- */
+.title {
+    text-align: center;
+    font-size: 24pt;
+    font-weight: bold;
+    margin: 20px 0;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+}
+
+/* --- Invoice Meta Grid Section --- */
+.invoiceMetaGrid {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 25px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #eee;
+}
+
+.customerdetailSection, .invoicedetailSection {
+    flex: 1;
+}
+
+.customerdetailItem, .invoicedetailItem {
+    display: flex;
+    margin-bottom: 6px;
+    align-items: flex-start;
+}
+
+.customerdetailItem label, .invoicedetailItem label {
+    font-weight: bold;
+    min-width: 100px;
+    margin-right: 10px;
+}
+
+/* --- Items Table --- */
+.itemsTable {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    font-size: 10pt;
+}
+
+.itemsTable th, .itemsTable td {
+    border: 1px solid #ddd;
+    padding: 8px 10px;
+    text-align: left;
+}
+
+.itemsTable thead th {
+    background-color: #f5f5f5;
+    font-weight: bold;
+}
+
+.itemsTable tfoot .totalRow td {
+    font-weight: bold;
+    background-color: #f9f9f9;
+}
+
+.textRight {
+    text-align: right !important;
+}
+
+/* --- Footer Grid --- */
+.footerGrid {
+    display: flex;
+    justify-content: space-between;
+    margin: 20px 0;
+}
+
+.leftFooter {
+    width: 60%;
+}
+
+.inWords {
+    padding: 8px;
+    border: 1px solid #ddd;
+    margin-bottom: 15px;
+    font-style: italic;
+    background-color: #f9f9f9;
+}
+
+.paymentDetailsGrid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+
+.paymentDetailItem {
+    padding: 8px;
+    border: 1px solid #ddd;
+}
+
+.totals {
+    width: 35%;
+}
+
+.summaryRow {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px;
+    border-bottom: 1px solid #eee;
+}
+
+.highlightRow {
+    background-color: #fdeaec;
+    color: #721c24;
+    padding: 8px;
+    border-radius: 4px;
+    font-weight: bold;
+}
+
+/* --- Comments Section --- */
+.commentsSection {
+    margin: 20px 0;
+    padding-top: 15px;
+    border-top: 1px solid #eee;
+}
+
+.commentsTitle {
+    font-weight: bold;
+    margin-bottom: 8px;
+}
+
+.commentsBox {
+    border: 1px solid #ddd;
+    padding: 10px;
+    min-height: 60px;
+    background-color: #f9f9f9;
+}
+
+/* --- Print Footer Section (Signatures) --- */
+.printFooter {
+    margin-top: auto; /* This will now work correctly */
+    padding-top: 40px;
+    border-top: 1px solid #ddd;
+}
+
+.signatures {
+    display: flex;
+    justify-content: space-between;
+}
+
+.signatureBox {
+    text-align: center;
+    width: 30%;
+}
+
+.signatureLine {
+    border-bottom: 1px solid #000;
+    height: 40px;
+    margin-bottom: 5px;
+}
+
+.signatureTitle {
+    font-size: 10pt;
+    font-weight: bold;
+}
+
+/* ==========================================================================
+   PRINT STYLES
+   ========================================================================== */
+@media print {
+    :global(.no-print) {
+        display: none !important;
+    }
+
+    body {
+        background: white;
+    }
+
+    .printOverlay {
+        position: static;
+        padding: 0;
+        margin: 0;
+        background-color: transparent;
+        box-shadow: none;
+        min-height: auto;
+    }
+
+    .a4Page {
+        width: 100%;
+        min-height: auto;
+        padding: 0;
+        margin: 0;
+        box-shadow: none;
+        border: none;
+    }
+
+    .itemsTable thead th,
+    .itemsTable tfoot .totalRow td,
+    .highlightRow,
+    .inWords {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .commentsBox {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .itemsTable thead th { background-color: #f5f5f5 !important; }
+    .commentsBox { background-color: #f9f9f9 !important; }
+
+
+    .header,
+    .invoiceMetaGrid,
+    .itemsTable,
+    .commentsSection,
+    .footerGrid,
+    .printFooter,
+    .signatures {
+        page-break-inside: avoid;
+    }
+
+    .title { font-size: 20pt; }
+    .companyNameText { font-size: 14pt; }
+    .a4Page, .itemsTable, .companyDetailText { font-size: 10pt; }
+    .companyLogo { max-width: 180px !important; }
+}
+
+/* ==========================================================================
+   Global styles for managing the on-screen preview state
+   ========================================================================== */
+:global(body.print-preview-active) {
+    overflow: hidden;
+}
+
+:global(.print-preview-active) > *:not([class*="printOverlay"]) {
+    display: none !important;
+}

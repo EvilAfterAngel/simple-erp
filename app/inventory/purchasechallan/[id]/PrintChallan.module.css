@@ -1,0 +1,420 @@
+/* app/inventory/purchasechallan/[id]/PrintChallan.module.css */
+
+.printOverlay {
+  /* Already handled by Tailwind classes:
+  fixed inset-0 z-50 bg-gray-500/75 overflow-auto
+  */
+  display: flex; /* Use flexbox to easily center content */
+  flex-direction: column; /* Arrange header and content vertically */
+  align-items: center; /* Center horizontally */
+  /* Remove overflow-auto from here if you want scrolling only on the a4Page,
+     but it's generally fine to keep it here if the header is sticky. */
+}
+
+.a4Page {
+    background: white;
+    width: 210mm;
+    min-height: 297mm;
+    margin: 1rem auto;
+    padding: 1.5cm;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    color: #333;
+    font-family: Arial, sans-serif;
+    font-size: 11pt;
+    line-height: 1.5;
+}
+
+.challanWrapper {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+}
+.challanWrapper > main {
+    flex-grow: 1; /* Allows main content to fill available space on screen */
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 0.5rem;
+}
+
+.logoContainer {
+    flex-shrink: 0;
+    width: 180px; /* MODIFIED */
+    height: 95px; /* MODIFIED */
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.companyLogo {
+    max-width: 100%;
+    max-height: 100%;
+    height: auto;
+    object-fit: contain;
+    display: block;
+}
+
+.companyDetails {
+    text-align: left;
+    font-size: 11pt; /* MODIFIED */
+    /* No flex here, let rows handle their own display */
+}
+
+/* NEW: Flex container for company name + slogan line */
+.companyNameGroup {
+    display: flex;
+    align-items: flex-start; /* Align icon to the top of the entire group */
+    margin-bottom: 0.2rem; /* Space after company name group */
+}
+
+/* NEW: Style for the company name text (was .companyName) */
+.companyNameText {
+    font-size: 16pt; /* MODIFIED */
+    font-weight: bold;
+    color: #000;
+    margin: 0; /* Remove default h1 margins */
+    line-height: 1.2; /* Adjust to visually align with icon */
+}
+
+/* NEW: Style for the slogan text */
+.companySlogan {
+    font-size: 9pt; /* Smaller font for slogan */
+    color: #555;
+    margin: 0; /* Remove default p margins */
+    line-height: 1.2; /* Adjust for spacing */
+}
+
+/* NEW: Flex container for phone/address lines */
+.companyDetailGroup {
+    display: flex;
+    align-items: flex-start; /* Align icon to the top of the line */
+    margin-bottom: 0.1rem; /* Smaller space between phone/address lines */
+}
+
+/* NEW: Style for the phone/address text (was .companyDetailLine) */
+.companyDetailText {
+    /* This text will naturally wrap if it's too long */
+    margin: 0; /* Remove default p margins */
+    padding: 0;
+    line-height: 1.4; /* Adjust line height for readability */
+}
+
+/* Common icon styling for all icons in company details */
+.icon {
+    margin-right: 0.5rem;
+    flex-shrink: 0;
+}
+
+.documentTitleCentered {
+    text-align: center;
+    font-size: 18pt;
+    font-weight: bold;
+    color: #000;
+    margin: 1.5rem 0 2rem 0;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #000;
+    display: block;
+}
+
+.metaInfoSingleColumn {
+    margin-bottom: 1.5rem;
+    font-size: 11pt;
+    line-height: 1.8;
+}
+.metaInfoSingleColumn p {
+    margin: 0;
+    padding: 0;
+}
+.metaInfoSingleColumn strong {
+    min-width: 120px;
+    display: inline-block;
+}
+
+.status {
+    font-weight: bold;
+    color: inherit;
+    text-transform: capitalize;
+}
+
+.supplierWarehouseSection {
+    display: flex;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.infoBox {
+    flex: 1;
+    border: 1px solid #ccc;
+    padding: 1rem;
+    background-color: #fcfcfc;
+    font-size: 10pt;
+    line-height: 1.6;
+}
+
+.infoBoxTitle {
+    font-size: 12pt;
+    font-weight: bold;
+    margin-top: 0;
+    margin-bottom: 0.75rem;
+    color: #000;
+}
+.infoBox p {
+    margin: 0;
+    padding: 0;
+}
+.infoBox strong {
+    min-width: 60px;
+    display: inline-block;
+}
+
+.itemsSection {
+    margin-bottom: 1.5rem;
+}
+.itemsSectionTitle {
+    font-size: 14pt;
+    font-weight: bold;
+    margin-bottom: 1rem;
+    color: #000;
+}
+
+.itemsTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10pt;
+}
+.itemsTable th, .itemsTable td {
+    border: 1px solid #ccc;
+    padding: 8px;
+    text-align: left;
+}
+.itemsTable th {
+    background-color: #f2f2f2;
+    font-weight: bold;
+}
+.itemsTable .qtyCol {
+    text-align: center;
+}
+
+.commentsSection {
+    margin-top: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.commentsTitle {
+    font-size: 12pt;
+    font-weight: bold;
+    margin-top: 0;
+    margin-bottom: 0.5rem;
+    color: #000;
+}
+
+.commentsBox {
+    border: 1px solid #ccc;
+    padding: 0.75rem;
+    min-height: 50px;
+    background-color: #fcfcfc;
+    font-size: 10pt;
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
+.commentsBox p {
+    margin: 0;
+}
+
+.printFooter {
+    padding-top: 1.5rem;
+    border-top: 1px solid #ccc;
+    margin-top: auto;
+}
+
+.signatures {
+    display: flex;
+    justify-content: space-around;
+    text-align: center;
+    margin-bottom: 3rem;
+}
+.signatureBox {
+    width: 45%;
+}
+.signatureLine {
+    margin-bottom: 0.2rem;
+    font-size: 10pt;
+}
+.signatureTitle {
+    font-weight: bold;
+    margin-bottom: 0.2rem;
+    font-size: 11pt;
+}
+.signatureName {
+    font-size: 10pt;
+    font-style: italic;
+    color: #555;
+}
+
+.generatedText {
+    text-align: center;
+    font-size: 9pt;
+    color: #777;
+    margin-top: 2rem;
+}
+
+@media print {
+    @page {
+        size: A4;
+        margin: 1.5cm;
+    }
+    :global(body.print-preview-active > *) { display: none !important; }
+    :global(body.print-preview-active) .printOverlay { display: block !important; }
+    :global(.no-print) { display: none !important; }
+
+    /* Apply grayscale to the entire document */
+    :global(body) {
+        filter: grayscale(100%);
+    }
+
+    /* Counteract grayscale for the logo */
+    .companyLogo {
+        filter: grayscale(0%); /* Reset grayscale for the logo */
+    }
+
+    /* Force white backgrounds for better printing (grayscale converts colors to shades of gray, but white is usually best for printing) */
+    .infoBox,
+    .commentsBox {
+        background-color: white !important;
+    }
+    .itemsTable th {
+        background-color: white !important;
+    }
+
+    .printOverlay {
+        position: static;
+        background: none;
+        padding: 0;
+        margin: 0;
+        overflow: visible;
+    }
+
+    .a4Page {
+        width: 100%;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+        border: none;
+    }
+
+    .challanWrapper {
+        display: block;
+        min-height: auto;
+    }
+
+    .challanWrapper > main {
+        flex-grow: 0;
+        margin-bottom: 1.5rem;
+    }
+
+    .header {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .logoContainer {
+        flex-shrink: 0;
+        width: 45mm;
+        height: 25mm;
+    }
+
+    .companyDetails {
+        text-align: left;
+        font-size: 9pt;
+        line-height: 1.3;
+    }
+
+    /* Print specific for company name group */
+    .companyNameGroup {
+        display: flex;
+        align-items: flex-start;
+        margin-bottom: 0.1rem;
+    }
+    .companyNameText {
+        font-size: 12pt; /* MODIFIED */
+        margin: 0;
+        line-height: 1.2;
+    }
+    .companySlogan {
+        font-size: 7pt; /* Even smaller for print */
+        margin: 0;
+        line-height: 1.2;
+    }
+
+    /* Print specific for detail groups (phone/address) */
+    .companyDetailGroup {
+        display: flex;
+        align-items: flex-start;
+        margin-bottom: 0.05rem; /* Very small space in print */
+    }
+    .companyDetailText {
+        margin: 0;
+        padding: 0;
+        line-height: 1.3; /* Adjust line height for print readability */
+    }
+
+    /* Print specific icon styling */
+    .icon {
+        margin-right: 0.3rem; /* Smaller space in print */
+        flex-shrink: 0;
+    }
+
+    .documentTitleCentered {
+        font-size: 14pt;
+        margin: 0.75rem 0 1rem 0;
+    }
+
+    .metaInfoSingleColumn,
+    .supplierWarehouseSection,
+    .itemsSection,
+    .itemsTable,
+    .commentsSection {
+        font-size: 8pt;
+    }
+    .metaInfoSingleColumn strong, .infoBox strong {
+        min-width: unset;
+        display: inline;
+    }
+    .infoBoxTitle, .itemsSectionTitle, .commentsTitle {
+        font-size: 10pt;
+    }
+    .itemsTable th, .itemsTable td {
+        padding: 4px;
+    }
+    .commentsBox {
+        min-height: 30px;
+        padding: 0.5rem;
+    }
+
+    .printFooter {
+        padding-top: 1rem;
+        border-top: 1px solid #ccc;
+        margin-top: 0;
+    }
+    .signatures {
+        margin-bottom: 1.5rem;
+    }
+    .signatureLine {
+        margin-bottom: 0.1rem;
+    }
+    .signatureTitle, .signatureName {
+        font-size: 8pt;
+    }
+    .generatedText {
+        font-size: 7pt;
+        margin-top: 1rem;
+    }
+}

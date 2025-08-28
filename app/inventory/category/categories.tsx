@@ -1,0 +1,378 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tag, MoreHorizontal, Edit, Trash2, Plus, Check, X, Calendar, ArrowUpDown, Search } from "lucide-react";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger, } from "@/components/ui/alert-dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, } from "@/components/ui/pagination";
+import { getCategories, createCategory, updateCategory, deleteCategory } from "./actions/Categoryactions";
+import { Category } from "./types/CategoryTypes";
+
+const ITEMS_PER_PAGE = 10;
+
+function useDebounce(value: string, delay: number) {
+  const [debouncedValue, setDebouncedValue] = useState(value);
+  useEffect(() => {
+    const handler = setTimeout(() => { setDebouncedValue(value); }, delay);
+    return () => { clearTimeout(handler); };
+  }, [value, delay]);
+  return debouncedValue;
+}
+
+export default function Categories({ searchParams }: {
+  searchParams: { [key: string]: string | undefined };
+}) {
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [pageLoading, setPageLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [formData, setFormData] = useState({ category_name: "" });
+  const [editData, setEditData] = useState({ category_name: "" });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [ordering, setOrdering] = useState<string>('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+
+  const fetchCategories = useCallback(async (page: number, order: string, search: string) => {
+        setPageLoading(true);
+        try {
+            const queryParams: { [key: string]: string | number } = {
+                page: page,
+                page_size: ITEMS_PER_PAGE
+            };
+
+            if (order) queryParams.ordering = order;
+            if (search) queryParams.search = search;
+
+            console.log("fetchCategories - queryParams:", queryParams); // Log the query parameters
+            const {results, count} = await getCategories(queryParams); // Call getCategories here
+            console.log("fetchCategories - response:", results);
+
+            // Check if the response is an array before setting the state
+            if (Array.isArray(results)) {
+                setCategories(results);
+                setTotalCount(count); // set totalcount with real count
+                setTotalPages(Math.ceil(count / ITEMS_PER_PAGE)); //set totalpages with real pages
+            } else {
+                console.warn("fetchCategories - Unexpected response format: expected an array of categories.");
+            }
+        } catch (error) {
+            console.error("fetchCategories - Failed to fetch categories:", error);
+            toast.error("Failed to fetch categories");
+        } finally {
+            setPageLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchCategories(currentPage, ordering, debouncedSearchTerm);
+    }, [currentPage, ordering, debouncedSearchTerm, fetchCategories]);
+
+  useEffect(() => {
+    if (currentPage !== 1) {
+        setCurrentPage(1);
+    } else {
+        fetchCategories(1, ordering, debouncedSearchTerm);
+    }
+  }, [ordering, debouncedSearchTerm, fetchCategories]);
+
+  useEffect(() => {
+    fetchCategories(currentPage, ordering, debouncedSearchTerm);
+  }, [currentPage]);
+  
+  // REASON FOR CHANGE: Removed client-side filtering useEffect. It's no longer needed.
+
+  const toggleSortOrder = () => {
+    let newOrdering = ordering === 'category_name' ? '-category_name' : 'category_name';
+    setOrdering(newOrdering);
+  };
+
+  const refetchCurrentPage = () => {
+    fetchCategories(currentPage, ordering, debouncedSearchTerm);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.category_name.trim()) { toast.error("Please enter a category name"); return; }
+    setIsSubmitting(true);
+    try {
+      await createCategory(formData);
+      setShowForm(false);
+      toast.success("Category added successfully!");
+      refetchCurrentPage();
+    } catch (error) {
+      toast.error(`Failed to add category: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleUpdate = async (id: number) => {
+    if (!editData.category_name.trim()) { toast.error("Please enter a category name"); return; }
+    setIsSubmitting(true);
+    try {
+      await updateCategory(id, editData);
+      setEditingId(null);
+      toast.success("Category updated successfully!");
+      refetchCurrentPage();
+    } catch (error) {
+      toast.error(`Failed to update category: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+const handleDelete = async (id: number) => { setIsSubmitting(true); try { await deleteCategory(id); toast.success("Category deleted successfully!"); if (categories.length === 1 && currentPage > 1) { setCurrentPage(currentPage - 1); } else { refetchCurrentPage(); } } catch (error) { toast.error("Failed to delete category"); } finally { setIsSubmitting(false); }};
+
+  const handleAddClick = () => { setShowForm(true); setFormData({ category_name: "" }); setEditingId(null); };
+  const startEditing = (category: Category) => { setEditingId(category.id); setEditData({ category_name: category.category_name }); setShowForm(false); };
+  const cancelEditing = () => setEditingId(null);
+  const handleCancelAdd = () => setShowForm(false);
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>, setter: React.Dispatch<React.SetStateAction<{ category_name: string }>>) => { const { name, value } = e.target; setter(prev => ({ ...prev, [name]: value })); };
+
+
+  const formatDate = (dateString: string) => new Date(dateString).toLocaleString();
+  const getPageNumbers = () => { const pages = []; const maxVisiblePages = 5; let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2)); let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1); if (endPage - startPage + 1 < maxVisiblePages) { startPage = Math.max(1, endPage - maxVisiblePages + 1); } for (let i = startPage; i <= endPage; i++) { pages.push(i); } return pages; };
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+
+  return (
+        <div className="w-full max-w-7xl mx-auto mt-8">
+      <Toaster />
+      <div className="max-w-6xl mx-auto">
+        <h1 className="text-3xl font-bold mb-8">Category Management</h1>
+        <Card>
+          <CardHeader>
+            <div className="flex justify-between items-center">
+              <CardTitle>Categories</CardTitle>
+              <Button size="sm" onClick={handleAddClick} disabled={isSubmitting}>
+                <Plus className="mr-2 h-4 w-4" /> Add New
+              </Button>
+            </div>
+          </CardHeader>
+          
+          {/* Search Bar */}
+          <div className="px-6 pb-4">
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Search className="h-5 w-5 text-gray-400" />
+              </div>
+              <Input
+                type="text"
+                placeholder="Search categories by name..."
+                className="pl-10"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+          </div>
+          {showForm && ( 
+            <form onSubmit={handleSubmit}>
+              <CardContent className="space-y-4 border-t pt-4">
+                <div className="space-y-2">
+                  <Label htmlFor="category_name">Category Name *</Label>
+                  <Input 
+                    id="category_name" 
+                    name="category_name" 
+                    value={formData.category_name} 
+                    onChange={(e) => handleInputChange(e, setFormData)} 
+                    required 
+                    disabled={isSubmitting}
+                  />
+                </div>
+              </CardContent>
+              <CardFooter className="flex justify-end gap-2 py-2">
+                <Button variant="outline" onClick={handleCancelAdd} disabled={isSubmitting}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "Saving..." : "Save"}
+                </Button>
+              </CardFooter>
+            </form> 
+          )}
+          
+          <CardContent className="p-0">
+            <div className="rounded-md border-t">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-12">SL#</TableHead>
+                    <TableHead>
+                      <Button variant="ghost" onClick={toggleSortOrder} className="px-1">
+                        Category
+                        <ArrowUpDown className="ml-2 h-4 w-4" />
+                        {ordering === 'category_name' && '(A-Z)'}
+                        {ordering === '-category_name' && '(Z-A)'}
+                      </Button>
+                    </TableHead>
+                    <TableHead>Last Updated</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pageLoading ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-8">
+                        Loading categories...
+                      </TableCell>
+                    </TableRow>
+                  ) : categories.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-8">
+                        {searchTerm ? "No categories match your search." : "No categories found."}
+                      </TableCell>
+                    </TableRow>
+                 ) : (
+                    categories.map((category, index) => (
+                      <TableRow key={category.id}>
+                        <TableCell className="text-center font-medium">{startIndex + index + 1}</TableCell>
+                        <TableCell className="font-medium">
+                          {editingId === category.id ? ( 
+                            <div className="space-y-2">
+                              <Label htmlFor={`name-${category.id}`} className="text-xs">
+                                Category Name *
+                              </Label>
+                              <Input 
+                                id={`name-${category.id}`} 
+                                value={editData.category_name} 
+                                onChange={(e) => handleInputChange(e, setEditData)} 
+                                name="category_name" 
+                                className="w-full" 
+                                disabled={isSubmitting}
+                              />
+                            </div> 
+                          ) : ( 
+                            <div className="flex items-center gap-2">
+                              <Tag className="h-4 w-4" />
+                              <span>{category.category_name}</span>
+                            </div> 
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Calendar className="h-4 w-4" />
+                            <span>{formatDate(category.category_updated_at)}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {editingId === category.id ? ( 
+                            <div className="flex justify-end gap-2">
+                              <Button variant="ghost" size="sm" onClick={() => handleUpdate(category.id)} disabled={isSubmitting}>
+                                <Check className="h-4 w-4 stroke-green-500" />
+                              </Button>
+                              <Button variant="ghost" size="sm" onClick={cancelEditing} disabled={isSubmitting}>
+                                <X className="h-4 w-4 stroke-red-500" />
+                              </Button>
+                            </div> 
+                          ) : ( 
+                            <div className="flex justify-end">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" className="h-8 w-8 p-0" disabled={isSubmitting}>
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => startEditing(category)}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    <span>Edit</span>
+                                  </DropdownMenuItem>
+                                  <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                      <DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}>
+                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        <span>Delete</span>
+                                      </DropdownMenuItem>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent>
+                                      <AlertDialogHeader>
+                                        <AlertDialogTitle>Delete {category.category_name}?</AlertDialogTitle>
+                                        <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+                                      </AlertDialogHeader>
+                                      <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction onClick={() => handleDelete(category.id)} className="bg-red-600 hover:bg-red-700">
+                                          Delete
+                                        </AlertDialogAction>
+                                      </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                  </AlertDialog>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div> 
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+          
+          {totalPages > 1 && ( 
+            <CardFooter className="flex items-center justify-between border-t py-4">
+              <div className="text-xs text-muted-foreground">
+                Showing{" "}
+                <strong>
+                  {totalCount > 0 ? (currentPage - 1) * ITEMS_PER_PAGE + 1 : 0}-{Math.min(currentPage * ITEMS_PER_PAGE, totalCount)}
+                </strong>{" "}
+                of <strong>{totalCount}</strong> categories
+              </div>
+              <Pagination>
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious 
+                      href="#" 
+                      onClick={(e) => { 
+                        e.preventDefault(); 
+                        if (currentPage > 1) setCurrentPage(currentPage - 1);
+                      }}
+                      aria-disabled={currentPage === 1} 
+                      className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
+                    />
+                  </PaginationItem>
+                  {getPageNumbers().map((pageNum) => (
+                    <PaginationItem key={pageNum}>
+                      <PaginationLink 
+                        href="#" 
+                        isActive={currentPage === pageNum} 
+                        onClick={(e) => { 
+                          e.preventDefault(); 
+                          setCurrentPage(pageNum); 
+                        }}
+                      >
+                        {pageNum}
+                      </PaginationLink>
+                    </PaginationItem>
+                  ))}
+                  <PaginationItem>
+                    <PaginationNext 
+                      href="#" 
+                      onClick={(e) => { 
+                        e.preventDefault(); 
+                        if (currentPage < totalPages) setCurrentPage(currentPage + 1);
+                      }}
+                      aria-disabled={currentPage === totalPages} 
+                      className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </CardFooter> 
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
