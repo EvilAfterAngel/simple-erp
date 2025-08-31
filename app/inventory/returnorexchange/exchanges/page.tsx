@@ -19,11 +19,8 @@ import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
+import { formatDate } from "@/lib/utils/utils";
 
-const formatDate = (dateString: string | null | undefined): string => {
-  if (!dateString) return "N/A";
-  return new Date(dateString).toLocaleDateString("en-US", { year: 'numeric', month: 'short', day: 'numeric' });
-};
 
 const getStatusBadgeVariant = (exchanged: boolean): "default" | "secondary" => {
   return exchanged ? "default" : "secondary";

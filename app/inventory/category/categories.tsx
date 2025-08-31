@@ -14,17 +14,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, } from "@/components/ui/pagination";
 import { getCategories, createCategory, updateCategory, deleteCategory } from "./actions/Categoryactions";
 import { Category } from "./types/CategoryTypes";
+import { useDebounce } from "use-debounce";
 
 const ITEMS_PER_PAGE = 10;
-
-function useDebounce(value: string, delay: number) {
-  const [debouncedValue, setDebouncedValue] = useState(value);
-  useEffect(() => {
-    const handler = setTimeout(() => { setDebouncedValue(value); }, delay);
-    return () => { clearTimeout(handler); };
-  }, [value, delay]);
-  return debouncedValue;
-}
 
 export default function Categories({ searchParams }: {
   searchParams: { [key: string]: string | undefined };
@@ -41,7 +33,7 @@ export default function Categories({ searchParams }: {
   const [totalCount, setTotalCount] = useState(0);
   const [ordering, setOrdering] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState('');
-  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+  const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
   const fetchCategories = useCallback(async (page: number, order: string, search: string) => {
         setPageLoading(true);

@@ -1,556 +1,478 @@
 "use client";
 
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { PlusCircle, X, Trash2 } from "lucide-react"; // FIX: Import Trash2
+import { PlusCircle, Loader2, Search, Package, Truck, X, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { formatCurrency } from "@/lib/utils/utils";
+
+// --- Import your specific types and actions ---
 import { Supplier } from '../supplier/types/SupplierTypes';
 import { Warehouse } from '../warehouse/types/WarehouseTypes';
 import { Product } from '../products/ProductTypes/ProductType';
 import { CreatePurchaseOrderPayload } from './types/POtype';
-import { formatCurrency } from "@/lib/utils/utils";
+// import { createPurchaseOrderAction } from './actions/purchaseOrderActions'; // Assuming this path for your action
 
+// --- Zod Schema for Purchase Order ---
 const formSchema = z.object({
     supplier_id: z.coerce.number().min(1, "Supplier is required."),
     warehouse_id: z.coerce.number().min(1, "Warehouse is required."),
     estimated_delivery_date: z.string().nullable().optional(),
     details: z.array(z.object({
-        product: z.coerce.number().min(1, "Product is required."),
+        product: z.number().min(1, "Product is required."),
         quantity: z.coerce.number().int().positive("Quantity must be positive.").default(1),
-        discount: z.coerce.number().min(0, "Discount must be non-negative.").optional().default(0),
-        tax: z.coerce.number().min(0, "Tax must be non-negative.").optional().default(0),
-        vat: z.coerce.number().min(0, "VAT must be non-negative.").optional().default(0),
+        discount: z.coerce.number().min(0).max(100, "Discount cannot exceed 100%.").optional().default(0),
+        tax: z.coerce.number().min(0).max(100, "Tax cannot exceed 100%.").optional().default(0),
+        vat: z.coerce.number().min(0).max(100, "VAT cannot exceed 100%.").optional().default(0),
     })).min(1, "You must add at least one product."),
+    note: z.string().optional().default(""),
 });
-
 type FormData = z.infer<typeof formSchema>;
 
-type ItemEntry = {
-    quantity: string;
-    discount: string;
-    tax: string;
-    vat: string;
-};
-
+// --- Component Props ---
 interface POCreateFormProps {
     suppliers: Supplier[];
     warehouses: Warehouse[];
     products: Product[];
     createPurchaseOrderAction: (payload: CreatePurchaseOrderPayload) => Promise<any>;
+    onPurchaseOrderCreated?: () => void;
 }
 
+// --- Purchase Order Create Form Component ---
 const POCreateForm: React.FC<POCreateFormProps> = ({
     suppliers,
     warehouses,
     products,
-    createPurchaseOrderAction
+    createPurchaseOrderAction,
+    onPurchaseOrderCreated
 }) => {
-    const [isDialogOpen, setIsDialogOpen] = useState(false);
-    const [supplierPhone, setSupplierPhone] = useState<string>("");
-    const [supplierAddress, setSupplierAddress] = useState<string>("");
-    const [warehousePhone, setWarehousePhone] = useState<string>("N/A");
-    const [warehouseAddress, setWarehouseAddress] = useState<string>("");
-    const [productSearchQuery, setProductSearchQuery] = useState('');
-    const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-    const searchRef = useRef<HTMLDivElement>(null);
+    const [isFormOpen, setIsFormOpen] = useState(false);
 
-    const [itemEntry, setItemEntry] = useState<ItemEntry>({
-        quantity: '1',
-        discount: '0',
-        tax: '0',
-        vat: '0',
-    });
+    // Supplier State
+    const [supplierSearch, setSupplierSearch] = useState('');
+    const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
+
+    // Warehouse State
+    const [warehouseSearch, setWarehouseSearch] = useState('');
+    const [selectedWarehouse, setSelectedWarehouse] = useState<Warehouse | null>(null);
+
+    // Product Adding State
+    const [productSearch, setProductSearch] = useState('');
+    const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+    const [addQuantity, setAddQuantity] = useState(1);
+    const [addDiscount, setAddDiscount] = useState(0);
+    const [addTax, setAddTax] = useState(0);
+    const [addVat, setAddVat] = useState(0);
 
     const form = useForm<FormData>({
         resolver: zodResolver(formSchema),
+        mode: 'onChange',
         defaultValues: {
             supplier_id: undefined,
             warehouse_id: undefined,
             estimated_delivery_date: "",
             details: [],
+            note: "",
         }
     });
 
-    const { fields, append, remove, update } = useFieldArray({
+    const { fields, append, remove } = useFieldArray({
         control: form.control,
         name: "details",
-        keyName: "fieldId" // Good practice to name the key
     });
+    
+    useEffect(() => {
+        if (selectedProduct) {
+            setAddQuantity(1);
+            setAddDiscount(0);
+            setAddTax(0);
+            setAddVat(0);
+        }
+    }, [selectedProduct]);
 
     const watchedDetails = form.watch("details");
 
-    const getProductPrice = (productId: number | undefined): number => {
-        if (!productId) return 0;
+    const getProductBuyingPrice = (productId: number): number => {
         const product = products.find(p => p.id === productId);
         return parseFloat(product?.current_buying_price || '0');
     };
 
-    const getProductById = (productId: number): Product | undefined => {
-        return products.find(p => p.id === productId);
-    };
+    const finalTotals = watchedDetails.reduce((acc, detail) => {
+        if (!detail || !detail.product) return acc;
+        
+        const price = getProductBuyingPrice(detail.product);
+        const quantity = Number(detail.quantity || 1);
+        const discountPercent = Number(detail.discount || 0);
+        const taxPercent = Number(detail.tax || 0);
+        const vatPercent = Number(detail.vat || 0);
 
-    const handleReset = () => {
-        form.reset();
-        setSupplierPhone("");
-        setSupplierAddress("");
-        setWarehouseAddress("");
-        setWarehousePhone("N/A");
-        setProductSearchQuery('');
-        setSelectedProduct(null);
-        setItemEntry({ quantity: '1', discount: '0', tax: '0', vat: '0' });
-    };
+        const lineSubtotal = price * quantity;
+        const lineDiscountAmount = lineSubtotal * (discountPercent / 100);
+        const priceAfterDiscount = lineSubtotal - lineDiscountAmount;
+        const lineTaxAmount = priceAfterDiscount * (taxPercent / 100);
+        const lineVatAmount = priceAfterDiscount * (vatPercent / 100);
+        const lineTotal = priceAfterDiscount + lineTaxAmount + lineVatAmount;
 
-    const handleDialogChange = (open: boolean) => {
-        if (!open) {
-            handleReset();
-        }
-        setIsDialogOpen(open);
-    };
+        acc.subtotal += lineSubtotal;
+        acc.discount += lineDiscountAmount;
+        acc.tax += lineTaxAmount;
+        acc.vat += lineVatAmount;
+        acc.grandTotal += lineTotal;
+        return acc;
+    }, { subtotal: 0, discount: 0, tax: 0, vat: 0, grandTotal: 0 });
 
-    const finalTotals = useMemo(() => {
-        let subtotal = 0;
-        let totalDiscountValue = 0;
-        let totalTaxValue = 0;
-        let totalVatValue = 0;
+    const filteredSuppliers = useMemo(() =>
+        supplierSearch ? suppliers.filter(s => `${s.supplier_name} ${s.supplier_telephone_number}`.toLowerCase().includes(supplierSearch.toLowerCase())) : [],
+        [suppliers, supplierSearch]
+    );
 
-        watchedDetails.forEach(detail => {
-            const price = getProductPrice(detail.product);
-            const lineSubtotal = price * detail.quantity;
-            const discountAmount = lineSubtotal * ((detail.discount || 0) / 100);
-            const taxableAmount = lineSubtotal - discountAmount;
-            const taxAmount = taxableAmount * ((detail.tax || 0) / 100);
-            const vatAmount = taxableAmount * ((detail.vat || 0) / 100);
-
-            subtotal += lineSubtotal;
-            totalDiscountValue += discountAmount;
-            totalTaxValue += taxAmount;
-            totalVatValue += vatAmount;
-        });
-
-        const grandTotal = subtotal - totalDiscountValue + totalTaxValue + totalVatValue;
-
-        return {
-            subtotal,
-            grandTotal,
-            totalDiscountValue,
-            totalTaxValue,
-            totalVatValue
-        };
-    }, [watchedDetails, products]);
+    const filteredWarehouses = useMemo(() =>
+        warehouseSearch ? warehouses.filter(w => `${w.warehouse_name} ${w.warehouse_telephone_number}`.toLowerCase().includes(warehouseSearch.toLowerCase())) : [],
+        [warehouses, warehouseSearch]
+    );
 
     const filteredProducts = useMemo(() =>
-        products.filter(product =>
-            `${product.product_sku} ${product.product_name}`.toLowerCase().includes(productSearchQuery.toLowerCase())
-        ), [products, productSearchQuery]);
+        productSearch ? products.filter(p => `${p.product_sku} ${p.product_name}`.toLowerCase().includes(productSearch.toLowerCase())) : [],
+        [products, productSearch]
+    );
 
-    const onSubmit: SubmitHandler<FormData> = async (data) => {
-        const payload: CreatePurchaseOrderPayload = {
-            supplier_id: data.supplier_id,
-            warehouse_id: data.warehouse_id,
-            estimated_delivery_date: data.estimated_delivery_date || null,
-            // FIX: Send the percentage values, not the calculated monetary values
-            details: data.details.map(d => ({
-                product: d.product,
-                quantity: d.quantity,
-                discount: d.discount,
-                tax: d.tax,
-                vat: d.vat,
-            }))
-        };
-
-        const toastId = toast.loading("Creating purchase order...");
-        try {
-            await createPurchaseOrderAction(payload);
-            toast.success("Purchase order created successfully!", { id: toastId });
-            handleDialogChange(false);
-        } catch (error: any) {
-            toast.error("Failed to create order.", {
-                id: toastId,
-                description: error.message || "Please try again"
-            });
-        }
+    const resetForm = () => {
+        form.reset();
+        setSupplierSearch('');
+        setSelectedSupplier(null);
+        setWarehouseSearch('');
+        setSelectedWarehouse(null);
+        setProductSearch('');
+        setSelectedProduct(null);
     };
 
-    const handleSupplierChange = (value: string, fieldOnChange: (v: number) => void) => {
-        const newSupplierId = Number(value);
-        fieldOnChange(newSupplierId);
-        const selected = suppliers.find(s => s.id === newSupplierId);
-        setSupplierPhone(selected?.supplier_telephone_number || "N/A");
-        setSupplierAddress(selected?.supplier_address || "N/A");
+    const handleFormOpenChange = (open: boolean) => {
+        if (!open) resetForm();
+        setIsFormOpen(open);
     };
 
-    const handleWarehouseChange = (value: string, fieldOnChange: (v: number) => void) => {
-        const newWarehouseId = Number(value);
-        fieldOnChange(newWarehouseId);
-        const selected = warehouses.find(w => w.id === newWarehouseId);
-        setWarehousePhone(selected?.warehouse_telephone_number || "N/A");
-        setWarehouseAddress(selected?.warehouse_address || "N/A");
+    const handleSupplierSelect = (supplier: Supplier) => {
+        setSelectedSupplier(supplier);
+        form.setValue('supplier_id', supplier.id, { shouldValidate: true });
+        setSupplierSearch('');
+    };
+
+    const handleWarehouseSelect = (warehouse: Warehouse) => {
+        setSelectedWarehouse(warehouse);
+        form.setValue('warehouse_id', warehouse.id, { shouldValidate: true });
+        setWarehouseSearch('');
     };
 
     const addProductToOrder = () => {
         if (!selectedProduct) return;
-        const selectedQuantity = parseInt(itemEntry.quantity, 10) || 1;
-        const selectedDiscount = parseFloat(itemEntry.discount) || 0;
-        const selectedTax = parseFloat(itemEntry.tax) || 0;
-        const selectedVat = parseFloat(itemEntry.vat) || 0;
 
-        const existingDetailIndex = watchedDetails.findIndex(d => d.product === selectedProduct.id);
+        const currentDetails = form.getValues('details');
+        const existingItemIndex = currentDetails.findIndex(item =>
+            item.product === selectedProduct.id &&
+            item.discount === addDiscount &&
+            item.tax === addTax &&
+            item.vat === addVat
+        );
 
-        if (existingDetailIndex !== -1) {
-            const existingDetail = watchedDetails[existingDetailIndex];
-            update(existingDetailIndex, {
-                ...existingDetail,
-                quantity: Number(existingDetail.quantity) + selectedQuantity,
-                discount: selectedDiscount,
-                tax: selectedTax,
-                vat: selectedVat,
-            });
-            toast.info(`Updated quantity for ${selectedProduct.product_name}.`);
+        if (existingItemIndex !== -1) {
+            // --- THE FIX IS HERE ---
+            // Explicitly convert the current quantity to a number to prevent string concatenation.
+            const currentQuantity = Number(currentDetails[existingItemIndex].quantity);
+            form.setValue(`details.${existingItemIndex}.quantity`, currentQuantity + addQuantity, { shouldValidate: true });
         } else {
             append({
                 product: selectedProduct.id,
-                quantity: selectedQuantity,
-                discount: selectedDiscount,
-                tax: selectedTax,
-                vat: selectedVat,
+                quantity: addQuantity,
+                discount: addDiscount,
+                tax: addTax,
+                vat: addVat,
             });
         }
-
         setSelectedProduct(null);
-        setProductSearchQuery('');
-        setItemEntry({ quantity: '1', discount: '0', tax: '0', vat: '0' });
+        setProductSearch('');
     };
 
-    const removeItem = (index: number) => {
-        remove(index);
-    };
+    const onSubmit: SubmitHandler<FormData> = async (data) => {
+        const payload = {
+            ...data,
+            details: data.details.map(d => {
+                const unitPrice = getProductBuyingPrice(d.product);
+                const discountAmount = unitPrice * (d.discount! / 100);
+                const priceAfterDiscount = unitPrice - discountAmount;
+                const taxAmount = priceAfterDiscount * (d.tax! / 100);
+                const vatAmount = priceAfterDiscount * (d.vat! / 100);
 
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
-                setProductSearchQuery('');
-            }
+                return {
+                    product_id: d.product,
+                    quantity: d.quantity,
+                    discount: discountAmount,
+                    tax: taxAmount,
+                    vat: vatAmount,
+                };
+            })
+        };
+
+        const toastId = toast.loading("Creating purchase order...");
+        try {
+            await createPurchaseOrderAction(payload as any);
+            toast.success("Purchase Order created successfully!", { id: toastId, duration: 2000 });
+            handleFormOpenChange(false);
+            onPurchaseOrderCreated?.();
+        } catch (error: any) {
+            toast.error("Failed to create purchase order.", { id: toastId, description: error.message });
         }
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, []);
+    };
 
     return (
         <>
-            <Button onClick={() => setIsDialogOpen(true)}>
-                <PlusCircle className="mr-2 h-4 w-4" />
-                New Purchase Order
-            </Button>
+            <Dialog open={isFormOpen} onOpenChange={handleFormOpenChange}>
+                <DialogTrigger asChild>
+                    <Button>
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        New Purchase Order
+                    </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-7xl h-[95vh] flex flex-col p-0">
+                    <DialogHeader className="p-6 pb-4 border-b">
+                        <DialogTitle className="text-2xl flex items-center gap-2">
+                            <Package className="h-6 w-6 text-primary" />
+                            Create New Purchase Order
+                        </DialogTitle>
+                    </DialogHeader>
 
-            {isDialogOpen && (
-                <div className="fixed inset-0 z-50 bg-background overflow-y-auto">
-                    <div className="container mx-auto px-4 py-8">
-                        {/* Form content remains the same, except for the TableRow key and remove icon */}
-                        <div className="flex justify-between items-center mb-6">
-                            <h1 className="text-3xl font-bold">Create New Purchase Order</h1>
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleDialogChange(false)}
-                                className="rounded-full"
-                            >
-                                <X className="h-6 w-6" />
-                            </Button>
-                        </div>
-
-                        <Form {...form}>
-                            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                                {/* ... form header, supplier, warehouse sections ... */}
-                                {/* ... All sections are correct and can stay as they are ... */}
-                                 <div className="flex justify-between items-start">
-                                    <div>
-                                        <h2 className="text-2xl font-bold">Purchase Order Details</h2>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="flex-grow flex flex-col gap-4 overflow-hidden p-6 pt-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {/* --- Supplier Section --- */}
+                                <div className="border rounded-md p-4 bg-muted">
+                                    <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                                        <Truck className="h-4 w-4 text-primary" />
+                                        Supplier Information
                                     </div>
-                                    <div className="text-right">
-                                        <p className="text-sm text-muted-foreground">Total Due</p>
-                                        <p className="text-3xl font-bold">{formatCurrency(finalTotals.grandTotal)}</p>
-                                    </div>
-                                </div>
-
-                                <div className="pt-2">
                                     <FormField
-                                        control={form.control}
-                                        name="estimated_delivery_date"
-                                        render={({ field }) => (
-                                            <FormItem className="max-w-xs">
-                                                <FormLabel>Estimated Delivery Date</FormLabel>
-                                                <FormControl>
-                                                    <Input
-                                                        type="date"
-                                                        placeholder="dd/mm/yyyy"
-                                                        {...field}
-                                                        value={field.value ?? ''}
-                                                    />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                    <div>
-                                        <FormField
-                                            control={form.control}
-                                            name="supplier_id"
-                                            render={({ field }) => (
-                                                <FormItem className="space-y-2">
-                                                    <FormLabel>Supplier *</FormLabel>
-                                                    <Select
-                                                        onValueChange={(value) => handleSupplierChange(value, field.onChange)}
-                                                        value={String(field.value || "")}
-                                                    >
-                                                        <FormControl>
-                                                            <SelectTrigger>
-                                                                <SelectValue placeholder="Select a supplier" />
-                                                            </SelectTrigger>
-                                                        </FormControl>
-                                                        <SelectContent>
-                                                            {suppliers.map(s => (
-                                                                <SelectItem key={s.id} value={String(s.id)}>
-                                                                    {s.supplier_name}
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                    <p className="text-sm text-muted-foreground pt-1">Phone: {supplierPhone}</p>
-                                                    <p className="text-sm text-muted-foreground">Address: {supplierAddress}</p>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                    </div>
-                                    <div>
-                                        <FormField
-                                            control={form.control}
-                                            name="warehouse_id"
-                                            render={({ field }) => (
-                                                <FormItem className="space-y-2">
-                                                    <FormLabel>Warehouse *</FormLabel>
-                                                    <Select
-                                                        onValueChange={(value) => handleWarehouseChange(value, field.onChange)}
-                                                        value={String(field.value || "")}
-                                                    >
-                                                        <FormControl>
-                                                            <SelectTrigger>
-                                                                <SelectValue placeholder="Select a warehouse" />
-                                                            </SelectTrigger>
-                                                        </FormControl>
-                                                        <SelectContent>
-                                                            {warehouses.map(w => (
-                                                                <SelectItem key={w.id} value={String(w.id)}>
-                                                                    {w.warehouse_name}
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                    <p className="text-sm text-muted-foreground pt-1">Phone: {warehousePhone}</p>
-                                                    <p className="text-sm text-muted-foreground">Address: {warehouseAddress}</p>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="relative pt-2">
-                                    <Input
-                                        type="text"
-                                        placeholder="Search by SKU, name..."
-                                        value={productSearchQuery}
-                                        onChange={(e) => setProductSearchQuery(e.target.value)}
-                                    />
-                                    {productSearchQuery && (
-                                        <div ref={searchRef} className="absolute z-10 w-full mt-1 bg-background border rounded-md shadow-lg max-h-60 overflow-auto">
-                                            {filteredProducts.length > 0 ? filteredProducts.map(product => (
-                                                <div
-                                                    key={product.id}
-                                                    className="p-3 hover:bg-accent cursor-pointer border-b last:border-b-0"
-                                                    onClick={() => {
-                                                        setSelectedProduct(product);
-                                                        setProductSearchQuery('');
-                                                    }}
-                                                >
-                                                    <div className="font-medium">{product.product_name} ({product.product_sku})</div>
-                                                    <div className="text-sm text-muted-foreground">
-                                                        Price: {formatCurrency(Number(product.current_buying_price))}
-                                                    </div>
+                                        control={form.control} name="supplier_id" render={() => (
+                                        <FormItem>
+                                            <FormLabel className="text-xs">Supplier *</FormLabel>
+                                            <div className="relative">
+                                                <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+                                                <Input placeholder="Search by name or phone..." value={supplierSearch} onChange={(e) => setSupplierSearch(e.target.value)} autoComplete="off" className="pl-8 py-1.5 text-sm"/>
+                                            </div>
+                                            {supplierSearch && (
+                                                <div className="absolute z-20 w-full bg-white border rounded-md shadow-md max-h-40 overflow-auto mt-1 text-sm">
+                                                    {filteredSuppliers.length > 0 ? (
+                                                        filteredSuppliers.map((s) => (
+                                                            <div key={s.id} className="p-2 hover:bg-gray-100 cursor-pointer" onClick={() => handleSupplierSelect(s)}>
+                                                                <p className="font-medium">{s.supplier_name}</p>
+                                                                <p className="text-xs text-gray-500">{s.supplier_telephone_number}</p>
+                                                            </div>
+                                                        ))
+                                                    ) : <p className="p-2 text-gray-500 text-center">No suppliers found.</p>}
                                                 </div>
-                                            )) : <div className='p-3 text-sm text-muted-foreground'>No product found</div>}
+                                            )}
+                                            <FormMessage className="mt-1 text-xs" />
+                                        </FormItem>
+                                    )}/>
+                                    {selectedSupplier && (
+                                        <div className="mt-2 p-2 bg-gray-50 rounded-md text-sm">
+                                            <p className="font-medium">{selectedSupplier.supplier_name}</p>
+                                            <p className="text-xs text-gray-500">Phone: {selectedSupplier.supplier_telephone_number}</p>
+                                            <p className="text-xs text-gray-500">Address: {selectedSupplier.supplier_address}</p>
                                         </div>
                                     )}
                                 </div>
-
-                                {selectedProduct && (
-                                    <div className="space-y-4 pt-4 border-t">
-                                        <div className="grid grid-cols-2 md:grid-cols-6 gap-2 text-sm font-medium">
-                                            <div className="md:col-span-2">Product</div>
-                                            <div>Qty</div>
-                                            <div>Discount %</div>
-                                            <div>Tax%</div>
-                                            <div>VAT%</div>
-                                        </div>
-
-                                        <div className="grid grid-cols-2 md:grid-cols-6 gap-2 items-end">
-                                            <div className="md:col-span-2">
-                                                <Input
-                                                    value={`${selectedProduct.product_sku} - ${selectedProduct.product_name}`}
-                                                    disabled
-                                                    className="bg-muted"
-                                                />
-                                            </div>
-                                            <Input
-                                                type="number"
-                                                placeholder="Qty"
-                                                value={itemEntry.quantity}
-                                                onChange={(e) => setItemEntry({ ...itemEntry, quantity: e.target.value })}
-                                                min="1"
-                                            />
-                                            <Input
-                                                type="number"
-                                                placeholder="Discount %"
-                                                value={itemEntry.discount}
-                                                onChange={(e) => setItemEntry({ ...itemEntry, discount: e.target.value })}
-                                                min="0"
-                                                max="100"
-                                            />
-                                            <Input
-                                                type="number"
-                                                placeholder="Tax %"
-                                                value={itemEntry.tax}
-                                                onChange={(e) => setItemEntry({ ...itemEntry, tax: e.target.value })}
-                                                min="0"
-                                                max="100"
-                                            />
-                                            <Input
-                                                type="number"
-                                                placeholder="VAT %"
-                                                value={itemEntry.vat}
-                                                onChange={(e) => setItemEntry({ ...itemEntry, vat: e.target.value })}
-                                                min="0"
-                                                max="100"
-                                            />
-                                        </div>
-
-                                        <Button
-                                            type="button"
-                                            onClick={addProductToOrder}
-                                            className="w-full"
-                                        >
-                                            <PlusCircle className="w-4 h-4 mr-2" />
-                                            Add to Order
-                                        </Button>
+                                {/* --- Warehouse Section --- */}
+                                <div className="border rounded-md p-4 bg-muted">
+                                    <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                                        <Package className="h-4 w-4 text-primary" />
+                                        Warehouse Information
                                     </div>
-                                )}
-                                <Table>
-                                    {/* ... Table Header ... */}
-                                    <TableHeader>
+                                     <FormField
+                                        control={form.control} name="warehouse_id" render={() => (
+                                        <FormItem>
+                                            <FormLabel className="text-xs">Warehouse *</FormLabel>
+                                            <div className="relative">
+                                                <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+                                                <Input placeholder="Search by name or phone..." value={warehouseSearch} onChange={(e) => setWarehouseSearch(e.target.value)} autoComplete="off" className="pl-8 py-1.5 text-sm"/>
+                                            </div>
+                                            {warehouseSearch && (
+                                                <div className="absolute z-20 w-full bg-white border rounded-md shadow-md max-h-40 overflow-auto mt-1 text-sm">
+                                                    {filteredWarehouses.length > 0 ? (
+                                                        filteredWarehouses.map((w) => (
+                                                            <div key={w.id} className="p-2 hover:bg-gray-100 cursor-pointer" onClick={() => handleWarehouseSelect(w)}>
+                                                                <p className="font-medium">{w.warehouse_name}</p>
+                                                                <p className="text-xs text-gray-500">{w.warehouse_telephone_number}</p>
+                                                            </div>
+                                                        ))
+                                                    ) : <p className="p-2 text-gray-500 text-center">No warehouses found.</p>}
+                                                </div>
+                                            )}
+                                            <FormMessage className="mt-1 text-xs" />
+                                        </FormItem>
+                                    )}/>
+                                    {selectedWarehouse && (
+                                        <div className="mt-2 p-2 bg-gray-50 rounded-md text-sm">
+                                            <p className="font-medium">{selectedWarehouse.warehouse_name}</p>
+                                            <p className="text-xs text-gray-500">Phone: {selectedWarehouse.warehouse_telephone_number}</p>
+                                            <p className="text-xs text-gray-500">Address: {selectedWarehouse.warehouse_address}</p>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                            {/* --- Add Products Section --- */}
+                            <div className="border rounded-md p-4 bg-muted">
+                                <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                                    <Package className="h-4 w-4 text-primary" />
+                                    Add Products
+                                </div>
+                                <div className="space-y-2">
+                                    <div className="relative">
+                                        <FormLabel className="text-xs">Product Search</FormLabel>
+                                        <div className="relative">
+                                            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+                                            <Input placeholder="Search by name or SKU..." value={productSearch} onChange={(e) => setProductSearch(e.target.value)} autoComplete="off" className="pl-8 py-1.5 text-sm"/>
+                                        </div>
+                                        {productSearch && (
+                                            <div className="absolute z-20 w-full bg-white border rounded-md shadow-md max-h-40 overflow-auto mt-1 text-sm">
+                                                {filteredProducts.length > 0 ? (
+                                                    filteredProducts.map((p) => (
+                                                        <div key={p.id} className="p-2 hover:bg-gray-100 cursor-pointer" onClick={() => { setSelectedProduct(p); setProductSearch(''); }}>
+                                                            <p className="font-medium">{p.product_name}</p>
+                                                            <div className="flex justify-between items-center">
+                                                                <p className="text-xs text-gray-500">SKU: {p.product_sku}</p>
+                                                                <p className="font-medium text-xs">{formatCurrency(parseFloat(p.current_buying_price || '0'))}</p>
+                                                            </div>
+                                                        </div>
+                                                    ))
+                                                ) : <p className="p-2 text-gray-500 text-center">No products found.</p>}
+                                            </div>
+                                        )}
+                                    </div>
+                                    {selectedProduct && (
+                                        <div className="p-2 bg-gray-50 rounded-md text-sm space-y-2">
+                                            <div className="flex justify-between items-start">
+                                                <div>
+                                                    <p className="font-medium">{selectedProduct.product_name}</p>
+                                                    <p className="text-xs text-gray-500">SKU: {selectedProduct.product_sku}</p>
+                                                </div>
+                                                <p className="font-medium text-xs">{formatCurrency(parseFloat(selectedProduct.current_buying_price || '0'))}</p>
+                                            </div>
+                                            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                                                <div><Label htmlFor="addQty" className="text-xs">Qty</Label><Input id="addQty" type="number" value={addQuantity} onChange={e => setAddQuantity(Number(e.target.value) || 1)} className="h-8 text-xs" min="1" /></div>
+                                                <div><Label htmlFor="addDiscount" className="text-xs">Discount (%)</Label><Input id="addDiscount" type="number" value={addDiscount} onChange={e => setAddDiscount(Number(e.target.value) || 0)} className="h-8 text-xs" min="0" max="100" placeholder="0" /></div>
+                                                <div><Label htmlFor="addTax" className="text-xs">Tax (%)</Label><Input id="addTax" type="number" value={addTax} onChange={e => setAddTax(Number(e.target.value) || 0)} className="h-8 text-xs" min="0" max="100" placeholder="0"/></div>
+                                                <div><Label htmlFor="addVat" className="text-xs">VAT (%)</Label><Input id="addVat" type="number" value={addVat} onChange={e => setAddVat(Number(e.target.value) || 0)} className="h-8 text-xs" min="0" max="100" placeholder="0"/></div>
+                                            </div>
+                                            <Button type="button" onClick={addProductToOrder} className="w-full mt-2 text-xs py-1.5" disabled={!selectedProduct || addQuantity < 1}>
+                                                <Package className="mr-2 h-4 w-4" />
+                                                Add to Order
+                                            </Button>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="flex-grow border rounded-md overflow-hidden flex flex-col">
+                                <div className="bg-muted px-4 py-2 border-b"><h3 className="font-medium flex items-center gap-2"><Package className="h-4 w-4" /> Order Items</h3></div>
+                                <div className="flex-grow overflow-y-auto">
+                                    <Table>
+                                        <TableHeader className="bg-background sticky top-0">
                                             <TableRow>
-                                                <TableHead className="w-[25%]">Product</TableHead>
-                                                <TableHead>Qty</TableHead>
+                                                <TableHead className="w-[30%]">Product</TableHead>
                                                 <TableHead>Price</TableHead>
-                                                <TableHead>Dis%</TableHead>
-                                                <TableHead>Tax%</TableHead>
-                                                <TableHead>VAT%</TableHead>
-                                                <TableHead>Subtotal</TableHead>
-                                                <TableHead>Net Total</TableHead>
-                                                <TableHead>Action</TableHead>
+                                                <TableHead>Qty</TableHead>
+                                                <TableHead>Discount (%)</TableHead>
+                                                <TableHead>Tax (%)</TableHead>
+                                                <TableHead>VAT (%)</TableHead>
+                                                <TableHead className="text-right">Total</TableHead>
+                                                <TableHead className="w-[50px]">Action</TableHead>
                                             </TableRow>
                                         </TableHeader>
-                                    <TableBody>
-                                        {fields.length > 0 ? fields.map((item, index) => {
-                                            const product = getProductById(form.watch(`details.${index}.product`));
-                                            const quantity = form.watch(`details.${index}.quantity`) || 0;
-                                            const price = getProductPrice(form.watch(`details.${index}.product`));
-                                            const discountPercent = form.watch(`details.${index}.discount`) || 0;
-                                            const taxPercent = form.watch(`details.${index}.tax`) || 0;
-                                            const vatPercent = form.watch(`details.${index}.vat`) || 0;
+                                        <TableBody>
+                                            {fields.length > 0 ? fields.map((item, index) => {
+                                                const currentItem = watchedDetails[index];
+                                                if (!currentItem) return null;
+                                                const product = products.find(p => p.id === currentItem.product);
+                                                if (!product) return null;
 
-                                            const subtotal = price * quantity;
-                                            const discountAmount = subtotal * (discountPercent / 100);
-                                            const taxableAmount = subtotal - discountAmount;
-                                            const taxAmount = taxableAmount * (taxPercent / 100);
-                                            const vatAmount = taxableAmount * (vatPercent / 100);
-                                            const netTotal = taxableAmount + taxAmount + vatAmount;
+                                                const price = getProductBuyingPrice(currentItem.product);
+                                                const quantity = Number(currentItem.quantity || 1);
+                                                const discountPercent = Number(currentItem.discount || 0);
+                                                const taxPercent = Number(currentItem.tax || 0);
+                                                const vatPercent = Number(currentItem.vat || 0);
+                                                
+                                                const lineSubtotal = price * quantity;
+                                                const lineDiscountAmount = lineSubtotal * (discountPercent / 100);
+                                                const priceAfterDiscount = lineSubtotal - lineDiscountAmount;
+                                                const lineTaxAmount = priceAfterDiscount * (taxPercent / 100);
+                                                const lineVatAmount = priceAfterDiscount * (vatPercent / 100);
+                                                const total = priceAfterDiscount + lineTaxAmount + lineVatAmount;
 
-                                            return (
-                                                // FIX: Use item.fieldId as the key
-                                                <TableRow key={item.fieldId}>
-                                                    {/* ... TableCells ... */}
-                                                    <TableCell className='font-medium'>{product?.product_name}</TableCell>
-                                                    <TableCell><FormField control={form.control} name={`details.${index}.quantity`} render={({ field }) => (<Input type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} min="1" className="w-16 h-8" />)} /></TableCell>
-                                                    <TableCell>{formatCurrency(price)}</TableCell>
-                                                    <TableCell><FormField control={form.control} name={`details.${index}.discount`} render={({ field }) => (<Input type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} min="0" max="100" className="w-16 h-8" />)} /></TableCell>
-                                                    <TableCell><FormField control={form.control} name={`details.${index}.tax`} render={({ field }) => (<Input type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} min="0" className="w-16 h-8" />)} /></TableCell>
-                                                    <TableCell><FormField control={form.control} name={`details.${index}.vat`} render={({ field }) => (<Input type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} min="0" className="w-16 h-8" />)} /></TableCell>
-                                                    <TableCell>{formatCurrency(subtotal)}</TableCell>
-                                                    <TableCell>{formatCurrency(netTotal)}</TableCell>
-                                                    <TableCell>
-                                                        {/* FIX: Use Trash2 icon for consistency */}
-                                                        <Button type="button" variant="ghost" size="icon" onClick={() => removeItem(index)}>
-                                                            <Trash2 className="h-4 w-4 text-red-500" />
-                                                        </Button>
-                                                    </TableCell>
-                                                </TableRow>
-                                            );
-                                        }) : (
-                                            <TableRow>
-                                                <TableCell colSpan={9} className="text-center h-24 text-muted-foreground">
-                                                    Search for a product to add it to the order
-                                                </TableCell>
-                                            </TableRow>
-                                        )}
-                                    </TableBody>
-                                </Table>
-                                 <div className='space-y-4'>
-                                    <div className='flex justify-end'>
-                                        <div className='w-full max-w-sm grid grid-cols-2 gap-x-4 gap-y-2'>
-                                            <p className="text-muted-foreground">Subtotal</p>
-                                            <p className="text-right font-medium">{formatCurrency(finalTotals.subtotal)}</p>
-
-                                            <p className="text-muted-foreground">Discount</p>
-                                            <p className="text-right font-medium text-red-500">- {formatCurrency(finalTotals.totalDiscountValue)}</p>
-
-                                            <p className="text-muted-foreground">Tax</p>
-                                            <p className="text-right font-medium">+ {formatCurrency(finalTotals.totalTaxValue)}</p>
-
-                                            <p className="text-muted-foreground">VAT</p>
-                                            <p className="text-right font-medium">+ {formatCurrency(finalTotals.totalVatValue)}</p>
-                                        </div>
+                                                return (
+                                                    <TableRow key={item.id}>
+                                                        <TableCell>
+                                                            <p className="font-medium">{product.product_name}</p>
+                                                            <p className="text-xs text-muted-foreground">SKU: {product.product_sku}</p>
+                                                        </TableCell>
+                                                        <TableCell>{formatCurrency(price)}</TableCell>
+                                                        <TableCell>
+                                                            <FormField control={form.control} name={`details.${index}.quantity`} render={({ field }) => (
+                                                                <Input type="number" {...field} className="w-20 h-8" min="1"/>
+                                                            )}/>
+                                                        </TableCell>
+                                                        <TableCell>{discountPercent}%</TableCell>
+                                                        <TableCell>{taxPercent}%</TableCell>
+                                                        <TableCell>{vatPercent}%</TableCell>
+                                                        <TableCell className="text-right font-medium">{formatCurrency(total)}</TableCell>
+                                                        <TableCell>
+                                                            <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} className="h-8 w-8">
+                                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                                            </Button>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            }) : (
+                                                <TableRow><TableCell colSpan={8} className="text-center h-24 text-muted-foreground">No products added yet.</TableCell></TableRow>
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            </div>
+                            <div className="border rounded-md p-4 bg-muted">
+                                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                    <div>
+                                        <h3 className="font-medium text-lg">Order Summary</h3>
+                                        <p className="text-sm text-muted-foreground">{fields.length} {fields.length === 1 ? 'item' : 'items'} in order</p>
                                     </div>
-                                    <div className="border-t-2 border-slate-200" />
-                                    <div className='flex justify-end'>
-                                        <div className='w-full max-w-sm grid grid-cols-2 gap-x-4'>
-                                            <p className="text-lg font-bold">Total</p>
-                                            <p className="text-lg font-bold text-right">{formatCurrency(finalTotals.grandTotal)}</p>
+                                    <div className="w-full md:w-auto min-w-[250px]">
+                                        <div className="space-y-1">
+                                            <div className="flex justify-between"><span className="text-muted-foreground">Subtotal:</span><span className="font-medium">{formatCurrency(finalTotals.subtotal)}</span></div>
+                                            <div className="flex justify-between"><span className="text-muted-foreground">Total Discount:</span><span className="font-medium text-destructive">{formatCurrency(finalTotals.discount)}</span></div>
+                                            <div className="flex justify-between"><span className="text-muted-foreground">Total Tax:</span><span className="font-medium">{formatCurrency(finalTotals.tax)}</span></div>
+                                            <div className="flex justify-between"><span className="text-muted-foreground">Total VAT:</span><span className="font-medium">{formatCurrency(finalTotals.vat)}</span></div>
+                                            <div className="flex justify-between font-bold text-lg pt-2 border-t"><span>Grand Total:</span><span>{formatCurrency(finalTotals.grandTotal)}</span></div>
                                         </div>
                                     </div>
                                 </div>
-                                 <div className="flex justify-end gap-3 pt-4">
-                                    <Button type="button" variant="outline" onClick={() => handleDialogChange(false)} disabled={form.formState.isSubmitting}>
-                                        Cancel
-                                    </Button>
-                                    <Button type="submit" disabled={form.formState.isSubmitting || fields.length === 0} className="bg-black text-white hover:bg-gray-800">
-                                        {form.formState.isSubmitting ? "Creating..." : "Create Order"}
-                                    </Button>
-                                </div>
-                            </form>
-                        </Form>
-                    </div>
-                </div>
-            )}
+                            </div>
+                            <DialogFooter className="flex gap-2 sm:gap-0">
+                                <Button type="button" variant="outline" onClick={() => handleFormOpenChange(false)} disabled={form.formState.isSubmitting} className="w-full sm:w-auto">Cancel</Button>
+                                <Button type="submit" disabled={!form.formState.isValid || form.formState.isSubmitting} className="w-full sm:w-auto">
+                                    {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Create Purchase Order
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
+                </DialogContent>
+            </Dialog>
         </>
     );
 };

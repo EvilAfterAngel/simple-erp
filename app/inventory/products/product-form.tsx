@@ -141,6 +141,43 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
         }
         onSubmit(payload);
     };
+    
+    // --- START: FIX for Image Deletion Logic ---
+    const handleImageDeletion = (idToDelete: number) => {
+        setImageActions(currentActions => {
+            // Add the ID to the deletion list, preventing duplicates.
+            const newToDelete = Array.from(new Set([...currentActions.toDelete, idToDelete]));
+            let newMainIdentifier = currentActions.mainImageIdentifier;
+
+            // If the deleted image was the main one, we must select a new main image.
+            if (currentActions.mainImageIdentifier === idToDelete) {
+                // Get all existing images that are NOT marked for deletion.
+                const remainingImages = initialData?.images?.filter(
+                    (img) => !newToDelete.includes(img.id)
+                ) || [];
+
+                // If any existing images remain, make the first one the new main image.
+                if (remainingImages.length > 0) {
+                    newMainIdentifier = remainingImages[0].id;
+                } 
+                // Otherwise, check if there are any new files to be the main image.
+                else if (currentActions.newFiles.length > 0) {
+                    newMainIdentifier = currentActions.newFiles[0].name; // Assuming name is the identifier for new files
+                } 
+                // If no images are left, there is no main image.
+                else {
+                    newMainIdentifier = null;
+                }
+            }
+
+            return {
+                ...currentActions,
+                toDelete: newToDelete,
+                mainImageIdentifier: newMainIdentifier,
+            };
+        });
+    };
+    // --- END: FIX for Image Deletion Logic ---
 
     // Keep handleUnitCostChange and handleProductPriceChange as they are,
     // they just update formData which holds strings.
@@ -281,8 +318,8 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
                 toDeleteIds={imageActions.toDelete}
                 onNewFiles={(f) => setImageActions(p => ({ ...p, newFiles: f }))}
                 onSetMain={(id) => setImageActions(p => ({ ...p, mainImageIdentifier: id }))}
-                onDeleteExisting={(id) => setImageActions(p => ({ ...p, toDelete: [...p.toDelete, id] }))} // FIX: Corrected spread syntax here
-                mainImageIdentifier={imageActions.mainImageIdentifier} // FIX: Added this directly as a prop
+                onDeleteExisting={handleImageDeletion} // FIX: Use the new robust handler
+                mainImageIdentifier={imageActions.mainImageIdentifier}
             />
 
             <div className="flex justify-end gap-2 pt-4">

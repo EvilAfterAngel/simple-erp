@@ -1,27 +1,50 @@
-// app/pos/invoice/InvoiceList.tsx
-
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-// Remove useRouter as we no longer need it for printing
-// import { useRouter } from "next/navigation"; 
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow,} from "@/components/ui/table";
-import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuLabel,DropdownMenuSeparator,DropdownMenuTrigger,} from "@/components/ui/dropdown-menu";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Toaster, toast } from "sonner";
 import { Loader2, MoreHorizontal, Eye, FileText, Trash2 } from "lucide-react";
+
+// --- NEW: Import AlertDialog components ---
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
 import InvoiceCreateForm from "./InvoiceCreateForm";
-import PrintInvoice from "./PrintInvoice"; // <-- 1. Import the PrintInvoice component
-import { getInvoices, deleteInvoice } from "@/app/pos/invoice/actions/invoiceactions"
-import { getProducts } from "@/app/inventory/products/actions/products";
+import PrintInvoice from "./PrintInvoice";
+import { getInvoices, deleteInvoice } from "@/app/pos/invoice/actions/invoiceactions";
+import { getAllProducts } from "@/app/inventory/products/actions/products";
 import { getCustomers } from "@/app/pos/customers/actions/customersaction";
 import { Invoice } from "./types/invoiceType";
 import { Product } from "@/app/inventory/products/ProductTypes/ProductType";
 import { Customer } from "@/app/pos/customers/types/customerTypes";
 import { formatCurrency, formatDate } from "@/lib/utils/utils";
-
 
 const getStatusColor = (status: Invoice["status"]) => {
   switch (status) {
@@ -41,22 +64,20 @@ const InvoiceList: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [printingInvoiceId, setPrintingInvoiceId] = useState<number | null>(null); // <-- 2. Add state for the modal
-
-  // const router = useRouter(); // No longer needed for printing
+  const [printingInvoiceId, setPrintingInvoiceId] = useState<number | null>(null);
 
   const fetchListData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [invoiceResponse, customersResponse, productsResponse] = await Promise.all([
+      const [invoiceResponse, customersResponse, allProductsData] = await Promise.all([
         getInvoices(),
         getCustomers(),
-        getProducts(),
+        getAllProducts(),
       ]);
+
       setInvoices(invoiceResponse.results || []);
       setCustomers(customersResponse.results || []);
-      setProducts(productsResponse.results || []);
-
+      setProducts(allProductsData || []);
     } catch (error) {
       console.error("Failed to fetch initial data:", error);
       toast.error("An error occurred while fetching invoice data.");
@@ -78,15 +99,13 @@ const InvoiceList: React.FC = () => {
     } catch (error: any) {
       toast.error("Failed to delete invoice.", {
         id: toastId,
-        description: error.message,
+        description: error.message || "Please try again.",
       });
     }
   };
 
-  // 3. Update the handler to set state instead of navigating
   const handlePrintInvoice = (id: number) => {
-    // router.push(`/pos/invoice/print/${id}`); // <-- This caused the redirect
-    setPrintingInvoiceId(id); // <-- This will open the modal
+    setPrintingInvoiceId(id);
   };
 
   if (isLoading) {
@@ -100,6 +119,7 @@ const InvoiceList: React.FC = () => {
   return (
     <div className="w-full max-w-7xl mx-auto mt-8 bg-background text-foreground">
       <Toaster richColors position="top-right" />
+
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold">Invoices</h1>
         <InvoiceCreateForm
@@ -108,6 +128,7 @@ const InvoiceList: React.FC = () => {
           onInvoiceCreated={fetchListData}
         />
       </div>
+
       <Card className="bg-card text-card-foreground shadow-sm border rounded-lg overflow-hidden">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
@@ -128,9 +149,10 @@ const InvoiceList: React.FC = () => {
                   invoices.map((invoice) => {
                     const dueAmount = parseFloat(invoice.due_amount);
                     const totalAmount = parseFloat(invoice.total_amount);
+
                     return (
-                      <TableRow 
-                        key={invoice.id} 
+                      <TableRow
+                        key={invoice.id}
                         className="border-b hover:bg-muted/50 transition-colors"
                       >
                         <TableCell className="py-4 font-medium">
@@ -155,7 +177,7 @@ const InvoiceList: React.FC = () => {
                             {invoice.status}
                           </span>
                         </TableCell>
-                        <TableCell 
+                        <TableCell
                           className={`py-4 font-medium ${
                             dueAmount > 0 ? "text-red-500" : "text-green-600"
                           }`}
@@ -186,14 +208,44 @@ const InvoiceList: React.FC = () => {
                                 <FileText className="mr-2 h-4 w-4" />
                                 <span>Print Invoice</span>
                               </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => handleDeleteInvoice(invoice.id)}
-                                disabled={invoice.status === "completed"}
-                                className="text-red-600 focus:text-red-600"
-                              >
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                <span>Delete Invoice</span>
-                              </DropdownMenuItem>
+
+                              {/* --- MODIFIED: Delete action now uses AlertDialog --- */}
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <DropdownMenuItem
+                                    onSelect={(e) => e.preventDefault()}
+                                    disabled={invoice.status === "completed"}
+                                    className="text-red-600 focus:text-red-600"
+                                  >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    <span>Delete Invoice</span>
+                                  </DropdownMenuItem>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>
+                                      Are you absolutely sure?
+                                    </AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      This will permanently delete invoice{" "}
+                                      <strong className="font-medium">
+                                        {invoice.invoice_number}
+                                      </strong>
+                                      . This action cannot be undone.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction
+                                      onClick={() => handleDeleteInvoice(invoice.id)}
+                                      className="bg-red-600 hover:bg-red-700"
+                                    >
+                                      Confirm Delete
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </TableCell>
@@ -212,7 +264,7 @@ const InvoiceList: React.FC = () => {
           </div>
         </CardContent>
       </Card>
-      {/* 4. Conditionally render the modal */}
+
       {printingInvoiceId && (
         <PrintInvoice
           params={{ invoiceId: String(printingInvoiceId) }}

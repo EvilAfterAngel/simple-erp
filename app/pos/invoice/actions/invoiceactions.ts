@@ -8,7 +8,7 @@ import { API_BASE_URL } from '@/config/defaults';
 import { numberToWords } from '@/lib/utils/formatters';
 import { getCustomer } from '@/app/pos/customers/actions/customersaction';
 import { Customer } from '@/app/pos/customers/types/customerTypes';
-import { getActiveOrganization } from '@/app/settings/actions/Settingsactions';
+import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/invoiceType';
 
@@ -165,7 +165,7 @@ const createInvoiceSchema = z.object({
 // This schema is correct for creating a single invoice item.
 const invoiceItemSchema = z.object({
   invoice: z.number().int().positive(),
-  product: z.number().int().positive(),
+  product_id: z.number().int().positive(),
   quantity: z.number().int().positive(),
   discount: z.string().optional(),
   tax: z.string().optional(),

@@ -89,7 +89,7 @@ export default function GoodsReceiptNotesDetailPage({
   const isReviewed = grn.status === "reviewed";
   const isApproved = grn.status === "approved";
 
-  const poNumber = grn.purchase_order_details.order_number;
+  const poNumber = grn.purchase_order.order_number;
   
   // --- CHANGE 2: Generate the schema dynamically with the initial data ---
   const grnFormSchema = useMemo(() => createGrnFormSchema(initialGrnData.items), [initialGrnData.items]);
@@ -307,7 +307,7 @@ export default function GoodsReceiptNotesDetailPage({
           <p className="text-muted-foreground mt-1">
             For PO{" "}
             <Link
-              href={`/purchasing/orders/${grn.purchase_order_details.id}`}
+              href={`/purchasing/orders/${grn.purchase_order.id}`}
               className="font-semibold text-primary hover:underline"
             >
               {poNumber}
@@ -388,13 +388,11 @@ export default function GoodsReceiptNotesDetailPage({
               </div>
               <div className="flex items-center">
                 <span className="font-medium">Supplier:</span>{" "}
-                {grn.purchase_order_details?.supplier_name || "N/A"}
+                {grn.supplier?.supplier_name || "N/A"}
               </div>
               <div className="flex items-center">
                 <span className="font-medium">Estimated Delivery:</span>{" "}
-                {formatDate(
-                  grn.purchase_order_details?.estimated_delivery_date
-                )}
+                {formatDate(grn.estimated_delivery_date)}
               </div>
             </CardContent>
           </Card>

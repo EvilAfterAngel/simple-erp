@@ -16,12 +16,13 @@ export interface PaginatedResponse<T> {
 export interface MinimalPurchaseOrder {
   id: number;
   order_number: string;
+  supplier: Supplier;
   status: "draft" | "ordered" | "completed" | "cancelled";
 }
 
 export interface GoodsReceiptNote {
   id: number;
-  purchase_order: MinimalPurchaseOrder; // Use the minimal type
+  purchase_order: MinimalPurchaseOrder;
   supplier: Supplier;
   warehouse: Warehouse;
   status: "pending" | "reviewed" | "approved";
@@ -32,7 +33,7 @@ export interface GoodsReceiptNote {
   approved_at: string | null;
   received_by: User | null;
   items: GoodsReceiptItem[];
-  estimated_delivery_date: string | null; // Add this field from the serializer fix
+  estimated_delivery_date: string | null;
 }
 
 

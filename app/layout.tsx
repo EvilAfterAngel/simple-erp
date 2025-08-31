@@ -1,8 +1,8 @@
+// app/layout.tsx (Refined Provider Nesting)
 import { cookies } from "next/headers";
 import { Geist } from "next/font/google";
 import { Geist_Mono } from "next/font/google";
 import "./globals.css";
-
 
 import { ThemeProvider } from "next-themes";
 import { AuthProvider } from "@/context/AuthContext";
@@ -25,7 +25,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cookieStore = await cookies();
-  const defaultOpen = cookieStore.get("sidebar_state")?.value === "true"
+  const defaultOpen = cookieStore.get("sidebar_state")?.value === "true";
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -41,7 +41,7 @@ export default async function RootLayout({
               {children}
             </SidebarProvider>
           </AuthProvider>
-          <Toaster position="top-right" richColors />
+          <Toaster position="top-right" richColors /> {/* Moved Toaster here */}
         </ThemeProvider>
       </body>
     </html>

@@ -13,7 +13,7 @@ import POCreateForm from "./POCreateForm";
 import POUpdateForm from "./POUpdateForm";
 import PurchasePaymentForm from "./PurchasePaymentForm";
 import { createPurchaseOrder,getPurchaseOrders,updatePurchaseOrder,cancelPurchaseOrder,} from "./actions/POactions";
-import { getProducts } from "../products/actions/products";
+import { getAllProducts  } from "../products/actions/products";
 import { getSuppliers } from "../supplier/actions/Supplieractions";
 import { getWarehouses } from "../warehouse/actions/Warehouseactions";
 import { CreatePurchaseOrderPayload,PurchaseOrder,UpdatePurchaseOrderPayload,} from "./types/POtype";
@@ -59,12 +59,12 @@ const PurchaseOrderList: React.FC = () => {
   const fetchAllData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [ordersResponse, suppliersData, warehousesData, productsData] =
+      const [ordersResponse, suppliersData, warehousesData, allProductsData] =
         await Promise.all([
           getPurchaseOrders(),
           getSuppliers(),
           getWarehouses(),
-          getProducts(),
+          getAllProducts(),
         ]);
 
       const ordersData = ordersResponse.results || [];
@@ -89,7 +89,7 @@ const PurchaseOrderList: React.FC = () => {
 
       setSuppliers(suppliersData.results || []);
       setWarehouses(warehousesData.results || []);
-      setProducts(productsData.results || []);
+      setProducts(allProductsData || []); 
     } catch (error) {
       console.error("Failed to fetch initial data:", error);
       toast.error("An error occurred while fetching data.");

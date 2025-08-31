@@ -19,13 +19,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Toaster, toast } from 'sonner';
-// --- ADDED: Printer icon ---
 import { Loader2, ArrowLeft, CreditCard, User, Building, Phone, MapPin, Package, Hash, Printer } from 'lucide-react';
 import { getInvoiceById, getInvoiceItemsByInvoice } from '@/app/pos/invoice/actions/invoiceactions';
 import { Invoice, InvoiceItem } from '@/app/pos/invoice/types/invoiceType';
 import { formatCurrency, formatDate } from '@/lib/utils/utils';
 import InvoicePaymentForm from '@/app/pos/invoice/InvoicePaymentForm';
-// --- ADDED: Import the PrintInvoice component ---
 import PrintInvoice from '@/app/pos/invoice/PrintInvoice';
 
 
@@ -53,7 +51,6 @@ const InvoiceUpdatePage: React.FC<InvoiceUpdatePageProps> = ({ invoiceId }) => {
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
-  // --- ADDED: State to control the print preview modal ---
   const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
   
   const dueAmount = useMemo(() => (invoice ? parseFloat(invoice.due_amount) : 0), [invoice]);
@@ -118,12 +115,10 @@ const InvoiceUpdatePage: React.FC<InvoiceUpdatePageProps> = ({ invoiceId }) => {
               Created on {formatDate(invoice.created_at)}
             </p>
           </div>
-          {/* --- MODIFIED: Wrapped buttons in a div for better alignment --- */}
           <div className="flex items-center gap-2">
              <Badge className={`px-3 py-1 text-sm capitalize border self-start md:self-center ${getStatusColor(invoice.status)}`}>
                 {invoice.status}
             </Badge>
-            {/* --- ADDED: The Print Invoice button --- */}
             <Button variant="outline" onClick={() => setIsPrintPreviewOpen(true)}>
                 <Printer className="mr-2 h-4 w-4" />
                 Print
@@ -137,9 +132,6 @@ const InvoiceUpdatePage: React.FC<InvoiceUpdatePageProps> = ({ invoiceId }) => {
             </Button>
           </div>
         </div>
-        
-        {/* ... (rest of the component JSX is unchanged) ... */}
-        
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Card>
             <CardHeader>
@@ -235,7 +227,7 @@ const InvoiceUpdatePage: React.FC<InvoiceUpdatePageProps> = ({ invoiceId }) => {
         invoiceId={invoiceId}
       />
       
-      {/* --- ADDED: Conditionally render the print preview modal --- */}
+      {/* --- Conditionally render the print preview modal --- */}
       {isPrintPreviewOpen && (
         <PrintInvoice
             params={{ invoiceId: invoiceId.toString() }}

@@ -27,6 +27,7 @@ export interface MinimalBranch {
 // --- Main Invoice Type ---
 // CORRECTED: This now perfectly matches the InvoiceSerializer output.
 export interface Invoice {
+  description: string;
   id: number;
   invoice_number: string;
   invoice_date: string;
@@ -100,7 +101,7 @@ export interface UpdateInvoicePayload {}
 // CORRECT: These payloads match the backend for creating/updating line items.
 export interface CreateInvoiceItemPayload {
   invoice: number;
-  product: number;
+  product_id: number;
   quantity: number;
   discount?: string;
   tax?: string;

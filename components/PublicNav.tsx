@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { CircleCheckIcon, CircleHelpIcon, CircleIcon, Moon, Sun, LogOut, BadgeCheck } from "lucide-react"
+import { Moon, Sun, LogOut, BadgeCheck } from "lucide-react"
 import { useTheme } from "next-themes"
 import { useAuth } from "@/context/AuthContext"
 
@@ -46,9 +46,9 @@ const components: { title: string; href: string; description: string }[] = [
       "All Transactions about money",
   },
   {
-    title: "Scroll-area",
-    href: "/docs/primitives/scroll-area",
-    description: "Visually or semantically separates content.",
+    title: "Organization",
+    href: "organization",
+    description: "Select an Organization to show in side bar and in print.",
   },
   {
     title: "Tabs",

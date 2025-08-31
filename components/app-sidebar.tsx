@@ -8,7 +8,7 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarRail } fr
 import { Skeleton } from "./ui/skeleton";
 import { useAuth } from "@/context/AuthContext";
 import { OrganizationSwitcher } from "./OrganizationSwitcher";
-import { getActiveOrganization } from "@/app/settings/actions/Settingsactions";
+import { getActiveOrganization } from "@/app/Settings/organization/actions/organization";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 

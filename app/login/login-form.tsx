@@ -13,7 +13,7 @@ import { API_MEDIA_URL } from "@/config/defaults";
 import { Skeleton } from "@/components/ui/skeleton";
 import ModeToggle from "@/components/ui/toggle-theme";
 import { Checkbox } from "@/components/ui/checkbox";
-import { getActiveOrganization } from "../settings/actions/Settingsactions";
+import { getActiveOrganization } from "../Settings/organization/actions/organization";
 
 // Define your default logo path here
 const DEFAULT_LOGIN_LOGO = "/images/default-company-logo.png"; // Adjust path as needed

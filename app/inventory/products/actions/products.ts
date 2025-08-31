@@ -303,6 +303,7 @@ export const deleteProduct = async (id: number): Promise<void> => {
 };
 
 
+
 // --- Product Image Actions ---
 // Nested endpoint: /products/{product_pk}/images/
 const getProductImageEndpoint = (productId: number) => `inventory/products/${productId}/images/`;

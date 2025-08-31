@@ -175,9 +175,10 @@ export const getChallanItemsByChallan = async (challanId: number): Promise<T.Cha
 
 // Add these imports at the top of challanActions.ts
 import { getInvoiceById } from '@/app/pos/invoice/actions/invoiceactions';
-import { getActiveOrganization } from '@/app/settings/actions/Settingsactions';
-import { Organization } from '@/app/settings/types/SettingsTypes';
+import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
+import { Organization } from '@/app/Settings/organization/types/organization';
 import { Invoice } from '@/app/pos/invoice/types/invoiceType';
+
 
 // Define the shape of the data your print component needs
 export interface ChallanPrintData {

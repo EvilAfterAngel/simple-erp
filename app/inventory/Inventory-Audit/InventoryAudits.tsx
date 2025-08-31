@@ -8,21 +8,11 @@ import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
-
+import { useDebounce } from "use-debounce";
 import { InventoryAudit } from "./types/AuditTypes";
 import { getInventoryAudits } from "./actions/audits";
 
 const ITEMS_PER_PAGE = 10;
-
-// A simple debounce hook to delay API calls while typing
-function useDebounce(value: string, delay: number) {
-  const [debouncedValue, setDebouncedValue] = useState(value);
-  useEffect(() => {
-    const handler = setTimeout(() => { setDebouncedValue(value); }, delay);
-    return () => { clearTimeout(handler); };
-  }, [value, delay]);
-  return debouncedValue;
-}
 
 export default function InventoryAuditsPage() {
   const [audits, setAudits] = useState<InventoryAudit[]>([]);
@@ -31,7 +21,7 @@ export default function InventoryAuditsPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
-  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+  const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
   const fetchAudits = useCallback(async (page: number, search: string) => {
     setPageLoading(true);

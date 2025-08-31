@@ -6,23 +6,16 @@ import { usePathname } from 'next/navigation';
 import { MoreHorizontal, Search, Loader2 } from "lucide-react";
 import * as DamagedProductApi from './actions/DamageProductsactions';
 import * as T from './types/DamageProductsTypes';
-import { Toaster, toast } from "sonner";
+import { Toaster } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from '@/components/ui/input';
 import CreateDamagedProductForm from './CreateDamagedProductForm';
+import { formatDate } from '@/lib/utils/utils';
 
-// --- Helper Functions ---
-const formatDate = (dateString: string | undefined) => {
-    if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-    });
-};
+
 
 // --- Main Component Definition ---
 export default function DamagedProductsPage() {

@@ -10,6 +10,12 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import ChallanDetailPage from "./InvoiceChallanDetailPage";
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Challan Detail',
+  description: 'Challan In Details',
+};
 
 interface PageProps {
   params: {

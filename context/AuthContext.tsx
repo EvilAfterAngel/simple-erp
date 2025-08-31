@@ -59,11 +59,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const userData = await getUser();
       if (userData) {
-        // Ensure the data from getUser() matches the User interface
         const adaptedUser: User = {
           ...userData,
-          id: String(userData.id),  // Example adaptation if id is expected to be a string
-          basic_salary: Number(userData.basic_salary), // Ensure basic_salary is a number
+          id: String(userData.id),
         }
 
         setUser(adaptedUser);
@@ -92,7 +90,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const adaptedUser: User = {
             ...response.user,
             id: String(response.user.id), // Example, cast to string if necessary
-            basic_salary: Number(response.user.basic_salary) //Ensure it is a number
         };
         setUser(adaptedUser);
         setIsAuthenticated(true);

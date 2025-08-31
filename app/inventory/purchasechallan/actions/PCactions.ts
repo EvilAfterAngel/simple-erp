@@ -6,7 +6,7 @@ import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/PCtype';
 import { getGrn } from '../../grn/actions/GRNactions';
-import { getActiveOrganization } from '@/app/settings/actions/Settingsactions';
+import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
 
 
 
