@@ -1,5 +1,4 @@
 // app/inventory/purchasechallan/[id]/page.tsx
-
 import { notFound } from "next/navigation";
 import { getPurchaseChallan } from "../actions/PCactions";
 import { PurchaseChallan } from "../types/PCtype";
@@ -16,12 +15,17 @@ import PurchaseChallanDetailPage from "./PurchaseChallanDetailPage";
 
 interface PageProps {
   params: {
-    id: string; // Ensure this matches your folder name [id]
+    id: string;
   };
 }
 
-export default async function Page({ params }: PageProps) {
-  // ... (no changes to the data fetching logic)
+// Create a type that matches what the component expects
+type PurchaseChallanForDetailPage = Omit<PurchaseChallan, 'delivery_date'> & {
+  delivery_date: string;
+};
+
+export default async function Page(props: Promise<PageProps>) {
+  const { params } = await props;
   const challanId = Number(params.id);
   let challanData: PurchaseChallan | null = null;
   let error: string | null = null;
@@ -37,9 +41,7 @@ export default async function Page({ params }: PageProps) {
     error = e.message || "Failed to load the Purchase Challan.";
   }
   
-  // ... (no changes to the error handling JSX)
   if (error || !challanData) {
-    // ... same as before
     return (
       <SidebarProvider>
         <AppSidebar />
@@ -60,12 +62,16 @@ export default async function Page({ params }: PageProps) {
     );
   }
 
+  // Convert the data to match the component's expected type
+  const challanDataForComponent: PurchaseChallanForDetailPage = {
+    ...challanData,
+    delivery_date: challanData.delivery_date || "",
+  };
+
   return (
     <SidebarProvider>
-      {/* ADDED: print:hidden to hide the entire sidebar when printing */}
       <AppSidebar className="print:hidden" />
       <SidebarInset>
-        {/* ADDED: print:hidden to hide the app header when printing */}
         <header className="relative flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12 print:hidden">
           <div className="flex items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" />
@@ -73,9 +79,8 @@ export default async function Page({ params }: PageProps) {
             <BreadCrumb />
           </div>
         </header>
-        {/* UPDATED: Removed padding and background classes that would interfere with print layout */}
         <div className="flex-1">
-            <PurchaseChallanDetailPage initialChallanData={challanData} />
+            <PurchaseChallanDetailPage initialChallanData={challanDataForComponent} />
         </div>
       </SidebarInset>
     </SidebarProvider>

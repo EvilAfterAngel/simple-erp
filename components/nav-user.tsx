@@ -85,7 +85,7 @@ export function NavUser() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <Link href="/user-dashboard/profile" passHref>
+              <Link href="/user-profile" passHref>
                 <DropdownMenuItem>
                   <BadgeCheck className="mr-2 size-4" />
                   Profile

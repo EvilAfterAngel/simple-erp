@@ -8,9 +8,9 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { Button } from "@/components/ui/button";
 import {
   Users,
-  Package,
-  Boxes,
-  Truck,
+  BriefcaseBusiness,
+  Building,
+  ShieldUser,
 } from 'lucide-react';
 import Departments from './department/departments';
 import OrganizationsList from './organization/organizations/orgaizationsList';
@@ -99,25 +99,25 @@ function PageSwitcher({ activePage, setActivePage }: PageSwitcherProps) {
                         isActive={activePage === 'department'}
                         onClick={() => setActivePage('department')}
                         title="Departments"
-                        icon={<Users className="h-4 w-4" />}
+                        icon={<BriefcaseBusiness className="h-4 w-4" />}
                     />
                     <PageButton
                         isActive={activePage === 'organization'}
                         onClick={() => setActivePage('organization')}
                         title="Organizations"
-                        icon={<Package className="h-4 w-4" />}
+                        icon={<Building className="h-4 w-4" />}
                     />
                     <PageButton
                         isActive={activePage === 'RolePermissions'}
                         onClick={() => setActivePage('RolePermissions')}
                         title="Role & Permission"
-                        icon={<Boxes className="h-4 w-4" />}
+                        icon={<ShieldUser className="h-4 w-4" />}
                     />
                     <PageButton
                         isActive={activePage === 'users'}
                         onClick={() => setActivePage('users')}
                         title="Users"
-                        icon={<Truck className="h-4 w-4" />}
+                        icon={<Users className="h-4 w-4" />}
                     />
                 </div>
             </div>

@@ -1,4 +1,4 @@
-// --- FIX: Import the necessary API function and types ---
+// app/inventory/grn/[id]/page.tsx
 import { getGrn } from "../actions/GRNactions";
 import { GoodsReceiptNote } from "../types/GRNTypes";
 
@@ -8,28 +8,25 @@ import BreadCrumb from "@/components/BreadCrumb";
 import { AppSidebar } from "@/components/app-sidebar";
 import GoodsReceiptNotesDetailPage from "./grn-detail-client";
 
-// --- FIX: Define props for the server component to receive the [id] param ---
 interface PageProps {
   params: {
     id: string;
   };
 }
 
-// --- FIX: Make the Page component async to fetch data ---
-export default async function Page({ params }: PageProps) {
+export default async function Page(props: Promise<PageProps>) {
+  const { params } = await props;
   const grnId = Number(params.id);
   let grnData: GoodsReceiptNote | null = null;
   let error: string | null = null;
 
   try {
-    // --- FIX: Fetch the data on the server ---
     grnData = await getGrn(grnId);
   } catch (e: any) {
     console.error(`Failed to fetch GRN with ID ${grnId}:`, e);
     error = e.message || "Failed to load the Goods Receipt Note.";
   }
 
-  // --- FIX: Handle the case where data fetching fails or no data is found ---
   if (error || !grnData) {
     return (
       <SidebarProvider>
@@ -59,7 +56,6 @@ export default async function Page({ params }: PageProps) {
         </header>
         <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
           <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 md:min-h-min">
-            {/* --- FIX: Pass the fetched data as a prop --- */}
             <GoodsReceiptNotesDetailPage initialGrnData={grnData} />
           </div>
         </div>

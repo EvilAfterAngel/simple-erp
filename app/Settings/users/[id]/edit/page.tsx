@@ -1,3 +1,4 @@
+// app/users/[id]/edit/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -39,7 +40,7 @@ export default function EditUserPage() {
     resolver: zodResolver(userUpdatePayloadSchema),
     defaultValues: {
       first_name: "", last_name: "", branch: undefined, department: undefined,
-      is_active: true, is_staff: false, is_superuser: false, groups: [],
+      is_active: true, is_staff: false, groups: [],
       date_of_birth: "", gender: "", phone_number: "", address: "",
       nationality: "", national_id_number: "", hire_date: "", employment_type: "",
       basic_salary: 0, emergency_contact_name: "", emergency_contact_relation: "",
@@ -150,7 +151,6 @@ export default function EditUserPage() {
 
   // Show loading state while fetching data
 if (isLoading) {
-  // Use Loader2 for a more visual loading indicator
   return (
     <div className="container mx-auto px-4 py-8 text-center flex justify-center items-center">
       <Loader2 className="mr-2 h-8 w-8 animate-spin" />
@@ -162,11 +162,15 @@ if (isLoading) {
   // Show error message if fetching failed
   if (error) {
     return (
-      // This is also good, uses container for centering and padding
       <div className="container mx-auto px-4 py-8 text-center text-destructive">
         Error: {error}
         <div className="mt-4">
-          <Button onClick={() => router.back()}>Go Back</Button>
+          {/* Modified to use Link to /Settings */}
+          <Link href="/Settings">
+            <Button variant="outline" size="sm">
+              <ArrowLeft className="mr-2 h-4 w-4" /> Go Back to Settings
+            </Button>
+          </Link>
         </div>
       </div>
     );
@@ -179,20 +183,19 @@ if (isLoading) {
 
   // Render the form and user details if everything is loaded and valid
   return (
-    // This main container is essential for responsiveness.
-    // 'container' centers content and applies max-width.
-    // 'mx-auto' horizontally centers the container.
-    // 'px-4' provides horizontal padding on all screen sizes.
-    // 'py-8' provides vertical padding.
     <div className="container mx-auto px-4 py-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-4 sm:gap-0">
         <div className="flex items-center">
-          <Button variant="outline" size="icon" onClick={() => router.back()} className="mr-4">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
+          {/* Modified to use Link to /Settings */}
+          <Link href="/Settings">
+            <Button variant="outline" size="icon" className="mr-4">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          </Link>
           <h1 className="text-2xl font-bold">Edit User</h1>
         </div>
-        <Link href={`/Settings/users/${userId}`}>
+        {/* The "Cancel" button now also links to /Settings */}
+        <Link href="/Settings">
           <Button variant="outline">Cancel</Button>
         </Link>
       </div>
@@ -266,7 +269,6 @@ if (isLoading) {
             <CardHeader><CardTitle>Emergency Contact & Background</CardTitle></CardHeader>
             <CardContent className="space-y-6">
                 <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-                    {/* This grid is also responsive */}
                     <FormField name="emergency_contact_name" control={form.control} render={({ field }) => ( <FormItem><FormLabel>Emergency Contact Name</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem> )} />
                     <FormField name="emergency_contact_relation" control={form.control} render={({ field }) => ( <FormItem><FormLabel>Relation</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem> )} />
                     <FormField name="emergency_contact_phone" control={form.control} render={({ field }) => ( <FormItem><FormLabel>Phone</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem> )} />
@@ -276,7 +278,6 @@ if (isLoading) {
           <Card>
             <CardHeader><CardTitle>Work Experience</CardTitle></CardHeader>
             <CardContent className="space-y-6">
-                {/* Textarea elements naturally take full width of their container */}
                 <FormField name="education" control={form.control} render={({ field }) => ( <FormItem><FormLabel>Education</FormLabel><FormControl><Textarea placeholder="Education history..." {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem> )} />
                 <FormField name="work_experience" control={form.control} render={({ field }) => ( <FormItem><FormLabel>Work Experience</FormLabel><FormControl><Textarea placeholder="Previous jobs..." {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem> )} />
                 <FormField name="skills" control={form.control} render={({ field }) => ( <FormItem><FormLabel>Skills</FormLabel><FormControl><Textarea placeholder="Technical and soft skills..." {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem> )} />
@@ -287,11 +288,9 @@ if (isLoading) {
           <Card>
             <CardHeader><CardTitle>Roles & Permissions</CardTitle></CardHeader>
             <CardContent className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-              {/* Responsive grid for checkboxes/roles */}
               <div className="space-y-4">
                 <FormField name="is_active" control={form.control} render={({ field }) => ( <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><div className="space-y-1 leading-none"><FormLabel>Is Active</FormLabel><FormDescription>Uncheck this to deactivate the account.</FormDescription></div></FormItem> )} />
                 <FormField name="is_staff" control={form.control} render={({ field }) => ( <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><div className="space-y-1 leading-none"><FormLabel>Is Staff</FormLabel><FormDescription>Can access the Django admin panel.</FormDescription></div></FormItem> )} />
-                <FormField name="is_superuser" control={form.control} render={({ field }) => ( <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><div className="space-y-1 leading-none"><FormLabel>Is Superuser</FormLabel><FormDescription>Has all permissions without assignment.</FormDescription></div></FormItem> )} />
               </div>
               <FormField name="groups" control={form.control} render={() => ( <FormItem className="rounded-md border p-4">
                 <div className="mb-4"><FormLabel className="text-base">Roles</FormLabel><FormDescription>Assign roles to this user.</FormDescription></div>
@@ -354,8 +353,7 @@ if (isLoading) {
 
           {/* Submit and Cancel Buttons */}
           <div className="flex flex-col sm:flex-row sm:justify-end gap-4">
-            {/* Added flex-col for mobile, so buttons stack */}
-            <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => router.push("/Settings")}>Cancel</Button>
             <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? "Saving..." : "Save Changes"}
             </Button>

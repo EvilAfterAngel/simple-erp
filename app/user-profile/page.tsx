@@ -2,17 +2,17 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import BreadCrumb from "@/components/BreadCrumb";
 import { AppSidebar } from "@/components/app-sidebar";
-
+import UserProfilePage from "./profile/profile";
 import type { Metadata } from 'next';
-import OrganizationsList from "./organizations/orgaizationsList";
+
+
 
 export const metadata: Metadata = {
-  title: 'Organizations',
-  description: 'List Of All Organization',
+  title: 'Profile',
+  description: 'User Profile',
 };
 
-
-export default function Page() {
+export default function Page({ searchParams }: { searchParams: { [key: string]: string | undefined } }) {
   return (
     <SidebarProvider>
       <AppSidebar />
@@ -27,7 +27,7 @@ export default function Page() {
       </header>
       <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
         <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 md:min-h-min">
-          <OrganizationsList/>
+          <UserProfilePage/>
         </div>
       </div>
     </SidebarInset>

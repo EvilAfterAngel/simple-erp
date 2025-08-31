@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ArrowLeft, Loader2, Pencil } from "lucide-react"; // Import Pencil icon
 import { getUserById } from "../actions/userActions";
 import { User } from "../types/UserTypes";
-import Link from "next/link";
+import Link from "next/link"; // Make sure Link is imported
 
 export default function UserDetailPage() {
   const params = useParams<{ id: string }>();
@@ -43,11 +43,11 @@ export default function UserDetailPage() {
   }, [userId]);
 
   if (isLoading) {
-  return (
-    <div className="container mx-auto px-4 py-8 text-center flex items-center justify-center">
-      <Loader2 className="mr-2 h-8 w-8 animate-spin" />
-      Loading user details...
-    </div>
+    return (
+      <div className="container mx-auto px-4 py-8 text-center flex items-center justify-center">
+        <Loader2 className="mr-2 h-8 w-8 animate-spin" />
+        Loading user details...
+      </div>
     );
   }
 
@@ -56,7 +56,12 @@ export default function UserDetailPage() {
       <div className="container mx-auto px-4 py-8 text-center text-destructive">
         Error: {error}
         <div className="mt-4">
-          <Button onClick={() => router.back()}>Go Back</Button>
+          {/* Modified to use Link to /Settings */}
+          <Link href="/Settings">
+            <Button variant="outline" size="sm">
+              <ArrowLeft className="mr-2 h-4 w-4" /> Go Back to Settings
+            </Button>
+          </Link>
         </div>
       </div>
     );
@@ -70,9 +75,12 @@ export default function UserDetailPage() {
     <div className="container mx-auto px-4 py-8 bg-muted/50 text-foreground">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center">
-          <Button variant="outline" size="icon" onClick={() => router.back()} className="mr-4">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
+          {/* Modified to use Link to /Settings */}
+          <Link href="/Settings">
+            <Button variant="outline" size="icon" className="mr-4">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          </Link>
           <h1 className="text-2xl font-bold">User Details</h1>
         </div>
         {/* Edit Button */}

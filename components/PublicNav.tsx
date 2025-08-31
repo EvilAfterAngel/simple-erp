@@ -46,8 +46,8 @@ const components: { title: string; href: string; description: string }[] = [
       "All Transactions about money",
   },
   {
-    title: "Organization",
-    href: "organization",
+    title: "Settings",
+    href: "Settings",
     description: "Select an Organization to show in side bar and in print.",
   },
   {

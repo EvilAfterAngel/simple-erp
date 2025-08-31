@@ -159,12 +159,9 @@ export const getDepartments = async (queryParams?: { [key: string]: string | num
         });
     }
     try {
-        console.log("getDepartments - queryParams:", queryParams);
         const response = await apiFetch(`${DEPARTMENT_ENDPOINT}?${params.toString()}`);
         const jsonData = await response.json();
         const parsedData = paginatedDepartmentSchema.parse(jsonData);
-
-        console.log("getDepartments - data:", parsedData);
         return { results: parsedData.results, count: parsedData.count };
     } catch (error) {
         console.error("getDepartments - Error:", error);
