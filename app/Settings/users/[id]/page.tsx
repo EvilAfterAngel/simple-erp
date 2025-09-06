@@ -11,6 +11,8 @@ import { User } from "../types/UserTypes";
 import Link from "next/link";
 import Image from "next/image";
 
+
+
 export default function UserDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -84,7 +86,7 @@ export default function UserDetailPage() {
   }
   
   return (
-    <div className="container mx-auto px-4 py-8 bg-muted/50 text-foreground">
+    <div className="w-full max-w-7xl mx-auto mt-8 bg-muted/50 text-foreground">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center">
           <Link href="/Settings">
