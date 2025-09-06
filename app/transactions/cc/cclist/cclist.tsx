@@ -89,7 +89,7 @@ export default function CCList() {
   }
   return (
     <div className="p-4 md:p-8">
-      <Card className="max-w-6xl mx-auto">
+      <Card className="max-w-7xl mx-auto">
         <CardHeader>
           <CardTitle className="text-2xl font-bold flex items-center gap-2">
             <Home className="h-6 w-6" />

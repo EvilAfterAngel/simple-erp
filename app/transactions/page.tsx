@@ -25,7 +25,7 @@ export default function Page() {
           </div>
         </header>
         <div className="min-h-screen p-8">
-          <div className="max-w-6xl mx-auto">
+          <div className="max-w-7xl mx-auto">
             <h1 className="text-3xl font-bold mb-8">Transactions Dashboard</h1>
             <div className="container mx-auto max-w-5xl">  
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

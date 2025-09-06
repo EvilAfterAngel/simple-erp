@@ -5,90 +5,22 @@ import Image from "next/image";
 import Link from "next/link";
 import { getAllCategories } from "../category/actions/Categoryactions";
 import { useState, useEffect, useCallback } from "react";
-import {
-    Card,
-    CardHeader,
-    CardTitle,
-    CardContent,
-    CardFooter,
-} from "@/components/ui/card";
+import {Card,CardHeader,CardTitle,CardContent,CardFooter,} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import {
-    Accordion,
-    AccordionContent,
-    AccordionItem,
-    AccordionTrigger,
-} from "@/components/ui/accordion";
-import {
-    Package2,
-    Clock,
-    Plus,
-    Star,
-    Edit,
-    Trash2,
-    MoreVertical,
-    Eye,
-    X,
-} from "lucide-react";
-import {
-    Product,
-    ProductImage as ProductImageType,
-    ProductCreatePayload,
-    ProductUpdatePayload,
-    ProductPricePayload,
-    ProductAttributePayload,
-} from "./ProductTypes/ProductType"; // Import necessary payload types
+import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogTrigger,} from "@/components/ui/dialog";
+import { AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,AlertDialogDescription,AlertDialogFooter,AlertDialogHeader,AlertDialogTitle,AlertDialogTrigger,} from "@/components/ui/alert-dialog";
+import {Accordion,AccordionContent,AccordionItem,AccordionTrigger,} from "@/components/ui/accordion";
+import {Package2,Clock,Plus,Star,Edit,Trash2,MoreVertical,Eye,X,} from "lucide-react";
+import {Product,ProductImage as ProductImageType,ProductCreatePayload,ProductUpdatePayload,ProductPricePayload,ProductAttributePayload,} from "./ProductTypes/ProductType";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { SkeletonCard } from "@/components/ui/skeleton-card";
-import {
-    Carousel,
-    CarouselContent,
-    CarouselItem,
-    CarouselNext,
-    CarouselPrevious,
-} from "@/components/ui/carousel";
-import { cn } from "@/lib/utils";
+import {Carousel,CarouselContent,CarouselItem,CarouselNext,CarouselPrevious,} from "@/components/ui/carousel";
 import { ProductForm, FormSubmitPayload } from "./product-form";
-import {
-    createProduct,
-    deleteProduct,
-    deleteProductImage,
-    getProduct,
-    getProducts,
-    updateProduct,
-    updateProductImage,
-    uploadProductImage,
-    createProductPrice,
-} from "./actions/products"; // Import createProductPrice
+import {createProduct,deleteProduct,deleteProductImage,getProduct,getProducts,updateProduct,updateProductImage,uploadProductImage,createProductPrice,} from "./actions/products";
 import { getBrands } from "../brand/actions/Brandsactions";
 import { formatCurrency } from "@/lib/utils/utils";
-import {
-    Pagination,
-    PaginationContent,
-    PaginationItem,
-    PaginationLink,
-    PaginationNext,
-    PaginationPrevious,
-} from "@/components/ui/pagination";
+import {Pagination,PaginationContent,PaginationItem,PaginationLink,PaginationNext,PaginationPrevious,} from "@/components/ui/pagination";
 
 const ITEMS_PER_PAGE = 10;
 

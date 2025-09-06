@@ -5,7 +5,8 @@
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/paymentreceiptstypes';
-import { getActiveOrganization } from '@/app/settings/actions/Settingsactions';
+import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
+
 
 // --- HELPER FUNCTIONS (Reusing from Invoice Actions if possible) ---
 const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url.endsWith('/') ? "" : "/"}`;

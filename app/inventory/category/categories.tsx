@@ -140,7 +140,7 @@ const handleDelete = async (id: number) => { setIsSubmitting(true); try { await 
   return (
         <div className="w-full max-w-7xl mx-auto mt-8">
       <Toaster />
-      <div className="max-w-6xl mx-auto">
+      <div className="max-w-7xl mx-auto">
         <h1 className="text-3xl font-bold mb-8">Category Management</h1>
         <Card>
           <CardHeader>

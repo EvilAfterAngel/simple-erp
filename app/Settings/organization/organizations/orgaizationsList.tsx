@@ -112,7 +112,7 @@ export default function OrganizationsList() {
 
   if (loading) {
     return (
-      <div className="w-full max-w-6xl mx-auto mt-8 bg-muted/50 text-foreground">
+      <div className="w-full max-w-7xl mx-auto mt-8 bg-muted/50 text-foreground">
         <Card className="bg-muted/50 text-foreground">
           <CardContent className="p-6">
             <div className="text-center py-8">Loading organizations...</div>
@@ -124,7 +124,7 @@ export default function OrganizationsList() {
 
   if (error) {
     return (
-      <div className="w-full max-w-6xl mx-auto mt-8 bg-muted/50 text-foreground">
+      <div className="w-full max-w-7xl mx-auto mt-8 bg-muted/50 text-foreground">
         <Card className="bg-muted/50 text-foreground">
           <CardContent className="p-6">
             <div className="bg-red-50 border-l-4 border-red-500 p-4">
@@ -141,7 +141,7 @@ export default function OrganizationsList() {
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto mt-8 bg-muted/50 text-foreground">
+    <div className="w-full max-w-7xl mx-auto mt-8 bg-muted/50 text-foreground">
       <Toaster />
       <Card className="bg-muted/50 text-foreground">
         <CardHeader>

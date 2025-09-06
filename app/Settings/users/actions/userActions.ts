@@ -258,3 +258,27 @@ export const getUserOptions = async (): Promise<{ value: number; label: string }
         return [];
     }
 };
+
+export const getUserQrCode = async (userId: number): Promise<string> => {
+    try {
+        const response = await apiFetch(`users/${userId}/qr-code/`);
+
+        // 1. Get the image data as an ArrayBuffer
+        const imageBuffer = await response.arrayBuffer();
+
+        // 2. Convert the ArrayBuffer to a Base64 string
+        const base64Image = Buffer.from(imageBuffer).toString('base64');
+
+        // 3. Get the image content type from the response headers (e.g., 'image/png')
+        const contentType = response.headers.get('content-type') || 'image/png';
+
+        // 4. Construct and return a proper Data URL
+        const dataUrl = `data:${contentType};base64,${base64Image}`;
+
+        return dataUrl;
+
+    } catch (error) {
+        console.error(`Error fetching QR code for user ${userId}:`, error);
+        throw new Error(`Failed to fetch QR code: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+};

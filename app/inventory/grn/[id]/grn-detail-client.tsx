@@ -294,7 +294,7 @@ export default function GoodsReceiptNotesDetailPage({
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto mt-8 bg-background text-foreground">
+    <div className="w-full max-w-7xl mx-auto mt-8 bg-background text-foreground">
       <Toaster richColors position="top-right" />
       <div className="flex justify-between items-center mb-6">
         <div>

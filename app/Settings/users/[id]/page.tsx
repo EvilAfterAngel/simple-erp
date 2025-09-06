@@ -1,14 +1,15 @@
-// app/users/[id]/page.tsx
+// app/Settings/users/[id]/UserDetailPage.tsx
 "use client";
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft, Loader2, Pencil } from "lucide-react"; // Import Pencil icon
-import { getUserById } from "../actions/userActions";
+import { ArrowLeft, Loader2, Pencil, Printer } from "lucide-react";
+import { getUserById, getUserQrCode } from "../actions/userActions";
 import { User } from "../types/UserTypes";
-import Link from "next/link"; // Make sure Link is imported
+import Link from "next/link";
+import Image from "next/image";
 
 export default function UserDetailPage() {
   const params = useParams<{ id: string }>();
@@ -16,11 +17,12 @@ export default function UserDetailPage() {
   const userId = params.id ? parseInt(params.id, 10) : null;
 
   const [user, setUser] = useState<User | null>(null);
+  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchUser = async () => {
+    const fetchUserData = async () => {
       if (!userId) {
         setError("Invalid user ID");
         setIsLoading(false);
@@ -31,6 +33,12 @@ export default function UserDetailPage() {
       try {
         const userData = await getUserById(userId);
         setUser(userData);
+        try {
+          const qrCode = await getUserQrCode(userId);
+          setQrCodeUrl(qrCode);
+        } catch (qrError) {
+          console.error(`Error fetching QR code for user ${userId}:`, qrError);
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to fetch user details");
         console.error("Error fetching user details:", err);
@@ -39,8 +47,15 @@ export default function UserDetailPage() {
       }
     };
 
-    fetchUser();
+    fetchUserData();
   }, [userId]);
+
+  const handlePrintRedirect = () => {
+    if (userId) {
+      // Open print page in a new tab
+      window.open(`/Settings/users/${userId}/print`, '_blank');
+    }
+  };
 
   if (isLoading) {
     return (
@@ -50,13 +65,11 @@ export default function UserDetailPage() {
       </div>
     );
   }
-
   if (error) {
     return (
       <div className="container mx-auto px-4 py-8 text-center text-destructive">
         Error: {error}
         <div className="mt-4">
-          {/* Modified to use Link to /Settings */}
           <Link href="/Settings">
             <Button variant="outline" size="sm">
               <ArrowLeft className="mr-2 h-4 w-4" /> Go Back to Settings
@@ -66,16 +79,14 @@ export default function UserDetailPage() {
       </div>
     );
   }
-
   if (!user) {
     return <div className="container mx-auto px-4 py-8 text-center">User not found.</div>;
   }
-
+  
   return (
     <div className="container mx-auto px-4 py-8 bg-muted/50 text-foreground">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center">
-          {/* Modified to use Link to /Settings */}
           <Link href="/Settings">
             <Button variant="outline" size="icon" className="mr-4">
               <ArrowLeft className="h-4 w-4" />
@@ -83,12 +94,19 @@ export default function UserDetailPage() {
           </Link>
           <h1 className="text-2xl font-bold">User Details</h1>
         </div>
-        {/* Edit Button */}
-        <Link href={`/Settings/users/${userId}/edit`}>
-          <Button variant="outline">
-            <Pencil className="mr-2 h-4 w-4" /> Edit User
+        <div className="flex gap-2">
+          <Link href={`/Settings/users/${userId}/edit`}>
+            <Button variant="outline">
+              <Pencil className="mr-2 h-4 w-4" /> Edit User
+            </Button>
+          </Link>
+          <Button
+            variant="outline"
+            onClick={handlePrintRedirect}
+          >
+            <Printer className="mr-2 h-4 w-4" /> Print ID
           </Button>
-        </Link>
+        </div>
       </div>
 
       <Card className="bg-muted/50 text-foreground">
@@ -130,18 +148,34 @@ export default function UserDetailPage() {
             </div>
           )}
 
-          {user.groups.length > 0 && (
-            <div className="mt-6">
-              <h3 className="text-lg font-semibold mb-2">Roles</h3>
-              <div className="flex flex-wrap gap-2">
-                {user.groups.map((group) => (
-                  <span key={group.id} className="inline-flex items-center rounded-full border border-primary px-3 py-1 text-xs font-medium text-primary">
-                    {group.name}
-                  </span>
-                ))}
+          <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+            {qrCodeUrl && (
+              <div>
+                <h3 className="text-lg font-semibold mb-2">QR Code</h3>
+                <Image
+                  src={qrCodeUrl}
+                  alt={`QR Code for ${user.full_name}`}
+                  width={40}
+                  height={40}
+                  className="border rounded p-1 bg-white"
+                  onError={(e) => console.error('Failed to load QR code image:', e)}
+                />
               </div>
-            </div>
-          )}
+            )}
+
+            {user.groups.length > 0 && (
+              <div>
+                <h3 className="text-lg font-semibold mb-2">Roles</h3>
+                <div className="flex flex-wrap gap-2">
+                  {user.groups.map((group) => (
+                    <span key={group.id} className="inline-flex items-center rounded-full border border-primary px-3 py-1 text-xs font-medium text-primary">
+                      {group.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </CardContent>
       </Card>
     </div>

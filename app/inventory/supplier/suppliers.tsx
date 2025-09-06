@@ -237,7 +237,7 @@ export default function Suppliers({
   if (loading) {
     return (
       <div className="min-h-screen bg-background p-4 md:p-8 text-foreground">
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-7xl mx-auto">
           <h1 className="text-3xl font-bold mb-8">Supplier Management</h1>
           <p>Loading suppliers...</p>
         </div>
@@ -248,7 +248,7 @@ export default function Suppliers({
   return (
     <div className="min-h-screen bg-background p-4 md:p-8 text-foreground">
       <Toaster />
-      <div className="max-w-6xl mx-auto">
+      <div className="max-w-7xl mx-auto">
         <h1 className="text-3xl font-bold mb-8">Supplier Management</h1>
 
         <div className="space-y-4">

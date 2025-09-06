@@ -110,7 +110,7 @@ export default function PurchaseReturnDetailsPage() {
   const totalReturnValue = pr.details.reduce((sum, item) => sum + parseFloat(item.total_value), 0);
 
   return (
-    <div className="w-full max-w-6xl mx-auto mt-8 p-4">
+    <div className="w-full max-w-7xl mx-auto mt-8 p-4">
       <Toaster />
       <div className="flex items-center justify-between mb-6">
         <div><h1 className="text-3xl font-bold">Purchase Return #{pr.id}</h1><p className="text-muted-foreground">Claim against PO {pr.order_number}</p></div>

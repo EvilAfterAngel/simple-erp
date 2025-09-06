@@ -122,7 +122,7 @@ const Inventory: React.FC<InventoryProps> = ({ isLoading = false }) => {
 
 
     return (
-        <Card className="w-full max-w-6xl mx-auto mt-8 bg-background text-foreground">
+        <Card className="w-full max-w-7xl mx-auto mt-8 bg-background text-foreground">
             <CardHeader>
                 <CardTitle className="text-2xl flex items-center gap-2">
                     <Warehouse className="mr-2 h-6 w-6 text-muted-foreground" />

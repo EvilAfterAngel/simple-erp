@@ -1,6 +1,6 @@
 // PCtype.ts
 
-import { Organization } from "@/app/settings/types/SettingsTypes";
+import { Organization } from "@/app/Settings/organization/types/organization";
 import { Warehouse } from "../../warehouse/types/WarehouseTypes";
 import { User } from "@/types/user";
 import { GoodsReceiptItem } from "../../grn/types/GRNTypes";

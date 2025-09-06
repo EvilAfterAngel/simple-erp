@@ -46,7 +46,7 @@ export default function StockTransferClient() {
   if (isLoading) {
     return (
         <div className="min-h-screen bg-background p-4 md:p-8">
-            <div className="max-w-6xl mx-auto">
+            <div className="max-w-7xl mx-auto">
                 <Skeleton className="w-full h-10 rounded-xl animate-pulse" />
                 <div className="space-y-4 mt-4">
                     <div className="flex items-center space-x-2">
@@ -76,7 +76,7 @@ export default function StockTransferClient() {
 
   return (
         <div className="min-h-screen bg-background p-4 md:p-8">
-          <div className="max-w-6xl mx-auto">
+          <div className="max-w-7xl mx-auto">
             <StockTransferList openForm={openForm} />
 
             {isFormOpen && (

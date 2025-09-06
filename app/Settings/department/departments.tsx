@@ -138,9 +138,9 @@ const handleDelete = async (id: number) => { setIsSubmitting(true); try { await 
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
 
   return (
-      <div className="w-full max-w-6xl mx-auto mt-8 bg-muted/50 text-foreground">
+      <div className="w-full max-w-7xl mx-auto mt-8 bg-muted/50 text-foreground">
       <Toaster />
-      <div className="w-full max-w-6xl mx-auto mt-8">
+      <div className="w-full max-w-7xl mx-auto mt-8">
       <Toaster />
       <Card className="bg-muted/50 text-foreground">
         <CardHeader>

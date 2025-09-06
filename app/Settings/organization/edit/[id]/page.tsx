@@ -115,7 +115,7 @@ export default function EditOrganizationPage() {
   // --- Loading State ---
   if (isLoading) {
     return (
-      <div className="w-full max-w-6xl mx-auto p-4 bg-muted/50 text-foreground">
+      <div className="w-full max-w-7xl mx-auto p-4 bg-muted/50 text-foreground">
         <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
           <div className="space-y-2">
             <Button asChild variant="outline" size="sm" className="mb-2">
@@ -148,7 +148,7 @@ export default function EditOrganizationPage() {
   // --- Error State ---
   if (error && !organization) {
     return (
-      <div className="w-full max-w-6xl mx-auto p-4 bg-muted/50 text-foreground">
+      <div className="w-full max-w-7xl mx-auto p-4 bg-muted/50 text-foreground">
         <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
           <div className="space-y-2">
             <Button asChild variant="outline" size="sm" className="mb-2">
@@ -180,7 +180,7 @@ export default function EditOrganizationPage() {
   // --- Not Found / Null State ---
   if (!organization) {
     return (
-      <div className="w-full max-w-6xl mx-auto p-4 bg-muted/50 text-foreground">
+      <div className="w-full max-w-7xl mx-auto p-4 bg-muted/50 text-foreground">
         <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
           <div className="space-y-2">
             <Button asChild variant="outline" size="sm" className="mb-2">
@@ -211,7 +211,7 @@ export default function EditOrganizationPage() {
 
   // --- Main Content / Success State ---
   return (
-    <div className="w-full max-w-6xl mx-auto p-4 bg-muted/50 text-foreground">
+    <div className="w-full max-w-7xl mx-auto p-4 bg-muted/50 text-foreground">
       <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
         <div className="space-y-2">
           <Button asChild variant="outline" size="sm" className="mb-2">

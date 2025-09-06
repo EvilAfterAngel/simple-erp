@@ -267,7 +267,7 @@ export default function Brands({
   if (loading) {
     return (
       <div className="min-h-screen bg-background p-4 md:p-8">
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-7xl mx-auto">
           <h1 className="text-3xl font-bold mb-8 text-foreground">
             Brand Management
           </h1>
@@ -280,7 +280,7 @@ export default function Brands({
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
       <Toaster />
-      <div className="max-w-6xl mx-auto">
+      <div className="max-w-7xl mx-auto">
         <h1 className="text-3xl font-bold mb-8 text-foreground">
           Brand Management
         </h1>

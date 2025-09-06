@@ -129,7 +129,7 @@ export default function PaymentTypes() {
   if (loading) {
     return (
       <div className="min-h-screen bg-background p-4 md:p-8">
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-7xl mx-auto">
           <h1 className="text-3xl font-bold mb-8">Payment Types</h1>
           <p>Loading payment types...</p>
         </div>
@@ -140,7 +140,7 @@ export default function PaymentTypes() {
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
       <Toaster />
-      <div className="max-w-6xl mx-auto">
+      <div className="max-w-7xl mx-auto">
         <h1 className="text-3xl font-bold mb-8">
           Payment Types
         </h1>

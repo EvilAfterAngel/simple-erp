@@ -51,8 +51,8 @@ const components: { title: string; href: string; description: string }[] = [
     description: "Select an Organization to show in side bar and in print.",
   },
   {
-    title: "Tabs",
-    href: "/docs/primitives/tabs",
+    title: "Attendance",
+    href: "attendance",
     description:
       "A set of layered sections of content—known as tab panels—that are displayed one at a time.",
   },

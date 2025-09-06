@@ -84,7 +84,7 @@ export default function CreateOrganizationPage() {
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto p-4 bg-muted/50 text-foreground">
+    <div className="w-full max-w-7xl mx-auto p-4 bg-muted/50 text-foreground">
       <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8 bg-muted/50 text-foreground">
         <div className="space-y-2">
           <Button variant="outline" size="sm" className="mb-2" onClick={() => router.back()}>

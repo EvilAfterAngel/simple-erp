@@ -74,7 +74,7 @@ export default async function PurchaseOrderDetailPage({
     totalValue > 0 ? Math.round((paidAmount / totalValue) * 100) : 0;
 
   return (
-    <div className="w-full max-w-6xl mx-auto mt-8 bg-background text-foreground">
+    <div className="w-full max-w-7xl mx-auto mt-8 bg-background text-foreground">
       <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
         <div className="space-y-2">
           <Button asChild variant="outline" size="sm" className="mb-2">

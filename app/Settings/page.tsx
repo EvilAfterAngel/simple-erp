@@ -92,8 +92,8 @@ function PageSwitcher({ activePage, setActivePage }: PageSwitcherProps) {
     }
 
     return (
-        <div className="w-full max-w-6xl mx-auto mt-8 bg-muted/50 text-foreground">
-            <div className="w-full max-w-6xl mx-auto bg-muted/50 text-foreground">
+        <div className="w-full max-w-7xl mx-auto mt-8 bg-muted/50 text-foreground">
+            <div className="w-full max-w-7xl mx-auto bg-muted/50 text-foreground">
                 <div className="flex flex-wrap gap-2 mb-6">
                     <PageButton
                         isActive={activePage === 'department'}

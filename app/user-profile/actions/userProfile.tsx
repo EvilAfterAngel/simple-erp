@@ -7,8 +7,6 @@ import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/userProfile';
 
-// Add specific ZodError import
-import type { ZodError } from 'zod';
 
 async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promise<Response> {
     const accessToken = await getValidAccessToken();
@@ -48,7 +46,7 @@ const PROFILE_GROUPS_ENDPOINT = '/profile/groups/';
 const CHANGE_PASSWORD_ENDPOINT = '/users/change-password/';
 const PROFILE_REVALIDATION_PATHS = ['/profile', '/dashboard'];
 
-export const getUserProfile = async (): Promise<T.UserProfile> => {
+export const getUserProfile = async (userId: number): Promise<T.UserProfile> => {
     try {
         const response = await apiFetch(PROFILE_ME_ENDPOINT);
         const jsonData = await response.json();
