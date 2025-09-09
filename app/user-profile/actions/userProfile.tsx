@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/userProfile';
+import { Attendance, attendanceApiSchema, paginatedAttendanceSchema, PaginatedResponse } from '../types/userProfile';
 
 
 async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promise<Response> {
@@ -38,12 +39,20 @@ async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promi
     }
     return response;
 }
+const buildQueryParams = (params: Record<string, string | number | undefined | null>) => {
+    const queryParams = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+            queryParams.set(key, String(value));
+        }
+    });
+    return queryParams.toString();
+};
 
-// Define the correct, static endpoints from your backend
-const PROFILE_ME_ENDPOINT = '/profile/me/';
-const PROFILE_IMAGE_ENDPOINT = '/profile/image/';
-const PROFILE_GROUPS_ENDPOINT = '/profile/groups/';
-const CHANGE_PASSWORD_ENDPOINT = '/users/change-password/';
+const PROFILE_ME_ENDPOINT = 'profile/me/';
+const PROFILE_IMAGE_ENDPOINT = 'profile/image/';
+const PROFILE_GROUPS_ENDPOINT = 'profile/groups/';
+const CHANGE_PASSWORD_ENDPOINT = 'users/change-password/';
 const PROFILE_REVALIDATION_PATHS = ['/profile', '/dashboard'];
 
 export const getUserProfile = async (userId: number): Promise<T.UserProfile> => {
@@ -171,4 +180,54 @@ export const changeUserPassword = async (data: T.UserPasswordChangePayload): Pro
         }
         throw error;
     }
+};
+
+const transformApiAttendanceToUI = (apiRecord: z.infer<typeof attendanceApiSchema>): Attendance => {
+    const dateFromTimestamp = apiRecord.timestamp
+        ? new Date(apiRecord.timestamp).toISOString().split('T')[0]
+        : '-';
+
+    const clockInFormatted = apiRecord.clock_in_out_times.length > 0 && apiRecord.clock_in_out_times[0]?.clock_in
+        ? new Date(apiRecord.clock_in_out_times[0].clock_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : '-';
+
+    const clockOutFormatted = apiRecord.clock_in_out_times.length > 0 && apiRecord.clock_in_out_times[0]?.clock_out
+        ? new Date(apiRecord.clock_in_out_times[0].clock_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : '-';
+    
+    const breakTimeFormatted = apiRecord.break_start_end_times.length > 0 
+        ? `${new Date(apiRecord.break_start_end_times[0].break_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - ${new Date(apiRecord.break_start_end_times[0].break_end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+        : '-';
+
+    return {
+        id: apiRecord.id,
+        date: dateFromTimestamp,
+        emp_id: apiRecord.emp_id,
+        email: apiRecord.email,
+        branch: apiRecord.branch,
+        clock_in: clockInFormatted,
+        clockOut: clockOutFormatted,
+        breakTime: breakTimeFormatted,
+        status: apiRecord.status,
+        totalHours: apiRecord.total_hours,
+        timestamp: apiRecord.timestamp,
+    };
+};
+
+const USER_ATTENDANCE_ENDPOINT = 'attendance/user/attendance/';
+
+export const getUserAttendanceList = async (page?: number): Promise<PaginatedResponse<Attendance>> => {
+    const queryParams = page ? buildQueryParams({ page }) : '';
+    const url = `${USER_ATTENDANCE_ENDPOINT}${queryParams ? `?${queryParams}` : ''}`;
+    const response = await apiFetch(url);
+    const rawData = await response.json();
+    const validatedRawData = paginatedAttendanceSchema.parse(rawData);
+    const uiDataResults: Attendance[] = validatedRawData.results.map(transformApiAttendanceToUI);
+    const uiPaginatedResponse: PaginatedResponse<Attendance> = {
+        count: validatedRawData.count,
+        next: validatedRawData.next,
+        previous: validatedRawData.previous,
+        results: uiDataResults,
+    };
+    return uiPaginatedResponse;
 };

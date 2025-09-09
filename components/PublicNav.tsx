@@ -5,24 +5,8 @@ import Link from "next/link"
 import { Moon, Sun, LogOut, BadgeCheck } from "lucide-react"
 import { useTheme } from "next-themes"
 import { useAuth } from "@/context/AuthContext"
-
-import {
-  NavigationMenu,
-  NavigationMenuContent,
-  NavigationMenuItem,
-  NavigationMenuLink,
-  NavigationMenuList,
-  NavigationMenuTrigger,
-  navigationMenuTriggerStyle,
-} from "@/components/ui/navigation-menu"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { NavigationMenu,NavigationMenuContent,NavigationMenuItem,NavigationMenuLink,NavigationMenuList,NavigationMenuTrigger,navigationMenuTriggerStyle,} from "@/components/ui/navigation-menu"
+import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuLabel,DropdownMenuSeparator,DropdownMenuTrigger,} from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
@@ -67,7 +51,13 @@ const components: { title: string; href: string; description: string }[] = [
 export function PublicNav() {
   const { user, logout } = useAuth()
   const { theme, setTheme } = useTheme()
+  const [mounted, setMounted] = React.useState(false) // Add this line
   const initials = user?.full_name?.split(" ").map((n) => n[0]).join("") || "U"
+
+  // Add this useEffect hook
+  React.useEffect(() => {
+    setMounted(true)
+  }, [])
 
   return (
     <div className="flex items-center justify-between w-full">
@@ -135,7 +125,10 @@ export function PublicNav() {
           onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
           className="rounded-full"
         >
-          {theme === 'light' ? (
+          {/* Show loading state until component mounts to avoid hydration mismatch */}
+          {!mounted ? (
+            <div className="h-5 w-5" /> // Empty placeholder with same dimensions
+          ) : theme === 'light' ? (
             <Moon className="h-5 w-5" />
           ) : (
             <Sun className="h-5 w-5" />

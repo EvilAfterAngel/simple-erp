@@ -1,0 +1,107 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { API_BASE_URL } from '@/config/defaults';
+import { getValidAccessToken } from '@/lib/auth';
+import { EmployeeSummary } from '../types/employee-summariesType';
+
+
+async function handleApiError(response: Response): Promise<never> {
+    let errorMessage = `API Error: ${response.status} ${response.statusText}`;
+    let errorData;
+    try {
+        errorData = await response.json();
+        if (response.status === 400 && typeof errorData === 'object' && errorData !== null) {
+            errorMessage = Object.entries(errorData)
+                .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`)
+                .join('; ');
+        } else {
+            errorMessage = errorData?.detail || JSON.stringify(errorData);
+        }
+    } catch (e) {}
+    console.error("API Error:", errorMessage, { response, errorData });
+    throw new Error(errorMessage);
+}
+
+export async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promise<Response> {
+    const accessToken = await getValidAccessToken();
+    if (!accessToken) throw new Error("Authentication failed: No access token.");
+
+    const headers = new Headers(options.headers || {});
+    headers.set('Authorization', `Bearer ${accessToken}`);
+    if (!(options.body instanceof FormData)) {
+        headers.set('Content-Type', 'application/json');
+    }
+    const url = urlOrEndpoint.startsWith('http') ? urlOrEndpoint : `${API_BASE_URL}${urlOrEndpoint.startsWith('/') ? urlOrEndpoint.slice(1) : urlOrEndpoint}`;
+    
+    const response = await fetch(url, { ...options, headers, cache: 'no-store' });
+
+    if (!response.ok) {
+        return handleApiError(response);
+    }
+    return response;
+}
+
+const EMPLOYEE_SUMMARIES_ENDPOINT = 'attendance/admin/employee-summaries/';
+
+export interface EmployeeSummaryFilters {
+  start_date?: string;
+  end_date?: string;
+  page?: number;
+  page_size?: number;
+  branch?: string;
+  search?: string;
+}
+
+export interface AttendanceRecord {
+  id: string;
+  timestamp: string;
+  total_hours: number;
+  overtime_hours: number;
+  status?: string;
+  check_in?: string;
+  check_out?: string;
+}
+
+
+export interface PaginatedEmployeeSummaryResponse {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: EmployeeSummary[];
+}
+
+export const getEmployeeSummaries = async (
+  filters: EmployeeSummaryFilters = {}
+): Promise<PaginatedEmployeeSummaryResponse> => {
+  try {
+    const queryParams = new URLSearchParams();
+    
+    // Append all filters if they exist
+    if (filters.start_date) queryParams.append('start_date', filters.start_date);
+    if (filters.end_date) queryParams.append('end_date', filters.end_date);
+    if (filters.page) queryParams.append('page', filters.page.toString());
+    if (filters.page_size) queryParams.append('page_size', filters.page_size.toString());
+    if (filters.branch) queryParams.append('branch', filters.branch);
+    if (filters.search) queryParams.append('search', filters.search);
+
+
+    const url = `${EMPLOYEE_SUMMARIES_ENDPOINT}?${queryParams.toString()}`;
+    const response = await apiFetch(url, {
+      method: 'GET',
+    });
+
+    // The handleApiError function will throw on non-ok responses
+    const data: PaginatedEmployeeSummaryResponse = await response.json();
+    return data;
+
+  } catch (error) {
+    console.error('Error fetching employee summaries:', error);
+    // Re-throw the error so the component can catch it
+    throw error;
+  }
+};
+
+export const revalidateEmployeeSummaries = async (): Promise<void> => {
+  revalidatePath('/HR-Department/Attendance-Summary'); // Adjust path as needed
+};

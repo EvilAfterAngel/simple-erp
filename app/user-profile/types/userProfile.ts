@@ -103,3 +103,69 @@ export const userPasswordChangeSchema = z.object({
 export type UserPasswordChangePayload = z.infer<typeof userPasswordChangeSchema>;
 
 export const paginatedUserProfileSchema = createPaginatedResponseSchema(userProfileApiSchema);
+
+///User Attendance
+
+export interface Attendance {
+    timestamp: string;
+    id: number;
+    date: string;
+    emp_id: string;
+    email: string;
+    branch: string;
+    clock_in: string;
+    clockOut: string;
+    breakTime: string;
+    status: AttendanceStatus; 
+    totalHours: number;
+}
+
+
+export const AttendanceStatusChoices = [
+    "Present", "Absent", "Holiday", "Unpaid Holiday", "Off Day", "Sick Leave",
+    "Annual Leave", "Casual Leave", "Unpaid Leave", "Paid Holiday", "Paid Leave", "Global Holiday"
+] as const;
+
+export type AttendanceStatus = typeof AttendanceStatusChoices[number];
+
+const isoDatetime = () => z.string().refine(
+    (val) => {
+        try {
+            const date = new Date(val);
+            return !isNaN(date.getTime());
+        } catch (e) {
+            return false;
+        }
+    },
+    {
+        message: "Invalid ISO datetime format",
+    }
+);
+
+const localClockInOutTimeSchema = z.object({
+    clock_in: isoDatetime(),
+    clock_out: isoDatetime().nullable(),
+});
+const localBreakStartEndTimesSchema = z.object({
+    break_start: isoDatetime(),
+    break_end: isoDatetime(),
+});
+export const attendanceApiSchema = z.object({
+    id: z.number(),
+    emp_id: z.string(),
+    email: z.string(),
+    branch: z.string(),
+    clock_in_out_times: z.array(localClockInOutTimeSchema),
+    break_start_end_times: z.array(localBreakStartEndTimesSchema),
+    
+    status: z.enum(AttendanceStatusChoices, {
+        error: "Invalid attendance status received from API.",
+    }),
+    timestamp: isoDatetime(),
+    last_modified: isoDatetime(),
+    
+    total_hours: z.number(),
+    overtime_hours: z.number(),
+});
+
+export const paginatedAttendanceSchema = createPaginatedResponseSchema(attendanceApiSchema);
