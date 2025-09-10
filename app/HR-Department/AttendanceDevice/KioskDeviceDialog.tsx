@@ -8,7 +8,7 @@ import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { KioskDevice, KioskDeviceCreatePayload, kioskDeviceFormSchema } from '../types/kioskTypes';
-import { createKioskDevice, updateKioskDevice } from '../actions/kioskActions';
+
 import { Branch } from '@/app/pos/branch/types/branchtypes';
 
 import {
@@ -30,6 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
+import { createKioskDevice, updateKioskDevice } from './actions/AttendanceDeviceAvtions';
 
 interface KioskDeviceDialogProps {
     isOpen: boolean;

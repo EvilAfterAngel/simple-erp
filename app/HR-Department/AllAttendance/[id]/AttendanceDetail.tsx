@@ -313,7 +313,7 @@ export default function AttendanceDetail({ record }: AttendanceDetailProps) {
                     </TableCell>
                     <TableCell>
                       <Clock className="h-4 w-4 inline-block mr-1 text-muted-foreground" />
-                      {record.totalHours}h
+                      {record.totalHours}
                     </TableCell>
                     <TableCell>
                       <Clock className="h-4 w-4 inline-block mr-1 text-muted-foreground" />

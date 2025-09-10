@@ -17,6 +17,7 @@ const navigationItems = [
   { id: 3, name: "Branch Time Table", path: "HR-Department/Branch-time-table" },
   { id: 4, name: "Employee Schedule", path: "HR-Department/EmployeeSchedule" },
   { id: 5, name: "Attendance Summary", path: "HR-Department/Attendance-Summary" },
+  { id: 6, name: "Holiday's", path: "HR-Department/Holidays" },
 ];
 
 export default function Page() {

@@ -343,8 +343,8 @@ export default function AttendanceRecordsTable() {
                           {record.status}
                         </span>
                       </TableCell>
-                      <TableCell>{record.totalHours}h</TableCell>
-                      <TableCell>{record.overtimeHours}h</TableCell>
+                      <TableCell>{record.totalHours}</TableCell>
+                      <TableCell>{record.overtimeHours}</TableCell>
                       <TableCell>{formatDate(record.lastModified)}</TableCell>
                     </TableRow>
                   ))

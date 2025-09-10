@@ -6,7 +6,7 @@ import { MoreHorizontal, KeyRound, Edit, Trash2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { KioskDevice } from '../types/kioskTypes';
-import { deleteKioskDevice, regenerateKioskKeys } from '../actions/kioskActions';
+
 
 import {
     Table,
@@ -26,6 +26,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { KeyDisplayDialog } from './KeyDisplayDialog'; // A new component to show keys safely
+import { deleteKioskDevice, regenerateKioskKeys } from './actions/AttendanceDeviceAvtions';
 
 interface KioskDeviceTableProps {
     devices: KioskDevice[];
