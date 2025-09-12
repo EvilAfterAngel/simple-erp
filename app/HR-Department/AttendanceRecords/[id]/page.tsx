@@ -1,6 +1,6 @@
-import { getAttendanceRecordById } from "../actions/AllAttendanceActions";
+import { getAttendanceRecordById } from "../actions/attendance-records-actions";
 import { notFound } from "next/navigation";
-import AttendanceDetail from "./AttendanceDetail";
+import AttendanceRecordsDetail from "./attendance-records-detail";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -21,7 +21,7 @@ export default async function AttendanceRecordPage({ params }: PageProps) {
       notFound();
     }
 
-    return <AttendanceDetail record={record} />;
+    return <AttendanceRecordsDetail record={record} />;
   } catch (error) {
     console.error("Error fetching attendance record:", error);
     notFound();

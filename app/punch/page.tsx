@@ -1,4 +1,3 @@
-// app/punch/page.tsx
 'use client';
 import { z } from 'zod';
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -7,10 +6,18 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Toaster, toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Scan, Clock, Coffee, LogOut, Camera, CameraOff, ArrowLeft } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Scan, Clock, Coffee, LogOut, Camera, CameraOff, ArrowLeft, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
 import QrScanner, { QrScannerHandle } from './QrScanner';
 import { performUniversalKioskAction } from './actions/punchActions'; 
 import { KioskAction, UniversalKioskRequest } from './types/punchTypes';
@@ -28,6 +35,21 @@ export default function KioskPunchPage() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [hasCamera, setHasCamera] = useState<boolean | null>(null);
+  const [alertDialog, setAlertDialog] = useState<{
+    open: boolean;
+    type: 'success' | 'error';
+    title: string;
+    description: string;
+    countdown: number;
+  }>({ 
+    open: false, 
+    type: 'success', 
+    title: '', 
+    description: '',
+    countdown: 0
+  });
+  
+  const countdownRef = useRef<NodeJS.Timeout | null>(null);
   const scannerRef = useRef<QrScannerHandle>(null);
 
   useEffect(() => {
@@ -40,6 +62,15 @@ export default function KioskPunchPage() {
       });
   }, []);
 
+  // Cleanup countdown on unmount
+  useEffect(() => {
+    return () => {
+      if (countdownRef.current) {
+        clearInterval(countdownRef.current);
+      }
+    };
+  }, []);
+
   const resetPage = useCallback(() => {
     setSelectedAction(null);
     setMessage('');
@@ -49,17 +80,41 @@ export default function KioskPunchPage() {
     }
   }, []);
 
-  // Simplified version without Promise return
-const showToast = (type: 'success' | 'error' | 'info', title: string, description?: string) => {
-  const options = {
-    description,
-    duration: type === 'error' ? 7000 : 5000,
-  };
-  
-  if (type === 'success') toast.success(title, options);
-  else if (type === 'error') toast.error(title, options);
-  else toast.info(title, options);
-};
+  const showAlertDialog = useCallback((type: 'success' | 'error', title: string, description: string) => {
+    setAlertDialog({
+      open: true,
+      type,
+      title,
+      description,
+      countdown: 10 // 10 seconds countdown
+    });
+
+    // Start countdown timer
+    if (countdownRef.current) {
+      clearInterval(countdownRef.current);
+    }
+
+    countdownRef.current = setInterval(() => {
+      setAlertDialog(prev => {
+        if (prev.countdown <= 1) {
+          if (countdownRef.current) {
+            clearInterval(countdownRef.current);
+          }
+          resetPage();
+          return { ...prev, open: false };
+        }
+        return { ...prev, countdown: prev.countdown - 1 };
+      });
+    }, 1000);
+  }, [resetPage]);
+
+  const handleCloseAlertDialog = useCallback(() => {
+    if (countdownRef.current) {
+      clearInterval(countdownRef.current);
+    }
+    setAlertDialog(prev => ({ ...prev, open: false }));
+    resetPage();
+  }, [resetPage]);
 
   const handleScanSuccess: QrcodeSuccessCallback = useCallback(async (decodedText, decodedResult) => {
     if (isLoading || !selectedAction) return;
@@ -79,47 +134,41 @@ const showToast = (type: 'success' | 'error' | 'info', title: string, descriptio
       
       const response = await performUniversalKioskAction(payload);
       
-      // Show success toast and wait for user to click OK
-      await showToast(
+      // Show success alert dialog
+      showAlertDialog(
         'success', 
         `${response.action.replace('_', ' ').toUpperCase()} Successful`,
         `${response.employee_name} has been ${response.action.replace('_', ' ')}ed successfully!`
       );
-      
-      // Reset the page after toast is dismissed
-      resetPage();
 
     } catch (error: any) {
       console.error('Scan or Action Error:', error);
       
-      let toastTitle = 'Error';
-      let toastDescription = 'An unknown error occurred.';
+      let alertTitle = 'Error';
+      let alertDescription = 'An unknown error occurred.';
       
       if (error instanceof z.ZodError) {
-        toastTitle = 'Invalid QR Code';
-        toastDescription = 'Please use a valid employee ID card.';
+        alertTitle = 'Invalid QR Code';
+        alertDescription = 'Please use a valid employee ID card.';
       } else if (error.message?.includes('already clocked in')) {
-        toastTitle = 'Already Clocked In';
-        toastDescription = 'This employee is already clocked in.';
+        alertTitle = 'Already Clocked In';
+        alertDescription = 'This employee is already clocked in.';
       } else if (error.message?.includes('not clocked in')) {
-        toastTitle = 'Not Clocked In';
-        toastDescription = 'This employee is not currently clocked in.';
+        alertTitle = 'Not Clocked In';
+        alertDescription = 'This employee is not currently clocked in.';
       } else if (error.message?.includes('break')) {
-        toastTitle = 'Break Error';
-        toastDescription = error.message;
+        alertTitle = 'Break Error';
+        alertDescription = error.message;
       } else {
-        toastDescription = error.message || 'Failed to process request.';
+        alertDescription = error.message || 'Failed to process request.';
       }
       
-      // Show error toast and wait for user to click OK
-      await showToast('error', toastTitle, toastDescription);
-      
-      // Reset the page after toast is dismissed
-      resetPage();
+      // Show error alert dialog
+      showAlertDialog('error', alertTitle, alertDescription);
     } finally {
       setIsLoading(false);
     }
-  }, [isLoading, selectedAction, showToast, resetPage]);
+  }, [isLoading, selectedAction, showAlertDialog]);
 
   const handleScanError = useCallback((errorMessage: string, error: any) => {
     console.warn(`QR Scanner Warning: ${errorMessage}`, error);
@@ -130,9 +179,9 @@ const showToast = (type: 'success' | 'error' | 'info', title: string, descriptio
   }, []);
 
   const handleScanTimeout = useCallback(() => {
-    showToast('error', 'Camera Timeout', 'Please try scanning again.');
+    showAlertDialog('error', 'Camera Timeout', 'Please try scanning again.');
     setSelectedAction(null);
-  }, [showToast]);
+  }, [showAlertDialog]);
 
   const startScannerForAction = (action: KioskAction) => {
     setCameraError(null);
@@ -155,6 +204,24 @@ const showToast = (type: 'success' | 'error' | 'info', title: string, descriptio
   };
 
   const isScannerActive = selectedAction !== null;
+
+  // Get status color for badge
+  const getStatusColor = () => {
+    if (isLoading) return "bg-yellow-500";
+    if (message.toLowerCase().includes('successful')) return "bg-green-500";
+    if (message.toLowerCase().includes('error')) return "bg-red-500";
+    if (isScannerActive) return "bg-blue-500";
+    return "bg-gray-500";
+  };
+
+  // Get status icon
+  const getStatusIcon = () => {
+    if (isLoading) return <AlertCircle className="h-5 w-5" />;
+    if (message.toLowerCase().includes('successful')) return <CheckCircle className="h-5 w-5" />;
+    if (message.toLowerCase().includes('error')) return <XCircle className="h-5 w-5" />;
+    if (isScannerActive) return <Camera className="h-5 w-5" />;
+    return <Scan className="h-5 w-5" />;
+  };
 
   const buttonConfig = [
     { 
@@ -213,19 +280,40 @@ const showToast = (type: 'success' | 'error' | 'info', title: string, descriptio
 
   return (
     <div className="container mx-auto p-4 max-w-4xl flex flex-col min-h-screen justify-center">
-      <Toaster 
-        position="top-center" 
-        expand={true}
-        closeButton={true}
-        visibleToasts={1}
-        toastOptions={{
-          classNames: {
-            toast: 'w-full max-w-md mx-auto',
-            title: 'text-lg font-semibold',
-            description: 'text-sm opacity-90',
-          },
-        }}
-      />
+      {/* Alert Dialog for Success/Error Messages */}
+      <AlertDialog open={alertDialog.open} onOpenChange={(open) => {
+        if (!open) handleCloseAlertDialog();
+      }}>
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className={`flex items-center gap-2 ${
+              alertDialog.type === 'success' ? 'text-green-600' : 'text-red-600'
+            }`}>
+              {alertDialog.type === 'success' ? (
+                <CheckCircle className="h-6 w-6" />
+              ) : (
+                <XCircle className="h-6 w-6" />
+              )}
+              {alertDialog.title}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-lg">
+              {alertDialog.description}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction 
+              onClick={handleCloseAlertDialog}
+              className={`${
+                alertDialog.type === 'success' 
+                  ? 'bg-green-600 hover:bg-green-700' 
+                  : 'bg-red-600 hover:bg-red-700'
+              } text-white`}
+            >
+              OK ({alertDialog.countdown}s)
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       
       <Card className="shadow-lg border-0">
         <CardHeader className="text-center pb-2">
@@ -256,12 +344,27 @@ const showToast = (type: 'success' | 'error' | 'info', title: string, descriptio
           )}
 
           {isScannerActive ? (
-            <div className="space-y-4">
+            <div className="space-y-6">
+              {/* Status Badge - Larger and more prominent */}
+              <div className="flex justify-center">
+                <Badge 
+                  className={`${getStatusColor()} text-white py-3 px-6 text-xl font-medium flex items-center gap-3`}
+                >
+                  {getStatusIcon()}
+                  {isLoading ? "Processing" : 
+                   message.toLowerCase().includes('successful') ? "Success" :
+                   message.toLowerCase().includes('error') ? "Error" : "Scanning"}
+                </Badge>
+              </div>
+              
+              {/* Larger Scanner Area */}
               <div className="relative">
-                <div className="w-full h-[400px] border-2 border-dashed border-primary/20 rounded-xl overflow-hidden relative">
+                <div className="w-full h-[500px] border-4 border-dashed border-primary/30 rounded-2xl overflow-hidden relative bg-gray-900">
                   <div className="absolute inset-0 flex items-center justify-center z-10">
-                    <div className="border-2 border-primary/50 border-dashed rounded-xl w-64 h-64 flex items-center justify-center">
-                      <div className="w-56 h-56 border border-primary/30 border-dashed rounded-lg" />
+                    <div className="border-4 border-dashed border-white rounded-2xl w-80 h-80 flex items-center justify-center">
+                      <div className="w-64 h-64 border-2 border-white/50 border-dashed rounded-xl flex items-center justify-center">
+                        <Scan className="h-16 w-16 text-white/70" />
+                      </div>
                     </div>
                   </div>
                   <QrScanner 
@@ -271,36 +374,38 @@ const showToast = (type: 'success' | 'error' | 'info', title: string, descriptio
                     onTimeout={handleScanTimeout}
                   />
                 </div>
-                <div className="absolute bottom-4 left-0 right-0 flex justify-center">
-                  <Badge variant="secondary" className="py-1 px-3 bg-black/70 text-white">
-                    <Camera className="h-3 w-3 mr-1" />
-                    Scanning...
+                <div className="absolute bottom-6 left-0 right-0 flex justify-center">
+                  <Badge variant="secondary" className="py-2 px-4 bg-black/70 text-white text-lg">
+                    <Camera className="h-4 w-4 mr-2" />
+                    {message || "Scanning for QR code..."}
                   </Badge>
                 </div>
               </div>
               
-              <div className="flex flex-col sm:flex-row gap-3">
+              <div className="flex flex-col sm:flex-row gap-4">
                 <Button 
                   variant="outline" 
                   onClick={cancelScan} 
-                  className="flex-1 gap-2"
+                  className="flex-1 gap-3 py-6 text-lg"
                   disabled={isLoading}
+                  size="lg"
                 >
-                  <ArrowLeft className="h-4 w-4" />
+                  <ArrowLeft className="h-5 w-5" />
                   Cancel Scan
                 </Button>
                 <Button 
                   variant="secondary" 
                   onClick={() => scannerRef.current?.startScanner()} 
-                  className="flex-1 gap-2"
+                  className="flex-1 gap-3 py-6 text-lg"
                   disabled={isLoading}
+                  size="lg"
                 >
-                  <Camera className="h-4 w-4" />
+                  <Camera className="h-5 w-5" />
                   Restart Scanner
                 </Button>
               </div>
               
-              <div className="text-center text-sm text-muted-foreground mt-2">
+              <div className="text-center text-base text-muted-foreground mt-2">
                 Position the QR code within the frame to scan
               </div>
             </div>
@@ -324,13 +429,13 @@ const showToast = (type: 'success' | 'error' | 'info', title: string, descriptio
                       <Button
                         key={action}
                         onClick={() => startScannerForAction(action)}
-                        className={`h-auto py-6 flex flex-col gap-2 ${color} text-white`}
+                        className={`h-auto py-8 flex flex-col gap-3 ${color} text-white`}
                         disabled={!hasCamera || isLoading}
                         variant={variant}
                       >
-                        <div className="text-2xl">{icon}</div>
-                        <span className="text-lg font-semibold">{label}</span>
-                        <span className="text-sm font-normal opacity-90">{description}</span>
+                        <div className="text-3xl">{icon}</div>
+                        <span className="text-xl font-bold">{label}</span>
+                        <span className="text-base font-normal opacity-90">{description}</span>
                       </Button>
                     ))}
                   </div>
@@ -342,13 +447,13 @@ const showToast = (type: 'success' | 'error' | 'info', title: string, descriptio
                       <Button
                         key={action}
                         onClick={() => startScannerForAction(action)}
-                        className={`h-auto py-6 flex flex-col gap-2 ${color} text-white`}
+                        className={`h-auto py-8 flex flex-col gap-3 ${color} text-white`}
                         disabled={!hasCamera || isLoading}
                         variant={variant}
                       >
-                        <div className="text-2xl">{icon}</div>
-                        <span className="text-lg font-semibold">{label}</span>
-                        <span className="text-sm font-normal opacity-90">{description}</span>
+                        <div className="text-3xl">{icon}</div>
+                        <span className="text-xl font-bold">{label}</span>
+                        <span className="text-base font-normal opacity-90">{description}</span>
                       </Button>
                     ))}
                   </div>

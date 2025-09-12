@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue,} from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar, Clock, Search } from "lucide-react";
-import { getAttendanceRecords } from "./actions/AllAttendanceActions";
-import { IAttendance, AttendanceStatus } from "./types/AllAttendanceTypes";
+import { getAttendanceRecords } from "./actions/attendance-records-actions";
+import { IAttendance, AttendanceStatus } from "./types/attendance-records-types";
 import Link from "next/link";
 
 const ITEMS_PER_PAGE = 5;
@@ -330,7 +330,7 @@ export default function AttendanceRecordsTable() {
                     <TableRow key={record.id} className="hover:bg-muted/50 transition-colors">
                       <TableCell className="font-medium">
                         <Link 
-                          href={`/HR-Department/AllAttendance/${record.id}`}
+                          href={`/HR-Department/AttendanceRecords/${record.id}`}
                           className="text-primary hover:text-primary/80 hover:underline transition-colors"
                         >
                           {record.empId}

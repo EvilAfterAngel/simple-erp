@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { KioskDevice, KioskDeviceCreatePayload, kioskDeviceFormSchema } from '../types/kioskTypes';
+import { KioskDevice, KioskDeviceCreatePayload, kioskDeviceFormSchema } from './types/AttendanceDeviceTypes';
 
 import { Branch } from '@/app/pos/branch/types/branchtypes';
 

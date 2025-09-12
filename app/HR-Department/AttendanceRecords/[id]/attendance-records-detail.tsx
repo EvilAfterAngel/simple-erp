@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Calendar, Clock, User, Building, Edit, Save, X, AtSign, MoreHorizontal, Trash2, Check, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
-import { IAttendance } from "../types/AllAttendanceTypes";
+import { IAttendance } from "../types/attendance-records-types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState, useEffect, useCallback } from "react"; // Added useCallback
 import { Input } from "@/components/ui/input";
-import { updateAttendanceRecord } from "../actions/AllAttendanceActions";
+import { updateAttendanceRecord } from "../actions/attendance-records-actions";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger, } from "@/components/ui/alert-dialog";
 import { toast } from "sonner"; // Added toast for notifications
 import { Toaster } from "@/components/ui/sonner"; // Added Toaster
@@ -29,7 +29,7 @@ interface EditableBreakPair {
   break_end: string | null;
 }
 
-export default function AttendanceDetail({ record }: AttendanceDetailProps) {
+export default function AttendanceRecordsDetail({ record }: AttendanceDetailProps) {
   const router = useRouter();
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -492,7 +492,6 @@ export default function AttendanceDetail({ record }: AttendanceDetailProps) {
                 </TableBody>
               </Table>
             </div>
-            {/* Removed the "Add Break" button */}
           </CardContent>
           </Card>
       </div>

@@ -157,8 +157,10 @@ useEffect(() => {
                       {employee.attendances.map((record) => (
                         <TableRow key={record.id}>
                           <TableCell>{formatDate(record.timestamp, "date")}</TableCell>
-                          <TableCell>{formatDate(record.clock_in_out_times[0]?.clock_in, "time")}</TableCell>
-                          <TableCell>{formatDate(record.clock_in_out_times[0]?.clock_out, "time")}</TableCell>
+                          {/* --- FIX STARTS HERE --- */}
+                          <TableCell>{formatDate(record.clock_in_out_times?.[0]?.clock_in, "time")}</TableCell>
+                          <TableCell>{formatDate(record.clock_in_out_times?.[0]?.clock_out, "time")}</TableCell>
+                          {/* --- FIX ENDS HERE --- */}
                           <TableCell className="text-right">{record.total_hours.toFixed(1)}</TableCell>
                           <TableCell>{record.status}</TableCell>
                         </TableRow>

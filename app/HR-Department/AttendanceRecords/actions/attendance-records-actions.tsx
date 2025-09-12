@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
-import { IAttendance, attendanceApiSchema, ICreateAttendanceRecordRequest, createPaginatedResponseSchema, PaginatedResponse, IUpdateAttendanceRecordRequest } from "../types/AllAttendanceTypes";
+import { IAttendance, attendanceApiSchema, ICreateAttendanceRecordRequest, createPaginatedResponseSchema, PaginatedResponse, IUpdateAttendanceRecordRequest } from "../types/attendance-records-types";
 import { getValidAccessToken } from '@/lib/auth';
 import { transformAttendanceApiToUi, buildUrlWithParams } from '../utils/attendanceUtils'; // Assuming these are in utils/attendanceUtils.ts
 
@@ -56,14 +56,14 @@ export async function apiFetch(urlOrEndpoint: string, options: RequestInit = {})
 
 const ATTENDANCE_RECORDS_ENDPOINT = 'attendance/attendance-records/';
 
-export const getAttendanceRecords = async (filters: { 
+export const getAttendanceRecords = async (filters: {
     [key: string]: string | number;
 } = {}): Promise<PaginatedResponse<IAttendance>> => {
     const url = buildUrlWithParams(ATTENDANCE_RECORDS_ENDPOINT, filters);
     const response = await apiFetch(url);
     const jsonData = await response.json();
     const paginatedSchema = createPaginatedResponseSchema(attendanceApiSchema);
-    
+
     let parsedData;
     try {
         parsedData = paginatedSchema.parse(jsonData);
@@ -72,7 +72,7 @@ export const getAttendanceRecords = async (filters: {
         throw new Error("Failed to parse attendance records from API.");
     }
     const transformedResults = parsedData.results.map((apiRecord) => {
-        return transformAttendanceApiToUi(apiRecord);
+        return transformAttendanceApiToUi(apiRecord); // <-- This is key
     });
 
     return {

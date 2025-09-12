@@ -1,10 +1,22 @@
 import { API_BASE_URL } from '@/config/defaults';
-import { IAttendanceFromAPI, IAttendance } from "../types/AllAttendanceTypes";
+import { IAttendanceFromAPI, IAttendance } from "../types/attendance-records-types";
 
 // This function transforms data from API to UI format
 export const transformAttendanceApiToUi = (apiRecord: IAttendanceFromAPI): IAttendance => {
-    const firstClockInOut = apiRecord.clock_in_out_times?.[0];
-    const lastClockInOut = apiRecord.clock_in_out_times?.[apiRecord.clock_in_out_times.length - 1];
+    // Construct the clockInOutTimes array from the top-level API fields
+    // This will create an array with one entry if clock_in or clock_out has a value,
+    // or an empty array if both are null.
+    const clockInOutTimesArray: { clock_in: string | null; clock_out: string | null }[] = [];
+    if (apiRecord.clock_in || apiRecord.clock_out) {
+        clockInOutTimesArray.push({
+            clock_in: apiRecord.clock_in,
+            clock_out: apiRecord.clock_out
+        });
+    }
+
+    // Get the first and last entries from this *constructed* array
+    const firstClockInOut = clockInOutTimesArray.length > 0 ? clockInOutTimesArray[0] : null;
+    const lastClockInOut = clockInOutTimesArray.length > 0 ? clockInOutTimesArray[clockInOutTimesArray.length - 1] : null;
 
     return {
         id: apiRecord.id,
@@ -16,9 +28,10 @@ export const transformAttendanceApiToUi = (apiRecord: IAttendanceFromAPI): IAtte
         lastModified: apiRecord.last_modified,
         totalHours: apiRecord.total_hours,
         overtimeHours: apiRecord.overtime_hours,
+        // Use the derived first/last from our constructed array
         firstClockIn: firstClockInOut?.clock_in ?? null,
         lastClockOut: lastClockInOut?.clock_out ?? null,
-        clockInOutTimes: apiRecord.clock_in_out_times,
+        clockInOutTimes: clockInOutTimesArray, // This is the array we constructed
         breakStartEndTimes: apiRecord.break_start_end_times,
     };
 };

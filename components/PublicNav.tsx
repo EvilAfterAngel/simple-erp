@@ -35,8 +35,8 @@ const components: { title: string; href: string; description: string }[] = [
     description: "Select an Organization to show in side bar and in print.",
   },
   {
-    title: "Attendance",
-    href: "attendance",
+    title: "HR Department",
+    href: "HR-Department",
     description:
       "A set of layered sections of content—known as tab panels—that are displayed one at a time.",
   },
@@ -82,8 +82,8 @@ export function PublicNav() {
                     </Link>
                   </NavigationMenuLink>
                 </li>
-                <ListItem href="/docs" title="Introduction">
-                  Re-usable components built using Radix UI and Tailwind CSS.
+                <ListItem href="/punch" title="Punch In">
+                  Punch in for Attendance
                 </ListItem>
                 <ListItem href="/docs/installation" title="Installation">
                   How to install dependencies and structure your app.

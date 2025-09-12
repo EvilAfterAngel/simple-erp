@@ -56,7 +56,7 @@ export interface IAttendance {
     overtimeHours: number;
     firstClockIn: string | null;
     lastClockOut: string | null;
-    clockInOutTimes: IClockInOutPair[];
+    clockInOutTimes: { clock_in: string | null; clock_out: string | null }[]; // Still an array for UI
     breakStartEndTimes: IBreakPair[];
 }
 
@@ -65,11 +65,14 @@ export const attendanceApiSchema = z.object({
     emp_id: z.string(),
     email: z.string().email(),
     branch: z.string(),
-    clock_in_out_times: z.array(clockInOutPairSchema),
-    break_start_end_times: z.array(breakPairSchema),
+    // Adjusting to match the JSON provided:
+    clock_in: z.string().nullable(),
+    clock_out: z.string().nullable(),
+    // Removed clock_in_out_times if it's not actually in the API response
+    break_start_end_times: z.array(breakPairSchema), // Assuming this is still an array
     status: z.enum(AttendanceStatusChoices),
-    timestamp: z.string(), // More flexible
-    last_modified: z.string(), // More flexible
+    timestamp: z.string(),
+    last_modified: z.string(),
     total_hours: z.number(),
     overtime_hours: z.number(),
 });

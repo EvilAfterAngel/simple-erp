@@ -3,7 +3,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import BreadCrumb from "@/components/BreadCrumb";
 import { AppSidebar } from "@/components/app-sidebar";
 import type { Metadata } from 'next';
-import EmployeeAttendance from "./EmployeeAttendance";
+import EmployeeAttendance from "./attendance-records";
 
 
 
