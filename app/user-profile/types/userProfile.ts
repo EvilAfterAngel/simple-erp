@@ -146,24 +146,28 @@ const localClockInOutTimeSchema = z.object({
     clock_in: isoDatetime(),
     clock_out: isoDatetime().nullable(),
 });
+
 const localBreakStartEndTimesSchema = z.object({
     break_start: isoDatetime(),
     break_end: isoDatetime(),
 });
+
 export const attendanceApiSchema = z.object({
     id: z.number(),
     emp_id: z.string(),
     email: z.string(),
     branch: z.string(),
-    clock_in_out_times: z.array(localClockInOutTimeSchema),
+    // REMOVED: clock_in_out_times: z.array(localClockInOutTimeSchema),
+    clock_in: isoDatetime().nullable(), // Directly map clock_in
+    clock_out: isoDatetime().nullable(), // Directly map clock_out
     break_start_end_times: z.array(localBreakStartEndTimesSchema),
-    
+
     status: z.enum(AttendanceStatusChoices, {
         error: "Invalid attendance status received from API.",
     }),
     timestamp: isoDatetime(),
     last_modified: isoDatetime(),
-    
+
     total_hours: z.number(),
     overtime_hours: z.number(),
 });

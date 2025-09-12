@@ -187,15 +187,17 @@ const transformApiAttendanceToUI = (apiRecord: z.infer<typeof attendanceApiSchem
         ? new Date(apiRecord.timestamp).toISOString().split('T')[0]
         : '-';
 
-    const clockInFormatted = apiRecord.clock_in_out_times.length > 0 && apiRecord.clock_in_out_times[0]?.clock_in
-        ? new Date(apiRecord.clock_in_out_times[0].clock_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    // Use apiRecord.clock_in directly
+    const clockInFormatted = apiRecord.clock_in
+        ? new Date(apiRecord.clock_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         : '-';
 
-    const clockOutFormatted = apiRecord.clock_in_out_times.length > 0 && apiRecord.clock_in_out_times[0]?.clock_out
-        ? new Date(apiRecord.clock_in_out_times[0].clock_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    // Use apiRecord.clock_out directly
+    const clockOutFormatted = apiRecord.clock_out
+        ? new Date(apiRecord.clock_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         : '-';
-    
-    const breakTimeFormatted = apiRecord.break_start_end_times.length > 0 
+
+    const breakTimeFormatted = apiRecord.break_start_end_times.length > 0
         ? `${new Date(apiRecord.break_start_end_times[0].break_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - ${new Date(apiRecord.break_start_end_times[0].break_end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
         : '-';
 
@@ -206,7 +208,7 @@ const transformApiAttendanceToUI = (apiRecord: z.infer<typeof attendanceApiSchem
         email: apiRecord.email,
         branch: apiRecord.branch,
         clock_in: clockInFormatted,
-        clockOut: clockOutFormatted,
+        clockOut: clockOutFormatted, // This should now match the transformed clock_out
         breakTime: breakTimeFormatted,
         status: apiRecord.status,
         totalHours: apiRecord.total_hours,
