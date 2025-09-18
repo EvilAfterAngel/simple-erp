@@ -2,7 +2,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { User, Phone, MapPin, Home, Hash, Calendar, CreditCard, Banknote, ShoppingCart, HandCoins, Siren } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
-import { getCustomer, getCustomerTransactions } from "../actions/customersaction";
+// CORRECTED: Import the new function
+import { getCustomer, getAllCustomerTransactions } from "../actions/customersaction";
 import { Customer, Transaction } from "../types/customerTypes";
 import { formatCurrency, formatDate } from "@/lib/utils/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -16,47 +17,47 @@ export const metadata: Metadata = {
   description: 'Customer In Details',
 };
 
-
 interface Props {
     params: {id: string}
 }
 
+const getTransactionDescription = (t: Transaction): string => {
+  switch (t.transaction_type) {
+    case 'purchased':
+      return `Initial purchase on Invoice #${t.invoice}`;
+    case 'payment':
+      return `Payment received for Invoice #${t.invoice}`;
+    case 'returned':
+      return `Item returned from Invoice #${t.invoice}. Reason: ${t.return_reason || 'N/A'}`;
+    case 'exchanged':
+      return `Item exchange on Invoice #${t.invoice}`;
+    default:
+      return `Transaction on Invoice #${t.invoice}`;
+  }
+};
+
 export default async function CustomerDetailPage({params: {id}}: Props) {
   let customer: Customer | null = null;
   let transactions: Transaction[] = [];
-  let loading: boolean = true;
 
   try {
     const customerId = parseInt(id as string);
+    // Fetch data concurrently using the new function
     [customer, transactions] = await Promise.all([
       getCustomer(customerId),
-      getCustomerTransactions(customerId)
+      // CORRECTED: Call the new action to get ALL transactions
+      getAllCustomerTransactions(customerId)
     ]);
 
   } catch (error) {
     console.error("Failed to fetch customer details:", error);
     notFound();
-  } finally {
-    loading = false;
-  }
-
-  if (loading) {
-    return (
-      <div className="p-4 md:p-8 max-w-7xl mx-auto bg-background text-foreground">
-        <div className="animate-pulse">
-          <div className="h-8 bg-gray-200 rounded w-1/4 mb-4"></div>
-          <div className="h-64 bg-gray-200 rounded"></div>
-        </div>
-      </div>
-    );
   }
 
   if (!customer) {
-    return (
-      <div className="p-4 md:p-8 max-w-7xl mx-auto bg-background text-foreground text-center">
-        <h1 className="text-2xl font-bold mb-4">Customer Not Found</h1>
-      </div>
-    );
+    // getCustomer would throw an error handled by the catch block which calls notFound()
+    // This is a fallback, but the catch block should handle it.
+    notFound();
   }
 
   return (
@@ -214,21 +215,25 @@ export default async function CustomerDetailPage({params: {id}}: Props) {
                         <TableHead>Type</TableHead>
                         <TableHead>Description</TableHead>
                         <TableHead className="text-right">Amount</TableHead>
-                        <TableHead className="text-right">Balance</TableHead>
+                        <TableHead className="text-right">Balance After</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {transactions.map((transaction) => (
                         <TableRow key={transaction.id}>
-                          <TableCell>{formatDate(transaction.created_at)}</TableCell>
+                          {/* CORRECTED: Use payment_date from the model */}
+                          <TableCell>{formatDate(transaction.payment_date)}</TableCell>
                           <TableCell>
-                            <Badge variant={transaction.type === 'sale' ? 'default' : 'secondary'}>
-                              {transaction.type}
+                            {/* CORRECTED: Use transaction_type from the model */}
+                            <Badge variant={transaction.transaction_type === 'payment' ? 'default' : 'secondary'}>
+                              {transaction.transaction_type}
                             </Badge>
                           </TableCell>
-                          <TableCell>{transaction.description}</TableCell>
-                          <TableCell className="text-right">{formatCurrency(transaction.amount)}</TableCell>
-                          <TableCell className="text-right">{formatCurrency(transaction.balance_after)}</TableCell>
+                          <TableCell>{getTransactionDescription(transaction)}</TableCell>
+                          {/* CORRECTED: Use amount_paid from the model */}
+                          <TableCell className="text-right">{formatCurrency(transaction.amount_paid)}</TableCell>
+                           {/* CORRECTED: Use amount_due from the model */}
+                          <TableCell className="text-right">{formatCurrency(transaction.amount_due)}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>

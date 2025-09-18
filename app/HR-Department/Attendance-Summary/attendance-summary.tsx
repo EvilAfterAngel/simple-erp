@@ -1,4 +1,3 @@
-// app/HR-Department/Attendance-Summary/attendance-summary.tsx
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
@@ -7,225 +6,104 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChevronDown, ChevronRight, Clock, User, Search } from "lucide-react";
-import { useDebounce } from 'use-debounce';
+import { ChevronRight, User, Search, ChevronLeft, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { useDebouncedCallback } from 'use-debounce';
+import Link from "next/link";
 import { getEmployeeSummaries } from "./actions/employee-summariesActions";
 import { EmployeeSummary } from "./types/employee-summariesType";
 import { getAllBranches } from "@/app/pos/branch/actions/Branchactions";
 import { Branch } from "@/app/pos/branch/types/branchtypes";
 
-const formatDate = (dateString: string | null, format: "date" | "time"): string => {
-  if (!dateString) return 'N/A';
-  try {
-    const date = new Date(dateString);
-    if (format === 'date') {
-      return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
-    }
-    if (format === 'time') {
-      return new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }).format(date);
-    }
-    return date.toISOString();
-  } catch (e) {
-    return 'Invalid Date';
-  }
+const generatePagination = (currentPage: number, totalPages: number): (number | string)[] => {
+    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
+    if (currentPage <= 3) return [1, 2, 3, 4, '...', totalPages];
+    if (currentPage >= totalPages - 2) return [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+    return [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages];
 };
 
 export default function EmployeeSummaryList() {
   const [employees, setEmployees] = useState<EmployeeSummary[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
-
+  const [paginationInfo, setPaginationInfo] = useState({ count: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const [branchFilter, setBranchFilter] = useState<string>("all");
-  const [emailFilter, setEmailFilter] = useState<string>("");
-  const [debouncedEmailFilter] = useDebounce(emailFilter, 500);
-  const [expandedEmployeeId, setExpandedEmployeeId] = useState<number | null>(null);
 
-  const pageSize = 5;
+  const [filters, setFilters] = useState({
+    branch: "all",
+    search: "",
+  });
+
+  const pageSize = 20;
 
   const fetchEmployeeData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      setError(null);
       const response = await getEmployeeSummaries({
         page: currentPage,
         page_size: pageSize,
-        branch: branchFilter !== "all" ? branchFilter : undefined,
-        search: debouncedEmailFilter || undefined,
+        branch: filters.branch !== "all" ? filters.branch : undefined,
+        search: filters.search || undefined,
       });
       setEmployees(response.results);
-      setTotalCount(response.count);
+      setPaginationInfo({ count: response.count });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch employee data');
-      setEmployees([]);
-      setTotalCount(0);
     } finally {
       setLoading(false);
     }
-  }, [currentPage, branchFilter, debouncedEmailFilter]);
+  }, [currentPage, filters]);
 
-    const fetchBranches = async () => {
-    try {
-      const branchData = await getAllBranches();
-      setBranches(branchData);
-    } catch (err) {
-      // You can set a separate error state for branches if you want
-      console.error("Failed to fetch branches:", err);
-      setError(prev => prev ? `${prev}\nFailed to fetch branches.` : 'Failed to fetch branches.');
-    }
+  const fetchBranches = async () => {
+    try { const branchData = await getAllBranches(); setBranches(branchData); }
+    catch (err) { console.error("Failed to fetch branches:", err); }
   };
 
-useEffect(() => {
-    fetchBranches();
-}, []);
+  useEffect(() => { fetchBranches(); }, []);
+  useEffect(() => { fetchEmployeeData(); }, [fetchEmployeeData]);
 
-useEffect(() => {
-    fetchEmployeeData();
-}, [fetchEmployeeData]);
-
-useEffect(() => {
-    if (currentPage !== 1) {
-      setCurrentPage(1);
-    }
-}, [branchFilter, debouncedEmailFilter]);
-
-  const totalPages = Math.ceil(totalCount / pageSize);
-
-  const toggleExpand = (id: number) => {
-    setExpandedEmployeeId(expandedEmployeeId === id ? null : id);
+  const handleFilterChange = (filterKey: keyof typeof filters, value: string) => {
+    setFilters(prev => ({ ...prev, [filterKey]: value }));
+    setCurrentPage(1);
   };
 
-  const handlePageChange = (newPage: number) => {
-    if (newPage >= 1 && newPage <= totalPages) {
-      setCurrentPage(newPage);
-      setExpandedEmployeeId(null);
-    }
-  };
+  const debouncedSearch = useDebouncedCallback((value: string) => {
+    handleFilterChange('search', value);
+  }, 500);
 
-  let tableBodyContent;
-  if (loading) {
-    tableBodyContent = Array.from({ length: pageSize }).map((_, index) => (
-      <TableRow key={`loading-${index}`}>
-        <TableCell colSpan={9} className="h-16 text-center">
-          <div className="flex items-center justify-center">
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
-            <span className="ml-2">Loading...</span>
-          </div>
-        </TableCell>
-      </TableRow>
-    ));
-  } else if (employees.length > 0) {
-    tableBodyContent = employees.map((employee, index) => (
-      <React.Fragment key={employee.id}>
-        <TableRow onClick={() => toggleExpand(employee.id)} className="cursor-pointer">
-          <TableCell>{(currentPage - 1) * pageSize + index + 1}</TableCell>
-          <TableCell>
-            {expandedEmployeeId === employee.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-          </TableCell>
-          <TableCell>
-            <div className="font-medium">{employee.emp_id}</div>
-            <div className="text-sm text-muted-foreground">{employee.email}</div>
-          </TableCell>
-          <TableCell>{employee.branch_name}</TableCell>
-          <TableCell className="text-right">{employee.total_hours?.toFixed(1) ?? '0.0'}</TableCell>
-          <TableCell className="text-right">{employee.overtime_hours?.toFixed(1) ?? '0.0'}</TableCell>
-          <TableCell className="text-right">{employee.present_days ?? 0}</TableCell>
-          <TableCell className="text-right">{employee.absent_days ?? 0}</TableCell>
-          <TableCell className="text-right">{employee.late_days ?? 0}</TableCell>
-        </TableRow>
-        {expandedEmployeeId === employee.id && (
-          <TableRow>
-            <TableCell colSpan={9} className="p-0">
-              <div className="bg-muted/50 p-4">
-                <h4 className="mb-3 flex items-center gap-2 font-medium">
-                  <Clock className="h-4 w-4" /> Attendance Records ({employee.attendance_record_count})
-                </h4>
-                {employee.attendances.length > 0 ? (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Check In</TableHead>
-                        <TableHead>Check Out</TableHead>
-                        <TableHead className="text-right">Hours</TableHead>
-                        <TableHead>Status</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {employee.attendances.map((record) => (
-                        <TableRow key={record.id}>
-                          <TableCell>{formatDate(record.timestamp, "date")}</TableCell>
-                          {/* --- FIX STARTS HERE --- */}
-                          <TableCell>{formatDate(record.clock_in_out_times?.[0]?.clock_in, "time")}</TableCell>
-                          <TableCell>{formatDate(record.clock_in_out_times?.[0]?.clock_out, "time")}</TableCell>
-                          {/* --- FIX ENDS HERE --- */}
-                          <TableCell className="text-right">{record.total_hours.toFixed(1)}</TableCell>
-                          <TableCell>{record.status}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                ) : (<p className="text-sm text-muted-foreground">No attendance records in the selected date range.</p>)}
-              </div>
-            </TableCell>
-          </TableRow>
-        )}
-      </React.Fragment>
-    ));
-  } else {
-    tableBodyContent = (
-      <TableRow>
-        <TableCell colSpan={9} className="h-24 text-center">
-          No employees found.
-        </TableCell>
-      </TableRow>
-    );
-  }
+  const totalPages = Math.ceil(paginationInfo.count / pageSize);
+  const pageNumbers = generatePagination(currentPage, totalPages);
   return (
     <div className="container mx-auto py-8">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><User className="h-5 w-5" />Employee Summary</CardTitle>
-          <CardDescription>View employee summaries and detailed attendance records</CardDescription>
+          <CardDescription>View employee summaries. Click an employee to see their detailed log.</CardDescription>
         </CardHeader>
         <CardContent>
           {error && <div className="mb-4 rounded-md bg-destructive/15 p-3 text-sm text-destructive">{error}</div>}
-          
-          <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="relative">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Filter by email..."
-                value={emailFilter}
-                onChange={(e) => setEmailFilter(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-            <div>
-              {/* --- V V V DYNAMIC SELECT CONTENT V V V --- */}
-              <Select value={branchFilter} onValueChange={setBranchFilter} disabled={branches.length === 0}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Filter by branch" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Branches</SelectItem>
-                  {branches.map((branch) => (
-                    <SelectItem key={branch.id} value={String(branch.id)}>
-                      {branch.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+
+          <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-2">
+            <Input
+              placeholder="Search email or ID..."
+              defaultValue={filters.search}
+              onChange={(e) => debouncedSearch(e.target.value)}
+              className="pl-10"
+            />
+            <Select value={filters.branch} onValueChange={(value) => handleFilterChange('branch', value)} disabled={branches.length === 0}>
+              <SelectTrigger><SelectValue placeholder="Filter by branch" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Branches</SelectItem>
+                {branches.map((branch) => ( <SelectItem key={branch.id} value={String(branch.id)}>{branch.name}</SelectItem> ))}
+              </SelectContent>
+            </Select>
           </div>
+
           <div className="rounded-md border">
             <Table>
-                <TableHeader>
+              <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[50px]">SL#</TableHead>
-                  <TableHead className="w-[50px]"></TableHead>
                   <TableHead>Employee</TableHead>
                   <TableHead>Branch</TableHead>
                   <TableHead className="text-right">Total Hrs</TableHead>
@@ -236,19 +114,56 @@ useEffect(() => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {tableBodyContent}
+                {loading ? (
+                    <TableRow><TableCell colSpan={7} className="h-24 text-center">Loading...</TableCell></TableRow>
+                ) : employees.length > 0 ? (
+                  employees.map((employee) => (
+                    <TableRow key={employee.id} className="hover:bg-muted/50">
+                      <TableCell>
+                        <div className="font-medium">{employee.emp_id}</div>
+                        <div className="text-sm text-muted-foreground">{employee.email}</div>
+                      </TableCell>
+                      <TableCell>{employee.branch_name}</TableCell>
+                      <TableCell className="text-right">{employee.total_hours?.toFixed(1) ?? '0.0'}</TableCell>
+                      <TableCell className="text-right">{employee.overtime_hours?.toFixed(1) ?? '0.0'}</TableCell>
+                      <TableCell className="text-right">{employee.present_days ?? 0}</TableCell>
+                      <TableCell className="text-right">{employee.absent_days ?? 0}</TableCell>
+                      <TableCell className="text-right">{employee.late_days ?? 0}</TableCell>
+                      <TableCell>
+                        <Button asChild variant="ghost" size="icon">
+                          <Link href={`/HR-Department/Attendance-Summary/${employee.id}`}>
+                            <ChevronRight className="h-4 w-4" />
+                          </Link>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow><TableCell colSpan={7} className="h-24 text-center">No employees found.</TableCell></TableRow>
+                )}
               </TableBody>
             </Table>
           </div>
-          <div className="mt-6 flex items-center justify-between">
+
+          <div className="mt-6 flex flex-col items-center justify-between gap-4 sm:flex-row">
             <div className="text-sm text-muted-foreground">
-              Showing {totalCount > 0 ? Math.min((currentPage - 1) * pageSize + 1, totalCount) : 0} to {Math.min(currentPage * pageSize, totalCount)} of {totalCount} employees
+              Showing {paginationInfo.count > 0 ? Math.min((currentPage - 1) * pageSize + 1, paginationInfo.count) : 0} to {Math.min(currentPage * pageSize, paginationInfo.count)} of {paginationInfo.count} employees
             </div>
-            <div className="flex items-center space-x-2">
-              <Button variant="outline" size="sm" onClick={() => handlePageChange(currentPage - 1)} disabled={currentPage === 1}>Previous</Button>
-              <span className="mx-2 text-sm">Page {currentPage} of {totalPages || 1}</span>
-              <Button variant="outline" size="sm" onClick={() => handlePageChange(currentPage + 1)} disabled={currentPage === totalPages || totalPages === 0}>Next</Button>
-            </div>
+            {totalPages > 1 && (
+                <div className="flex items-center gap-1">
+                    <Button variant="outline" size="sm" onClick={() => setCurrentPage(1)} disabled={currentPage === 1 || loading}><ChevronsLeft className="h-4 w-4" /></Button>
+                    <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage - 1)} disabled={currentPage === 1 || loading}><ChevronLeft className="h-4 w-4" /></Button>
+                    {pageNumbers.map((page, index) =>
+                        page === '...' ? (
+                            <span key={index} className="px-2">...</span>
+                        ) : (
+                            <Button key={index} variant={currentPage === page ? "default" : "outline"} size="sm" className="h-8 w-8 p-0" onClick={() => setCurrentPage(page as number)} disabled={loading}>{page}</Button>
+                        )
+                    )}
+                    <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage + 1)} disabled={currentPage === totalPages || loading}><ChevronRight className="h-4 w-4" /></Button>
+                    <Button variant="outline" size="sm" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || loading}><ChevronsRight className="h-4 w-4" /></Button>
+                </div>
+            )}
           </div>
         </CardContent>
       </Card>

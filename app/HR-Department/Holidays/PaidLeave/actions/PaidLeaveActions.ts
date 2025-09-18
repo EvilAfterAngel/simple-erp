@@ -57,18 +57,24 @@ const PAID_LEAVE_ENDPOINT = 'attendance/admin/entitlements/';
 const EMPLOYEE_LIST_ENDPOINT = 'attendance/employees/';
 
 /**
- * Fetches a list of active employees to be used in dropdowns.
- * @returns A promise that resolves to an array of EmployeeListItem objects.
+ * Fetches ALL active employees by handling pagination automatically.
+ * This is the correct, scalable way to load a long list for a dropdown.
+ * @returns A promise that resolves to an array of all EmployeeListItem objects.
  */
 export async function fetchEmployees(): Promise<EmployeeListItem[]> {
+  let allEmployees: EmployeeListItem[] = [];
+  let nextPageUrl: string | null = `${API_BASE_URL}${EMPLOYEE_LIST_ENDPOINT}`;
+
   try {
-    // This endpoint might not be paginated or you might need to fetch all pages.
-    // Assuming a simple list for now.
-    const response = await apiFetch(`${EMPLOYEE_LIST_ENDPOINT}?page_size=1000`); // Fetch a large number
-    const data = await response.json();
-    return data.results || [];
+    while (nextPageUrl) {
+      const response = await apiFetch(nextPageUrl);
+      const data = await response.json();
+      allEmployees = allEmployees.concat(data.results || []);
+      nextPageUrl = data.next; // Get the URL for the next page
+    }
+    return allEmployees;
   } catch (error) {
-    console.error("Failed to fetch employees:", error);
+    console.error("Failed to fetch all employees:", error);
     throw error;
   }
 }

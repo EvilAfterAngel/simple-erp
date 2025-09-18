@@ -121,13 +121,13 @@ export function LoginForm() {
                         <ImageOffIcon className="h-12 w-12" />
                     </div>
                 ) : (
-                    // Display fetched logo or default logo
+                    // Display fetched logo or default logo with dark mode classes
                     <Image
                         src={logoUrl || DEFAULT_LOGIN_LOGO} // Fallback to default, though logoUrl should be set
                         alt="Organization Logo"
                         width={144}
                         height={104}
-                        className="mx-auto mb-4 h-26 w-36 object-contain"
+                        className="mx-auto mb-4 h-26 w-36 object-contain dark:invert dark:brightness-0 dark:hue-rotate-180" // Add this line
                         unoptimized
                     />
                 )}

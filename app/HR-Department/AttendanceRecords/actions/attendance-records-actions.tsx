@@ -2,9 +2,25 @@
 
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
-import { IAttendance, attendanceApiSchema, ICreateAttendanceRecordRequest, createPaginatedResponseSchema, PaginatedResponse, IUpdateAttendanceRecordRequest } from "../types/attendance-records-types";
+import { IAttendance, attendanceApiSchema, ICreateOrUpdateAttendanceRecordRequest, createPaginatedResponseSchema, PaginatedResponse } from "../types/attendance-records-types";
 import { getValidAccessToken } from '@/lib/auth';
-import { transformAttendanceApiToUi, buildUrlWithParams } from '../utils/attendanceUtils'; // Assuming these are in utils/attendanceUtils.ts
+import { transformAttendanceApiToUi, buildUrlWithParams } from '../utils/attendanceUtils';
+import z from 'zod';
+
+async function apiFetchAndParse<T extends z.ZodTypeAny>(
+    schema: T,
+    urlOrEndpoint: string,
+    options: RequestInit = {}
+): Promise<z.infer<T>> {
+    const response = await apiFetch(urlOrEndpoint, options);
+    const jsonData = await response.json();
+    try {
+        return schema.parse(jsonData);
+    } catch (error) {
+        console.error(`Zod validation error for URL ${urlOrEndpoint}:`, error);
+        throw new Error("Failed to parse API response.");
+    }
+}
 
 async function handleApiError(response: Response): Promise<never> {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
@@ -16,11 +32,9 @@ async function handleApiError(response: Response): Promise<never> {
                 .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`)
                 .join('; ');
         } else {
-            // Attempt to get a more specific error message if available
             errorMessage = errorData?.detail || errorData?.message || JSON.stringify(errorData);
         }
     } catch (e) {
-        // If JSON parsing fails, just use the status text
         console.error("API Error: Failed to parse JSON response.", { status: response.status, statusText: response.statusText });
     }
     console.error("API Error Details:", { url: response.url, status: response.status, statusText: response.statusText, errorMessage, errorData });
@@ -36,16 +50,10 @@ export async function apiFetch(urlOrEndpoint: string, options: RequestInit = {})
 
     const headers = new Headers(options.headers || {});
     headers.set('Authorization', `Bearer ${accessToken}`);
-    // Ensure Content-Type is set only if not sending FormData
     if (!(options.body instanceof FormData)) {
         headers.set('Content-Type', 'application/json');
     }
-    // Construct the full URL
     const url = urlOrEndpoint.startsWith('http') ? urlOrEndpoint : `${API_BASE_URL}${urlOrEndpoint.startsWith('/') ? urlOrEndpoint.slice(1) : urlOrEndpoint}`;
-    
-    // Debugging: Log the request being made
-    // console.log("API Request:", { url, method: options.method || 'GET', body: options.body ? (typeof options.body === 'string' ? 'JSON String' : 'FormData') : null });
-
     const response = await fetch(url, { ...options, headers, cache: 'no-store' });
 
     if (!response.ok) {
@@ -57,12 +65,15 @@ export async function apiFetch(urlOrEndpoint: string, options: RequestInit = {})
 const ATTENDANCE_RECORDS_ENDPOINT = 'attendance/attendance-records/';
 
 export const getAttendanceRecords = async (filters: {
-    [key: string]: string | number;
+    [key: string]: string | number | boolean | undefined | null;
+    page?: number;
+    page_size?: number; // Ensure page_size is passed here
 } = {}): Promise<PaginatedResponse<IAttendance>> => {
+    // ... (existing code)
     const url = buildUrlWithParams(ATTENDANCE_RECORDS_ENDPOINT, filters);
     const response = await apiFetch(url);
     const jsonData = await response.json();
-    const paginatedSchema = createPaginatedResponseSchema(attendanceApiSchema);
+    const paginatedSchema = createPaginatedResponseSchema(attendanceApiSchema); // Assuming this schema includes count, next, previous
 
     let parsedData;
     try {
@@ -72,35 +83,29 @@ export const getAttendanceRecords = async (filters: {
         throw new Error("Failed to parse attendance records from API.");
     }
     const transformedResults = parsedData.results.map((apiRecord) => {
-        return transformAttendanceApiToUi(apiRecord); // <-- This is key
+        return transformAttendanceApiToUi(apiRecord);
     });
 
     return {
-        ...parsedData,
+        ...parsedData, // This should already contain count, next, previous
         results: transformedResults,
     };
 };
 
 export const getAttendanceRecordById = async (id: number): Promise<IAttendance> => {
-    const response = await apiFetch(`${ATTENDANCE_RECORDS_ENDPOINT}${id}/`);
-    const jsonData = await response.json();
-    let parsedData;
-    try {
-        parsedData = attendanceApiSchema.parse(jsonData);
-    } catch (error) {
-        console.error(`Zod validation error in getAttendanceRecordById ${id}:`, error);
-        throw new Error(`Failed to parse attendance record ${id} from API.`);
-    }
-    
+    const parsedData = await apiFetchAndParse(
+        attendanceApiSchema,
+        `${ATTENDANCE_RECORDS_ENDPOINT}${id}/`
+    );
     return transformAttendanceApiToUi(parsedData);
 };
 
-export const createAttendanceRecord = async (data: ICreateAttendanceRecordRequest): Promise<IAttendance> => {
+export const createAttendanceRecord = async (data: ICreateOrUpdateAttendanceRecordRequest): Promise<IAttendance> => {
     const response = await apiFetch(ATTENDANCE_RECORDS_ENDPOINT, { 
         method: 'POST', 
         body: JSON.stringify(data) 
     });
-    revalidatePath('/attendance-records'); // Revalidate the list page
+    revalidatePath('/attendance-records');
     
     const jsonData = await response.json();
     let parsedData;
@@ -114,18 +119,15 @@ export const createAttendanceRecord = async (data: ICreateAttendanceRecordReques
     return transformAttendanceApiToUi(parsedData);
 };
 
-export const updateAttendanceRecord = async (id: number, data: IUpdateAttendanceRecordRequest): Promise<IAttendance> => {
+export const updateAttendanceRecord = async (id: number, data: ICreateOrUpdateAttendanceRecordRequest): Promise<IAttendance> => {
     const response = await apiFetch(`${ATTENDANCE_RECORDS_ENDPOINT}${id}/`, { 
         method: 'PATCH', 
         body: JSON.stringify(data) 
     });
-    revalidatePath('/attendance-records'); // Revalidate the list page
-    revalidatePath(`/attendance-records/${id}`); // Revalidate the detail page for this record
+    revalidatePath('/attendance-records');
+    revalidatePath(`/attendance-records/${id}`);
 
-    const jsonData = await response.json();
-    // Debugging: Log response from update
-    // console.log(`API Response (updateAttendanceRecord ${id}):`, JSON.stringify(jsonData, null, 2));
-    
+    const jsonData = await response.json();    
     let parsedData;
     try {
         parsedData = attendanceApiSchema.parse(jsonData);
@@ -141,6 +143,5 @@ export const deleteAttendanceRecord = async (id: number): Promise<void> => {
     await apiFetch(`${ATTENDANCE_RECORDS_ENDPOINT}${id}/`, { 
         method: 'DELETE' 
     });
-    revalidatePath('/attendance-records'); // Revalidate the list page
-    // No revalidation for detail page as it will be gone
+    revalidatePath('/attendance-records');
 };

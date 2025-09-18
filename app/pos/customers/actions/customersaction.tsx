@@ -1,23 +1,151 @@
-// /app/pos/customers/actions/customersaction.ts
-
+// app/pos/customers/actions/customersaction.ts
 'use server';
 
-import { z } from 'zod';
-import * as T from '../types/customerTypes';
-import * as T_Invoice from '../../invoice/types/invoiceType';
-import {
-  fetchPaginatedData,
-  fetchAllPaginatedData,
-  fetchItemById,
-  createItem,
-  updateItem,
-  deleteItem,
-} from '@/lib/utils/apiutils';
-import { PaginatedResponse } from '@/lib/utils/apiutils';
+import { z, ZodSchema } from 'zod';
+import { revalidatePath } from 'next/cache';
+import { API_BASE_URL } from '@/config/defaults';
+import { getValidAccessToken } from '@/lib/auth';
+// Added 'Transaction' and 'UpdateCustomerPayload' to the import
+import { Customer, Transaction, PaginatedResponse, CreateCustomerPayload, UpdateCustomerPayload } from '../types/customerTypes';
+
+// ====================================================================
+// SECTION 1: Reusable API Fetch Logic (Unchanged)
+// ====================================================================
+
+async function handleApiError(response: Response): Promise<never> {
+    let errorMessage = `API Error: ${response.status} ${response.statusText}`;
+    let errorData;
+    try {
+        errorData = await response.json();
+        if (response.status === 400 && typeof errorData === 'object' && errorData !== null) {
+            errorMessage = Object.entries(errorData)
+                .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`)
+                .join('; ');
+        } else {
+            errorMessage = errorData?.detail || JSON.stringify(errorData);
+        }
+    } catch (e) {}
+    console.error("API Error:", errorMessage, { response, errorData });
+    throw new Error(errorMessage);
+}
+
+export async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promise<Response> {
+    const accessToken = await getValidAccessToken();
+    if (!accessToken) throw new Error("Authentication failed: No access token.");
+
+    const headers = new Headers(options.headers || {});
+    headers.set('Authorization', `Bearer ${accessToken}`);
+    if (!(options.body instanceof FormData)) {
+        headers.set('Content-Type', 'application/json');
+    }
+    const url = urlOrEndpoint.startsWith('http') ? urlOrEndpoint : `${API_BASE_URL}${urlOrEndpoint.startsWith('/') ? urlOrEndpoint.slice(1) : urlOrEndpoint}`;
+    
+    const response = await fetch(url, { ...options, headers, cache: 'no-store' });
+
+    if (!response.ok) {
+        return handleApiError(response);
+    }
+    return response;
+}
+
+// ====================================================================
+// SECTION 2: Generic CRUD Helpers (NEWLY ADDED)
+// ====================================================================
+
+/**
+ * Fetches all pages of data from a paginated API endpoint.
+ * @param endpoint The initial API endpoint to fetch from.
+ * @returns A promise that resolves to an array of all items.
+ */
+async function fetchAllPaginatedData<T>(endpoint: string): Promise<T[]> {
+  let allResults: T[] = [];
+  let nextUrl: string | null = endpoint;
+
+  while (nextUrl) {
+    try {
+      const response = await apiFetch(nextUrl);
+      const data: PaginatedResponse<T> = await response.json();
+      allResults = allResults.concat(data.results);
+      nextUrl = data.next;
+    } catch (error) {
+      console.error(`Error fetching paginated data from ${nextUrl}:`, error);
+      throw error; // Stop and re-throw on error
+    }
+  }
+  return allResults;
+}
+
+/**
+ * Fetches a single item by its ID from an API endpoint.
+ * @param endpoint The base endpoint for the resource (e.g., 'pos/customers/').
+ * @param id The ID of the item to fetch.
+ * @returns A promise that resolves to the fetched item.
+ */
+async function fetchItemById<T>(endpoint: string, id: number | string): Promise<T> {
+  const response = await apiFetch(`${endpoint}${id}/`);
+  return response.json();
+}
+
+/**
+ * Creates a new item via a POST request.
+ * @param endpoint The API endpoint for creation.
+ * @param data The payload for the new item.
+ * @param schema A Zod schema to validate the payload.
+ * @param revalidationPaths An array of Next.js paths to revalidate after success.
+ * @returns A promise that resolves to the newly created item.
+ */
+async function createItem<T, P>(endpoint: string, data: P, schema: ZodSchema<P>, revalidationPaths: string[]): Promise<T> {
+  const validatedData = schema.parse(data);
+  const response = await apiFetch(endpoint, {
+    method: 'POST',
+    body: JSON.stringify(validatedData),
+  });
+  const newItem = await response.json();
+  revalidationPaths.forEach(path => revalidatePath(path));
+  return newItem;
+}
+
+/**
+ * Updates an existing item via a PATCH request.
+ * @param endpoint The base endpoint for the resource.
+ * @param id The ID of the item to update.
+ * @param data The partial payload for the update.
+ * @param schema A Zod schema to validate the payload.
+ * @param revalidationPaths An array of Next.js paths to revalidate after success.
+ * @returns A promise that resolves to the updated item.
+ */
+async function updateItem<T, P>(endpoint: string, id: number, data: P, schema: ZodSchema<P>, revalidationPaths: string[]): Promise<T> {
+  const validatedData = schema.parse(data);
+  const response = await apiFetch(`${endpoint}${id}/`, {
+    method: 'PATCH',
+    body: JSON.stringify(validatedData),
+  });
+  const updatedItem = await response.json();
+  revalidationPaths.forEach(path => revalidatePath(path));
+  return updatedItem;
+}
+
+/**
+ * Deletes an item by its ID.
+ * @param endpoint The base endpoint for the resource.
+ * @param id The ID of the item to delete.
+ * @param revalidationPaths An array of Next.js paths to revalidate after success.
+ */
+async function deleteItem(endpoint: string, id: number, revalidationPaths: string[]): Promise<void> {
+  await apiFetch(`${endpoint}${id}/`, {
+    method: 'DELETE',
+  });
+  revalidationPaths.forEach(path => revalidatePath(path));
+}
+
+
+// ====================================================================
+// SECTION 3: Customer Specific Actions
+// ====================================================================
 
 const CUSTOMERS_ENDPOINT = 'pos/customers/';
 const CUSTOMER_TRANSACTIONS_ENDPOINT = 'pos/customer-payment-details/';
-const CUSTOMER_REVALIDATION_PATHS = ['/dashboard/customers']; 
+const CUSTOMER_REVALIDATION_PATHS = ['/pos/customers', '/dashboard']; // Example revalidation paths
 
 const customerPayloadSchema = z.object({
   title: z.string().nullable().optional(),
@@ -31,57 +159,63 @@ const customerPayloadSchema = z.object({
   is_active: z.boolean().optional(),
 });
 
-const customerTransactionSchema = z.object({
-    id: z.number(),
-    invoice: z.number(),
-    customer: z.number(),
-    transaction_type: z.enum(['purchased', 'exchanged', 'returned', 'payment']),
-    amount_paid: z.string(),
-    amount_due: z.string(),
-    return_amount: z.string().nullable(),
-    return_reason: z.string().nullable(),
-    payment_date: z.string().datetime(),
-});
+export interface CustomerFilters {
+  page?: number;
+  page_size?: number;
+  search?: string;
+}
 
+export const getCustomers = async (filters: CustomerFilters = {}): Promise<PaginatedResponse<Customer>> => {
+  try {
+    const queryParams = new URLSearchParams();
+    if (filters.page) queryParams.append('page', filters.page.toString());
+    if (filters.page_size) queryParams.append('page_size', filters.page_size.toString());
+    if (filters.search) queryParams.append('search', filters.search);
 
-export const getCustomers = async (params?: URLSearchParams): Promise<PaginatedResponse<T.Customer>> => {
-  return await fetchPaginatedData<T.Customer>(CUSTOMERS_ENDPOINT, params);
+    const url = `${CUSTOMERS_ENDPOINT}?${queryParams.toString()}`;
+    const response = await apiFetch(url);
+    return response.json();
+  } catch (error) {
+    console.error('Error fetching customers:', error);
+    throw error;
+  }
 };
 
-export const getAllCustomers = async (): Promise<T.Customer[]> => {
-  return await fetchAllPaginatedData<T.Customer>(CUSTOMERS_ENDPOINT);
+export const getAllCustomers = async (): Promise<Customer[]> => {
+  return fetchAllPaginatedData<Customer>(CUSTOMERS_ENDPOINT);
 };
 
-export const getCustomer = async (id: number): Promise<T.Customer> => {
-  return await fetchItemById<T.Customer>(CUSTOMERS_ENDPOINT, id);
+export const getCustomer = async (id: number): Promise<Customer> => {
+  return fetchItemById<Customer>(CUSTOMERS_ENDPOINT, id);
 };
 
-
-export const createCustomer = async (data: T.CreateCustomerPayload): Promise<T.Customer> => {
-  return await createItem(CUSTOMERS_ENDPOINT, data, customerPayloadSchema, CUSTOMER_REVALIDATION_PATHS);
+export const createCustomer = async (data: CreateCustomerPayload): Promise<Customer> => {
+  return createItem(CUSTOMERS_ENDPOINT, data, customerPayloadSchema, CUSTOMER_REVALIDATION_PATHS);
 };
 
-export const updateCustomer = async (id: number, data: T.UpdateCustomerPayload): Promise<T.Customer> => {
-  return await updateItem(CUSTOMERS_ENDPOINT, id, data, customerPayloadSchema.partial(), CUSTOMER_REVALIDATION_PATHS);
+export const updateCustomer = async (id: number, data: UpdateCustomerPayload): Promise<Customer> => {
+  // Use .partial() to allow updating only some fields
+  return updateItem(CUSTOMERS_ENDPOINT, id, data, customerPayloadSchema.partial(), CUSTOMER_REVALIDATION_PATHS);
 };
 
 export const deleteCustomer = async (id: number): Promise<void> => {
-  return await deleteItem(CUSTOMERS_ENDPOINT, id, CUSTOMER_REVALIDATION_PATHS);
+  return deleteItem(CUSTOMERS_ENDPOINT, id, CUSTOMER_REVALIDATION_PATHS);
 };
 
-export const getCustomerTransactions = async (
-    customerId: number,
-    params?: URLSearchParams
-): Promise<PaginatedResponse<z.infer<typeof customerTransactionSchema>>> => {
-    if (!customerId) {
-        throw new Error('Customer ID is required to fetch transactions.');
-    }
+/**
+ * Fetches all transaction details for a specific customer across all pages.
+ * @param customerId The ID of the customer whose transactions are to be fetched.
+ * @returns A promise that resolves to an array of all transaction details.
+ */
+export async function getAllCustomerTransactions(customerId: number): Promise<Transaction[]> {
+  if (!customerId) {
+    throw new Error('Customer ID is required to fetch transactions.');
+  }
 
-    const queryParams = new URLSearchParams(params);
-    queryParams.set('customer', customerId.toString());
-
-    return await fetchPaginatedData<z.infer<typeof customerTransactionSchema>>(
-        CUSTOMER_TRANSACTIONS_ENDPOINT,
-        queryParams
-    );
-};
+  // Set the initial filter for the customer
+  const queryParams = new URLSearchParams({ customer: customerId.toString() });
+  const initialEndpoint = `${CUSTOMER_TRANSACTIONS_ENDPOINT}?${queryParams.toString()}`;
+  
+  // Use the generic helper to handle all pagination logic
+  return fetchAllPaginatedData<Transaction>(initialEndpoint);
+}

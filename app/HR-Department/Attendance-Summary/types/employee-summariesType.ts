@@ -1,3 +1,12 @@
+interface NestedAttendanceRecord {
+  id: number;
+  timestamp: string;
+  clock_in: string | null;
+  clock_out: string | null;
+  total_hours: number;
+  status: string;
+}
+
 export interface ClockInOutTime {
   clock_in: string | null;
   clock_out: string | null;
@@ -20,6 +29,8 @@ export interface AttendanceRecord {
   last_modified: string;
   total_hours: number;
   overtime_hours: number;
+  clock_in: string | null;
+  clock_out: string | null;
 }
 
 export interface EmployeeSummary {
@@ -27,13 +38,13 @@ export interface EmployeeSummary {
   emp_id: string;
   email: string;
   branch_name: string;
-  total_hours: number;
-  overtime_hours: number;
+  total_hours: number | null;
+  overtime_hours: number | null;
+  present_days: number | null;
+  absent_days: number | null;
+  late_days: number | null;
   attendance_record_count: number;
-  attendances: AttendanceRecord[];
-  present_days?: number;
-  absent_days?: number;
-  late_days?: number;
+  attendances: NestedAttendanceRecord[];
 }
 
 export interface PaginatedEmployeeSummaryResponse {
@@ -41,4 +52,21 @@ export interface PaginatedEmployeeSummaryResponse {
   next: string | null;
   previous: string | null;
   results: EmployeeSummary[];
+}
+
+export interface EmployeeDetails {
+  id: number;
+  emp_id: string;
+  full_name: string;
+  email: string;
+  branch: string;
+}
+
+export interface EmployeeAttendanceDetail {
+  employee_details: EmployeeDetails;
+  attendance_log: AttendanceRecord[];
+  message: string;
+  is_currently_clocked_in: boolean;
+  is_on_break: boolean;
+  todays_attendance: AttendanceRecord | null;
 }

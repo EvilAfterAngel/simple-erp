@@ -4,9 +4,8 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { getUserAttendanceList } from "../actions/userProfile";
-import { Attendance, PaginatedResponse } from "../types/userProfile";
-
+import { getUserAttendanceList } from "../actions/userProfile"; // Assuming this is the correct path
+import { Attendance, PaginatedResponse } from "../types/userProfile"; // Assuming this is the correct path
 
 
 export default function AttendanceList() {
@@ -15,13 +14,15 @@ export default function AttendanceList() {
   const [error, setError] = useState<string | null>(null);
   const [currentPageState, setCurrentPageState] = useState(1);
 
-  const ITEMS_PER_PAGE = 10; 
+  const ITEMS_PER_PAGE = 31; // Set your desired items per page
 
   const fetchAttendanceData = async (page: number = 1) => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await getUserAttendanceList(page);
+      // Pass both page and ITEMS_PER_PAGE to the API action
+      const data = await getUserAttendanceList(page, ITEMS_PER_PAGE); 
+
       if (data === null || typeof data.count === 'undefined' || !Array.isArray(data.results)) {
         console.error("Received unexpected data format:", data);
         throw new Error("Invalid response format from server: Missing pagination info or results array.");
@@ -29,8 +30,9 @@ export default function AttendanceList() {
       
       // Sort records by date (most recent first)
       const sortedResults = [...data.results].sort((a, b) => {
-        const dateA = new Date(a.date || a.timestamp || 0);
-        const dateB = new Date(b.date || b.timestamp || 0);
+        // Ensure date comparison is safe, fallbacks for potentially missing fields
+        const dateA = new Date(a.date || a.timestamp || '1970-01-01T00:00:00.000Z');
+        const dateB = new Date(b.date || b.timestamp || '1970-01-01T00:00:00.000Z');
         return dateB.getTime() - dateA.getTime(); // Descending order (newest first)
       });
       
@@ -38,7 +40,7 @@ export default function AttendanceList() {
         ...data,
         results: sortedResults
       });
-      setCurrentPageState(page);
+      setCurrentPageState(page); // Update the current page state after successful fetch
     } catch (err) {
       console.error("Error fetching attendance data:", err);
       setError("Failed to load attendance records");
@@ -48,20 +50,26 @@ export default function AttendanceList() {
     }
   };
 
+  // This effect now depends on currentPageState, so it re-runs when the page changes
   useEffect(() => {
     fetchAttendanceData(currentPageState);
-  }, []);
+  }, [currentPageState]); // <-- Add currentPageState to the dependency array
 
   const handlePrevPage = () => {
     if (currentPageState > 1) {
-      fetchAttendanceData(currentPageState - 1);
+      // fetchAttendanceData will be called by the useEffect hook
+      setCurrentPageState(currentPageState - 1); 
     }
   };
 
   const handleNextPage = () => {
+    // Check if there are more records to fetch based on the API's count
     if (attendanceData && attendanceData.count !== undefined && attendanceData.results) {
-        if (currentPageState * ITEMS_PER_PAGE < attendanceData.count) {
-            fetchAttendanceData(currentPageState + 1);
+        // The condition for enabling next page should be currentPage < lastPage
+        const lastPage = Math.ceil(attendanceData.count / ITEMS_PER_PAGE);
+        if (currentPageState < lastPage) {
+            // fetchAttendanceData will be called by the useEffect hook
+            setCurrentPageState(currentPageState + 1);
         }
     }
   };
@@ -82,6 +90,8 @@ export default function AttendanceList() {
       case "Unpaid Holiday":
       case "Unpaid Leave": return "bg-orange-100 text-orange-800";
       case "Off Day": return "bg-gray-100 text-gray-800";
+      // Ensure you have colors for any new statuses added to your enum, like "Early Out"
+      case "Early Out": return "bg-teal-100 text-teal-800"; 
       default: return "bg-gray-100 text-gray-800";
     }
   };
@@ -90,7 +100,12 @@ export default function AttendanceList() {
   const formatHours = (hours: number | null) => typeof hours === 'number' ? hours.toFixed(2) : "-";
   
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+    // Add a fallback for invalid date strings
+    if (!dateString) return "-";
+    const date = new Date(dateString);
+    // Check if the date is valid before formatting
+    if (isNaN(date.getTime())) return "-"; 
+    return date.toLocaleDateString('en-US', {
       weekday: 'short',
       year: 'numeric',
       month: 'short',
@@ -101,6 +116,7 @@ export default function AttendanceList() {
   const currentPage = currentPageState;
   const totalRecords = attendanceData?.count || 0;
   const recordsCount = attendanceData?.results?.length || 0;
+  // Calculate last page based on totalRecords and ITEMS_PER_PAGE
   const lastPage = totalRecords > 0 ? Math.ceil(totalRecords / ITEMS_PER_PAGE) : 1;
 
   // Calculate serial numbers for current page
@@ -184,6 +200,24 @@ export default function AttendanceList() {
                 <ChevronLeft className="h-4 w-4 mr-1" />
                 Previous
               </Button>
+              {/* Render page numbers */}
+              <div className="flex items-center">
+                {Array.from({ length: lastPage }, (_, i) => i + 1).map((pageNumber) => (
+                  <Button
+                    key={pageNumber}
+                    variant={currentPage === pageNumber ? "default" : "outline"}
+                    size="sm"
+                    className="mx-1"
+                    onClick={() => {
+                      // Fetch data for the selected page when a number is clicked
+                      fetchAttendanceData(pageNumber);
+                    }}
+                  >
+                    {pageNumber}
+                  </Button>
+                ))}
+              </div>
+
               <Button
                 variant="outline"
                 size="sm"

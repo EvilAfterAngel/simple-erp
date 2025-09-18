@@ -70,7 +70,7 @@ export function OrganizationSwitcher({ organization, isLoading }: OrganizationPr
                 alt="Organization Logo"
                 width={36}
                 height={36}
-                className="sidebar-logo"
+                className="sidebar-logo dark:invert dark:brightness-0 dark:hue-rotate-180" // Add this line
                 unoptimized={!displayLogo.startsWith("/")}
               />
             ) : (

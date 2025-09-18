@@ -123,7 +123,7 @@ export interface Attendance {
 
 export const AttendanceStatusChoices = [
     "Present", "Absent", "Holiday", "Unpaid Holiday", "Off Day", "Sick Leave",
-    "Annual Leave", "Casual Leave", "Unpaid Leave", "Paid Holiday", "Paid Leave", "Global Holiday"
+    "Annual Leave", "Casual Leave", "Unpaid Leave", "Paid Holiday", "Paid Leave", "Global Holiday","Late", "Early Out"
 ] as const;
 
 export type AttendanceStatus = typeof AttendanceStatusChoices[number];

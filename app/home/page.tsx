@@ -48,7 +48,7 @@ export default function Home() {
                       alt="Organization Logo"
                       fill
                       style={{ objectFit: "contain" }}
-                      className="object-contain"
+                      className="object-contain dark:invert dark:brightness-0 dark:hue-rotate-180"
                       unoptimized
                     />
                   ) : (

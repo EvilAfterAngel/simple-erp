@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import { EmployeeSummary } from '../types/employee-summariesType';
+import { EmployeeAttendanceDetail, EmployeeSummary } from '../types/employee-summariesType';
 
 
 async function handleApiError(response: Response): Promise<never> {
@@ -42,7 +42,7 @@ export async function apiFetch(urlOrEndpoint: string, options: RequestInit = {})
     return response;
 }
 
-const EMPLOYEE_SUMMARIES_ENDPOINT = 'attendance/admin/employee-summaries/';
+const EMPLOYEE_SUMMARIES_ENDPOINT = 'attendance/employee-summaries/';
 
 export interface EmployeeSummaryFilters {
   start_date?: string;
@@ -102,6 +102,51 @@ export const getEmployeeSummaries = async (
   }
 };
 
+export const getEmployeeAttendanceLog = async (
+  employeeId: string,
+  startDate?: string,
+  endDate?: string
+): Promise<EmployeeAttendanceDetail> => {
+  try {
+    const queryParams = new URLSearchParams();
+    if (startDate) queryParams.append('start_date', startDate);
+    if (endDate) queryParams.append('end_date', endDate);
+    
+    const queryString = queryParams.toString();
+    const url = `attendance/manager/employee-attendance/${employeeId}/${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await apiFetch(url);
+    const data: EmployeeAttendanceDetail = await response.json();
+    return data;
+  } catch (error) {
+    console.error(`Error fetching attendance log for employee ${employeeId}:`, error);
+    throw error;
+  }
+};
+
+export const getEmployeeLogCsvExportUrl = async (
+  employeeId: string,
+  startDate?: string,
+  endDate?: string
+): Promise<string> => {
+    const accessToken = await getValidAccessToken();
+    if (!accessToken) {
+        throw new Error("Authentication failed: No access token.");
+    }
+
+    const queryParams = new URLSearchParams();
+    if (startDate) queryParams.append('start_date', startDate);
+    if (endDate) queryParams.append('end_date', endDate);
+    queryParams.append('access_token', accessToken); 
+
+    const queryString = queryParams.toString();
+    const endpoint = `attendance/manager/employee-attendance/${employeeId}/export-csv/`;
+    
+    const fullUrl = `${API_BASE_URL}${endpoint}?${queryString}`;
+    
+    return fullUrl;
+};
+
 export const revalidateEmployeeSummaries = async (): Promise<void> => {
-  revalidatePath('/HR-Department/Attendance-Summary'); // Adjust path as needed
+  revalidatePath('/HR-Department/Attendance-Summary');
 };

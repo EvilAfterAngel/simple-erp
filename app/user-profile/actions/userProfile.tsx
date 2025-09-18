@@ -218,9 +218,13 @@ const transformApiAttendanceToUI = (apiRecord: z.infer<typeof attendanceApiSchem
 
 const USER_ATTENDANCE_ENDPOINT = 'attendance/user/attendance/';
 
-export const getUserAttendanceList = async (page?: number): Promise<PaginatedResponse<Attendance>> => {
-    const queryParams = page ? buildQueryParams({ page }) : '';
+export const getUserAttendanceList = async (page?: number, itemsPerPage?: number): Promise<PaginatedResponse<Attendance>> => {
+    const queryParams = buildQueryParams({
+        page: page,
+        page_size: itemsPerPage, // Pass itemsPerPage here
+    });
     const url = `${USER_ATTENDANCE_ENDPOINT}${queryParams ? `?${queryParams}` : ''}`;
+
     const response = await apiFetch(url);
     const rawData = await response.json();
     const validatedRawData = paginatedAttendanceSchema.parse(rawData);

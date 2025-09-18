@@ -17,9 +17,8 @@ const navigationItems = [
   { id: 2, name: "Attendance Devices", path: "/HR-Department/AttendanceDevice", icon: "fas fa-tablet-alt" },
   { id: 3, name: "Branch Time Table", path: "/HR-Department/Branch-time-table", icon: "fas fa-clock" },
   { id: 4, name: "Employee Schedule", path: "/HR-Department/EmployeeSchedule", icon: "fas fa-user-clock" },
-  { id: 5, name: "Attendance Records- for admin only", path: "HR-Department/AttendanceRecords" },
-  { id: 6, name: "Attendance Summary", path: "HR-Department/Attendance-Summary" },
-  { id: 7, name: "Holiday's", path: "HR-Department/Holidays" },
+  { id: 5, name: "Attendance Summary", path: "HR-Department/Attendance-Summary" },
+  { id: 6, name: "Holiday's", path: "HR-Department/Holidays" },
 ];
 
 export default function HRDepartmentPage() {
