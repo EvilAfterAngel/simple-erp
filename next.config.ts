@@ -3,7 +3,7 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: 'http',
-        hostname: 'localhost',
+        hostname: '127.0.0.1',
         port: '8000', //If you are using port
         pathname: '/media/**', // Allow any path under /media/ (or your image directory)
       },

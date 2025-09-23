@@ -3,14 +3,17 @@
 import * as React from "react";
 import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
-import { getOrganizationDetail, updateOrganization } from "../../actions/organization";
-import { API_MEDIA_URL } from "@/config/defaults";
+import { toast } from 'sonner';
+import { 
+  getOrganizationDetail, 
+  updateOrganization, 
+  deleteOrganizationLogo 
+} from "../../actions/organization";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, Upload, Trash2, Camera, ArrowLeft } from "lucide-react";
-import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface Organization {
@@ -24,12 +27,12 @@ interface Organization {
 export default function EditOrganizationPage() {
   const router = useRouter();
   const params = useParams();
-  const id = typeof params.id === 'string' ? parseInt(params.id, 10) : NaN;
+  const id = typeof params.id === "string" ? parseInt(params.id, 10) : NaN;
 
   const [organization, setOrganization] = React.useState<Organization | null>(null);
   const [logoFile, setLogoFile] = React.useState<File | null>(null);
   const [logoPreviewUrl, setLogoPreviewUrl] = React.useState<string | null>(null);
-  
+
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -50,6 +53,9 @@ export default function EditOrganizationPage() {
       } catch (err: any) {
         const errorMessage = err.message || "Failed to fetch organization details. Please try again.";
         setError(errorMessage);
+        
+        // Show error toast
+        toast.error(errorMessage);
       } finally {
         setIsLoading(false);
       }
@@ -60,7 +66,7 @@ export default function EditOrganizationPage() {
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setOrganization(prev => prev ? { ...prev, [name]: value } : null);
+    setOrganization((prev) => (prev ? { ...prev, [name]: value } : null));
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -73,11 +79,25 @@ export default function EditOrganizationPage() {
     }
   };
 
-  const handleRemoveLogo = () => {
-    setLogoFile(null);
-    setLogoPreviewUrl(null);
-    if (organization) {
-        setOrganization(prev => prev ? { ...prev, logo: null } : null);
+  const handleRemoveLogo = async () => {
+    if (!organization) return;
+    try {
+      setIsSubmitting(true);
+      await deleteOrganizationLogo(organization.id);
+      setOrganization({ ...organization, logo: null });
+      setLogoFile(null);
+      setLogoPreviewUrl(null);
+      
+      // Show success toast
+      toast.success("Organization logo has been removed successfully.");
+    } catch (err: any) {
+      const errorMessage = err.message || "Error removing logo";
+      setError(errorMessage);
+      
+      // Show error toast
+      toast.error(errorMessage);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -92,10 +112,9 @@ export default function EditOrganizationPage() {
     data.append("name", organization.name);
     data.append("address", organization.address);
     data.append("phone", organization.phone);
-    
+
     if (logoFile) {
       data.append("logo", logoFile);
-    } else if (organization.logo === null && logoPreviewUrl === null) {
     }
 
     try {
@@ -104,9 +123,21 @@ export default function EditOrganizationPage() {
       setLogoPreviewUrl(null);
       const updatedOrg = await getOrganizationDetail(id);
       setOrganization(updatedOrg);
+      
+      // Show success toast
+      toast.success("Organization details have been updated successfully.");
+      
+      // Redirect to /Settings after a short delay
+      setTimeout(() => {
+        router.push("/Settings");
+      }, 1500);
+      
     } catch (err: any) {
       const errorMessage = err.message || "An error occurred while updating the organization.";
       setError(errorMessage);
+      
+      // Show error toast
+      toast.error(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -176,7 +207,7 @@ export default function EditOrganizationPage() {
       </div>
     );
   }
-  
+
   // --- Not Found / Null State ---
   if (!organization) {
     return (
@@ -239,7 +270,7 @@ export default function EditOrganizationPage() {
                     <Image src={logoPreviewUrl} alt="New Logo Preview" layout="fill" objectFit="cover" />
                   ) : organization?.logo ? (
                     <Image
-                      src={`${API_MEDIA_URL}${organization.logo}`}
+                      src={organization.logo}
                       alt="Current Logo"
                       layout="fill"
                       objectFit="cover"

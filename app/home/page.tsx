@@ -17,7 +17,7 @@ export default function Home() {
       try {
         const organization = await getActiveOrganization();
         if (organization?.logo) {
-          setLogoUrl(`${API_MEDIA_URL}${organization.logo}`);
+          setLogoUrl(organization.logo);
         } else {
           console.warn("Organization has no logo.");
         }
