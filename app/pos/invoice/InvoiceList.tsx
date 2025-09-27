@@ -4,39 +4,11 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow,} from "@/components/ui/table";
+import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuLabel,DropdownMenuSeparator,DropdownMenuTrigger,} from "@/components/ui/dropdown-menu";
 import { Toaster, toast } from "sonner";
-import { Loader2, MoreHorizontal, Eye, FileText, Trash2 } from "lucide-react";
-
-// --- NEW: Import AlertDialog components ---
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-
-import InvoiceCreateForm from "./InvoiceCreateForm";
+import { Loader2, MoreHorizontal, Eye, FileText, Trash2, PlusCircle } from "lucide-react";
+import { AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,AlertDialogDescription,AlertDialogFooter,AlertDialogHeader,AlertDialogTitle,AlertDialogTrigger,} from "@/components/ui/alert-dialog";
 import PrintInvoice from "./PrintInvoice";
 import { getInvoices, deleteInvoice } from "@/app/pos/invoice/actions/invoiceactions";
 import { getAllProducts } from "@/app/inventory/products/actions/products";
@@ -121,12 +93,13 @@ const InvoiceList: React.FC = () => {
       <Toaster richColors position="top-right" />
 
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-bold">Invoices</h1>
-        <InvoiceCreateForm
-          customers={customers}
-          products={products}
-          onInvoiceCreated={fetchListData}
-        />
+          <h1 className="text-3xl font-bold">Invoices</h1>
+          <Link href="/pos/invoice/create">
+              <Button>
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  New Invoice
+              </Button>
+          </Link>
       </div>
 
       <Card className="bg-card text-card-foreground shadow-sm border rounded-lg overflow-hidden">

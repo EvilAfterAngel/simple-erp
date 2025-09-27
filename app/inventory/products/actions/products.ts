@@ -247,12 +247,25 @@ export const getProducts = async (queryParams?: { [key: string]: string | number
 };
 
 export const getAllProducts = async (): Promise<T.Product[]> => {
-    try {
-        return await fetchAllPaginatedData(PRODUCT_BASE_ENDPOINT, T.productApiSchema);
-    } catch (error) {
-        console.error("getAllProducts - Error:", error);
-        throw error;
-    }
+  try {
+    // Request 200 products per page instead of 10
+    const response = await getProducts({ page_size: 200 });
+    return response.results;
+  } catch (error) {
+    console.error("getAllProducts - Error:", error);
+    throw error;
+  }
+};
+
+export const getAllProductsOptimized = async (): Promise<T.Product[]> => {
+  try {
+    const response = await apiFetch('inventory/products/all/');
+    const jsonData = await response.json();
+    return z.array(T.productApiSchema).parse(jsonData);
+  } catch (error) {
+    console.error("getAllProductsOptimized - Error:", error);
+    throw error;
+  }
 };
 
 export const getProduct = async (id: number): Promise<T.Product> => {

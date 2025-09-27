@@ -102,9 +102,9 @@ async function deleteItem(endpoint: string, id: number, path: string): Promise<v
 // =================================================================
 
 // Updated endpoint paths to match Django URLs
-const centralCashEndpoint = 'transactions/centralcash/';
-const centralCashDepositEndpoint = 'transactions/centralcashdeposits/';
-const centralCashWithdrawalEndpoint = 'transactions/centralcashwithdrawals/';
+const centralCashEndpoint = 'transactions/central-cash/';
+const centralCashDepositEndpoint = 'transactions/central-cash-deposits/';
+const centralCashWithdrawalEndpoint = 'transactions/central-cash-withdrawals/';
 
 // --- Schemas ---
 const centralCashSchema = z.object({

@@ -1,5 +1,7 @@
 // app/transactions/account-transfers/actions/AllAccounts.ts
 
+// app/transactions/account-transfers/actions/AllAccounts.ts (REFACTORED)
+
 'use server';
 
 import { z } from 'zod';
@@ -26,11 +28,13 @@ async function handleApiError(response: Response): Promise<never> {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
         }
     } catch (e) {
-        throw new Error(errorMessage);
+        // If response.json() fails, use the original error message
     }
 
-    throw new Error("handleApiError reached an unexpected state.");
+    // Throw an error with the detailed message
+    throw new Error(errorMessage);
 }
+
 
 async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
     try {
@@ -43,10 +47,9 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
         }
         const cleanEndpoint = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
         const url = `${API_BASE_URL}${cleanEndpoint}`;
-        const response = await fetch(url, { ...options, headers, cache: 'no-store' });
-        if (!response.ok) return handleApiError(response);
-        if (response.status === 204) return response;
-        return response;
+        const response = await fetch(url, { ...options, cache: 'no-store' });
+        if (!response.ok) await handleApiError(response); // Use await here
+        return response; // Return even for 204
     } catch (error) {
         console.error(`Error fetching ${endpoint}:`, error);
         throw error;
@@ -94,21 +97,23 @@ async function deleteItem(endpoint: string, id: number, path: string): Promise<v
     revalidatePath(path);
 }
 
+// --- REFACTORED ENDPOINT CONSTANTS ---
+// One constant per resource, matching the Django router.
 const availableAccountsEndpoint = 'transactions/available-accounts/';
 const expensesEndpoint = 'transactions/expenses/';
 const incomesEndpoint = 'transactions/incomes/';
 const transactionEndpoint = 'transactions/transactions/';
-const centralCashEndpoint = 'transactions/centralcash/';
-const centralCashDepositEndpoint = 'transactions/centralcashdeposits/';
-const centralCashWithdrawalEndpoint = 'transactions/centralcashwithdrawals/';
+const centralCashEndpoint = 'transactions/central-cash/';
+const centralCashDepositEndpoint = 'transactions/central-cash-deposits/';
+const centralCashWithdrawalEndpoint = 'transactions/central-cash-withdrawals/';
 const bankEndpoint = 'transactions/banks/';
-const bankAccountEndpoint = 'transactions/bankaccounts/';
-const mfsAccountEndpoint = 'transactions/mfsaccounts/';
-const cashAccountEndpoint = 'transactions/cashaccounts/';
-const pettyCashAccountEndpoint = 'transactions/pettycashaccounts/';
-const paymentTypeEndpoint = 'transactions/paymenttypes/';
-const accountAuditEndpoint = 'transactions/accountaudits/';
-const accountTransferEndpoint = 'transactions/accounttransfers/';
+const bankAccountEndpoint = 'transactions/bank-accounts/';
+const mfsAccountEndpoint = 'transactions/mfs-accounts/';
+const cashAccountEndpoint = 'transactions/cash-accounts/';
+const pettyCashAccountEndpoint = 'transactions/petty-cash-accounts/';
+const paymentTypeEndpoint = 'transactions/payment-types/';
+const accountAuditEndpoint = 'transactions/account-audits/';
+const accountTransferEndpoint = 'transactions/account-transfers/';
 
 
 export async function getAvailableAccounts(paymentTypeName: string, context: T.TAccountContext = 'expense'): Promise<T.AvailableAccount[]> {
@@ -217,7 +222,6 @@ export async function getAccountTransfer(id: number) {
   return fetchItemById<T.AccountTransfer>(accountTransferEndpoint, id);
 }
 export async function createAccountTransfer(data: S.CreateAccountTransferPayload) {
-    // The generic type arguments for createItem also need to be corrected.
     return createItem<S.CreateAccountTransferPayload, T.AccountTransfer>(
         accountTransferEndpoint, 
         data, 
@@ -225,3 +229,5 @@ export async function createAccountTransfer(data: S.CreateAccountTransferPayload
         '/transactions/account-transfers'
     );
 }
+
+// NOTE: I also improved the error handling and apiFetch functions slightly for more robustness.

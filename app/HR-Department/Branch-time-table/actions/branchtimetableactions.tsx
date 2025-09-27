@@ -6,8 +6,6 @@ import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import { BranchAttendanceSetting, branchAttendanceSettingApiSchema, CreateBranchAttendanceSettingRequest, PaginatedBranchAttendanceSettingResponse, UpdateBranchAttendanceSettingRequest } from '../types/branchtimetableTypes';
 
-// --- No changes needed in the helper functions below ---
-
 const ensureTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
 
 async function handleApiError(response: Response): Promise<never> {
@@ -24,7 +22,6 @@ async function handleApiError(response: Response): Promise<never> {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
         }
     } catch (e) {
-        // Fallback if error response is not JSON
     }
     console.error("API Error:", errorMessage, { response, errorData });
     throw new Error(errorMessage);
@@ -54,7 +51,6 @@ async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promi
 
 
 const BRANCH_SETTINGS_ENDPOINT = 'attendancetimes/attendance-settings/';
-const BRANCH_SETTINGS_CREATE_ENDPOINT = 'attendancetimes/attendance-settings/create/';
 
 const buildQueryParams = (params: Record<string, string | number | undefined>) => {
     const queryParams = new URLSearchParams();
@@ -96,48 +92,34 @@ export const getBranchAttendanceSettingById = async (id: number): Promise<Branch
 
 
 export const createBranchAttendanceSetting = async (data: CreateBranchAttendanceSettingRequest): Promise<BranchAttendanceSetting> => {
-    const response = await apiFetch(BRANCH_SETTINGS_CREATE_ENDPOINT, {
+    const response = await apiFetch(BRANCH_SETTINGS_ENDPOINT, {
         method: 'POST',
         body: JSON.stringify(data)
     });
     const jsonData = await response.json();
     const createdSetting = branchAttendanceSettingApiSchema.parse(jsonData);
 
-    // This revalidation path is an assumption, change it to your actual list page URL
     revalidatePath('/admin/branch-settings'); 
     return createdSetting;
 };
 
-/**
- * Updates an existing branch attendance setting.
- */
 export const updateBranchAttendanceSetting = async (id: number, data: UpdateBranchAttendanceSettingRequest): Promise<BranchAttendanceSetting> => {
-    // FIX: Appended '/update/' to match the Django URL pattern.
-    const response = await apiFetch(`${BRANCH_SETTINGS_ENDPOINT}${id}/update/`, {
-        method: 'PATCH', // Your view supports PUT and PATCH. PATCH is generally safer for partial updates.
+    const response = await apiFetch(`${BRANCH_SETTINGS_ENDPOINT}${id}/`, {
+        method: 'PATCH',
         body: JSON.stringify(data),
     });
     const jsonData = await response.json();
     
-    // This revalidation path is an assumption, change it to your actual list page URL
     revalidatePath('/admin/branch-settings');
-
-    // FIX: Revalidate the specific page route, not the API endpoint.
-    // Replace with your actual detail page route, e.g., `/admin/settings/${id}`
     revalidatePath(`/admin/branch-settings/${id}`); 
 
     return branchAttendanceSettingApiSchema.parse(jsonData);
 };
 
-/**
- * Deletes a branch attendance setting.
- */
 export const deleteBranchAttendanceSetting = async (id: number): Promise<void> => {
-    // FIX: Appended '/delete/' to match the Django URL pattern.
-    await apiFetch(`${BRANCH_SETTINGS_ENDPOINT}${id}/delete/`, {
+    await apiFetch(`${BRANCH_SETTINGS_ENDPOINT}${id}/`, {
         method: 'DELETE',
     });
 
-    // This revalidation path is an assumption, change it to your actual list page URL
     revalidatePath('/admin/branch-settings');
 };

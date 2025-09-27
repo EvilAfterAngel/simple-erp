@@ -148,7 +148,7 @@ async function deleteItem(endpoint: string, id: number, path: string): Promise<v
   revalidatePath(path);
 }
 
-const pettyCashEndpoint = 'transactions/pettycashaccounts/';
+const pettyCashEndpoint = 'transactions/petty-cash-accounts/';
 
 export const getPettyCashAccounts = async (
     p?: URLSearchParams
