@@ -23,8 +23,6 @@ import {
   changeUserPassword
 } from '../actions/userProfile';
 
-// Removed nullToEmptyString as it's not used anymore for form values.
-
 export default function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -32,30 +30,26 @@ export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
-  // The detailsForm is no longer needed as name updates are removed.
-
   const passwordForm = useForm<UserPasswordChangePayload>({
     resolver: zodResolver(userPasswordChangeSchema),
     defaultValues: { old_password: '', new_password: '', confirm_password: '' },
   });
 
-  const fetchProfileData = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const userProfile = await getUserProfile();
-      setProfile(userProfile);
-    } catch (error) {
-      toast.error('Failed to load profile data');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []); // detailsForm dependency removed
+const fetchProfileData = useCallback(async () => {
+  setIsLoading(true);
+  try {
+    const userProfile = await getUserProfile();
+    setProfile(userProfile);
+  } catch (error) {
+    toast.error('Failed to load profile data');
+  } finally {
+    setIsLoading(false);
+  }
+}, []);
 
   useEffect(() => {
     fetchProfileData();
   }, [fetchProfileData]);
-
-  // The onDetailsSubmit handler is no longer needed.
 
   const onPasswordSubmit: SubmitHandler<UserPasswordChangePayload> = async (data) => {
     setIsChangingPassword(true);
@@ -89,7 +83,7 @@ export default function ProfilePage() {
       toast.error(error instanceof Error ? error.message : 'Failed to upload image');
     } finally {
       setIsUploadingImage(false);
-      e.target.value = ''; // Clear the input
+      e.target.value = '';
     }
   };
 
@@ -118,7 +112,6 @@ export default function ProfilePage() {
 
   const toggleEditMode = () => {
     if (isEditing) {
-      // No need to reset a details form anymore.
       passwordForm.reset();
     }
     setIsEditing(!isEditing);
@@ -192,55 +185,59 @@ export default function ProfilePage() {
             </CardHeader>
 
             <CardContent className="py-6">
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                {/* Personal Information Section - Display Only */}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                {/* Personal Information Section */}
                 <div className="space-y-4">
                   <h3 className="text-lg font-semibold flex items-center gap-2 border-b pb-2 border-border">
                     <User className="h-5 w-5 text-primary" />
                     Personal Information
                   </h3>
-                  <div className="space-y-2">
-                    <div className="text-sm text-muted-foreground flex items-center gap-1">
-                      <Mail className="h-4 w-4" /> Email
+                  <div className="space-y-3">
+                    <div>
+                      <div className="text-sm text-muted-foreground flex items-center gap-1 mb-1">
+                        <Mail className="h-4 w-4" /> Email
+                      </div>
+                      <div className="font-medium text-sm sm:text-base break-words">
+                        {profile?.email || 'N/A'}
+                      </div>
                     </div>
-                    <div className="font-medium">
-                      {profile?.email || 'N/A'}
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <div className="text-sm text-muted-foreground flex items-center gap-1">
-                      <Briefcase className="h-4 w-4" /> Employee ID
-                    </div>
-                    <div className="font-medium">
-                      {profile?.emp_id || 'N/A'}
+                    <div>
+                      <div className="text-sm text-muted-foreground flex items-center gap-1 mb-1">
+                        <Briefcase className="h-4 w-4" /> Employee ID
+                      </div>
+                      <div className="font-medium text-sm sm:text-base">
+                        {profile?.emp_id || 'N/A'}
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Branch and Department Section - Display Only */}
+                {/* Organization Details Section */}
                 <div className="space-y-4">
                   <h3 className="text-lg font-semibold flex items-center gap-2 border-b pb-2 border-border">
                     <MapPin className="h-5 w-5 text-primary" /> Organization Details
                   </h3>
-                  <div className="space-y-2">
-                    <div className="text-sm text-muted-foreground flex items-center gap-1">
-                      <MapPin className="h-4 w-4" /> Branch
-                    </div>
-                    <div className="font-medium">
-                      {profile?.branch?.name || 'N/A'}
-                    </div>
-                    {profile?.branch?.address && (
-                      <div className="text-xs text-muted-foreground ml-6">
-                        {profile.branch.address}
+                  <div className="space-y-3">
+                    <div>
+                      <div className="text-sm text-muted-foreground flex items-center gap-1 mb-1">
+                        <MapPin className="h-4 w-4" /> Branch
                       </div>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <div className="text-sm text-muted-foreground flex items-center gap-1">
-                      <Users className="h-4 w-4" /> Department
+                      <div className="font-medium text-sm sm:text-base">
+                        {profile?.branch?.name || 'N/A'}
+                      </div>
+                      {profile?.branch?.address && (
+                        <div className="text-xs text-muted-foreground mt-1 break-words">
+                          {profile.branch.address}
+                        </div>
+                      )}
                     </div>
-                    <div className="font-medium">
-                      {profile?.department?.department_name || 'N/A'}
+                    <div>
+                      <div className="text-sm text-muted-foreground flex items-center gap-1 mb-1">
+                        <Users className="h-4 w-4" /> Department
+                      </div>
+                      <div className="font-medium text-sm sm:text-base">
+                        {profile?.department?.department_name || 'N/A'}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -255,15 +252,15 @@ export default function ProfilePage() {
                     <h3 className="text-lg font-semibold flex items-center gap-2 mb-4">
                       <User className="h-5 w-5 text-primary" /> Profile Picture
                     </h3>
-                    <div className="flex flex-col sm:flex-row items-center gap-4">
-                      <Avatar className="h-20 w-20">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                      <Avatar className="h-20 w-20 flex-shrink-0">
                         <AvatarImage src={profile?.profile?.image || ''} alt="Profile image" />
                         <AvatarFallback className="text-xl">{getAvatarFallback()}</AvatarFallback>
                       </Avatar>
                       <div className="flex flex-col gap-2 w-full max-w-sm">
-                        <div className="flex gap-2">
+                        <div className="flex flex-col sm:flex-row gap-2">
                           <Button asChild variant="outline" disabled={isUploadingImage} size="sm" className="flex-1">
-                            <label htmlFor="profile-image-upload" className="cursor-pointer">
+                            <label htmlFor="profile-image-upload" className="cursor-pointer flex items-center justify-center">
                               {isUploadingImage ? 'Uploading...' : 'Upload Image'}
                               <Input
                                 id="profile-image-upload"
@@ -281,7 +278,7 @@ export default function ProfilePage() {
                             </Button>
                           )}
                         </div>
-                        <p className="text-xs text-muted-foreground text-center">
+                        <p className="text-xs text-muted-foreground text-center sm:text-left">
                           Supports JPG, PNG, GIF. Max 2MB.
                         </p>
                       </div>
@@ -357,7 +354,6 @@ export default function ProfilePage() {
                     <Button type="button" variant="outline" onClick={toggleEditMode}>
                       Cancel
                     </Button>
-                    {/* The Save Changes button is removed as name updates are removed */}
                   </>
                 ) : (
                   <Button type="button" onClick={toggleEditMode} className="flex items-center gap-2">

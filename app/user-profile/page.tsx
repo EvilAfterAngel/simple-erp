@@ -6,43 +6,36 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import BreadCrumb from "@/components/BreadCrumb";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Button } from "@/components/ui/button";
-import { RollerCoaster, UserCog,} from 'lucide-react';
+import { RollerCoaster, UserCog } from 'lucide-react';
 import ProfilePage from './profile/profile';
 import AttendanceList from './UsersAttendance/UsersAttendanceList';
 
-
-
-
-type PageType = 'profile' | 'attendance' ;
+type PageType = 'profile' | 'attendance';
 
 function Page() {
     const [activePage, setActivePage] = useState<PageType>('profile');
 
     useEffect(() => {
-        let title = '';
-        switch (activePage) {
-            case 'profile':
-                title = 'User Profile';
-                break;
-            case 'attendance':
-                title = 'User Attendance';
-        }
-        document.title = title;
+        const titles = {
+            profile: 'User Profile',
+            attendance: 'User Attendance'
+        };
+        document.title = titles[activePage] || 'User Dashboard';
     }, [activePage]);
 
     return (
         <SidebarProvider>
             <AppSidebar />
             <SidebarInset>
-                <header className="relative flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
-                    <div className="flex items-center gap-2 px-4">
+                <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 transition-all">
+                    <div className="flex items-center gap-2 px-4 w-full">
                         <SidebarTrigger className="-ml-1" />
                         <Separator orientation="vertical" className="mr-2 h-4" />
                         <BreadCrumb />
                     </div>
                 </header>
                 <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-                    <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 md:min-h-min">
+                    <div className="min-h-[calc(100vh-8rem)] flex-1 rounded-xl bg-muted/50">
                         <PageSwitcher activePage={activePage} setActivePage={setActivePage} />
                     </div>
                 </div>
@@ -51,45 +44,39 @@ function Page() {
     );
 }
 
-export default Page;
-
 interface PageSwitcherProps {
     activePage: PageType;
     setActivePage: (page: PageType) => void;
 }
 
 function PageSwitcher({ activePage, setActivePage }: PageSwitcherProps) {
-    let PageComponent;
-    switch (activePage) {
-        case 'profile':
-            PageComponent = ProfilePage;
-            break;
-        case 'attendance':
-            PageComponent = AttendanceList;
-            break;
-        default:
-            PageComponent = () => <div>Invalid Setting Type</div>;
-    }
+    const PageComponent = {
+        profile: ProfilePage,
+        attendance: AttendanceList,
+    }[activePage] || (() => <div>Invalid Page Type</div>);
 
     return (
-        <div className="w-full max-w-7xl mx-auto mt-8 bg-muted/50 text-foreground">
-            <div className="w-full max-w-7xl mx-auto bg-muted/50 text-foreground">
-                <div className="flex flex-wrap gap-2 mb-6">
-                    <PageButton
-                        isActive={activePage === 'profile'}
-                        onClick={() => setActivePage('profile')}
-                        title="Profile"
-                        icon={<UserCog className="h-4 w-4" />}
-                    />
-                    <PageButton
-                        isActive={activePage === 'attendance'}
-                        onClick={() => setActivePage('attendance')}
-                        title="Attendance"
-                        icon={<RollerCoaster className="h-4 w-4" />}
-                    />
-                </div>
+        <div className="w-full mx-auto p-4 sm:p-6">
+            {/* Responsive navigation */}
+            <div className="flex flex-col sm:flex-row gap-3 mb-6 sm:mb-8">
+                <PageButton
+                    isActive={activePage === 'profile'}
+                    onClick={() => setActivePage('profile')}
+                    title="Profile"
+                    icon={<UserCog className="h-4 w-4" />}
+                />
+                <PageButton
+                    isActive={activePage === 'attendance'}
+                    onClick={() => setActivePage('attendance')}
+                    title="Attendance"
+                    icon={<RollerCoaster className="h-4 w-4" />}
+                />
             </div>
-            <PageComponent/>
+            
+            {/* Content area */}
+            <div className="w-full">
+                <PageComponent />
+            </div>
         </div>
     );
 }
@@ -106,10 +93,21 @@ function PageButton({ isActive, onClick, title, icon }: PageButtonProps) {
         <Button
             variant={isActive ? "default" : "outline"}
             onClick={onClick}
-            className={`flex items-center space-x-2 rounded-full px-4 py-2 transition-all ${isActive ? 'shadow-md scale-105' : 'hover:scale-105'}`}
+            className={`
+                flex items-center justify-center sm:justify-start 
+                gap-2 rounded-lg px-4 py-3 transition-all
+                text-sm sm:text-base font-medium
+                ${isActive 
+                    ? 'shadow-lg transform scale-[1.02]' 
+                    : 'hover:scale-[1.02] hover:shadow-md'
+                }
+                w-full sm:w-auto min-w-[140px]
+            `}
         >
             {icon}
             <span>{title}</span>
         </Button>
     );
 }
+
+export default Page;

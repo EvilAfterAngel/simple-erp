@@ -2,11 +2,6 @@
 
 import { z } from 'zod';
 
-
-/**
- * Represents a paginated response from the API.
- * @template T - The type of items in the 'results' array.
- */
 export interface PaginatedResponse<T> {
     count: number;
     next: string | null;
@@ -14,11 +9,6 @@ export interface PaginatedResponse<T> {
     results: T[];
 }
 
-/**
- * Creates a Zod schema for validating a paginated response, given a schema for the individual items.
- * @param itemSchema - The Zod schema for an individual item in the 'results' array.
- * @returns A Zod schema for a paginated response.
- */
 export function createPaginatedResponseSchema<T extends z.ZodTypeAny>(itemSchema: T) {
     return z.object({
         count: z.number(),
@@ -34,7 +24,6 @@ export const simpleBrandSchema = z.object({
 });
 export type SimpleBrand = z.infer<typeof simpleBrandSchema>;
 
-
 export const simpleUserSchema = z.object({
     id: z.number(),
     email: z.string().email(),
@@ -43,15 +32,11 @@ export const simpleUserSchema = z.object({
 });
 export type SimpleUser = z.infer<typeof simpleUserSchema>;
 
-
-// --- UserProfile Schemas ---
-
 export const profileImageApiSchema = z.object({
     image: z.string().url().nullable(),
 });
 export type ProfileImage = z.infer<typeof profileImageApiSchema>;
 
-// Updated userProfileApiSchema: removed is_active and groups
 export const userProfileApiSchema = z.object({
     id: z.number(),
     email: z.string().email(),
@@ -64,10 +49,17 @@ export const userProfileApiSchema = z.object({
         name: z.string(),
         address: z.string().nullable(),
         phone_number: z.string().nullable(),
+        warehouse: z.number().optional(),
+        warehouse_name: z.string().optional(),
+        is_active: z.boolean().optional(),
     }),
     department: z.object({
         id: z.number(),
         department_name: z.string(),
+        created_by: z.number().optional(),
+        department_created_at: z.string().optional(),
+        department_updated_at: z.string().optional(),
+        created_by_email: z.string().email().optional(),
     }),
     profile: profileImageApiSchema,
 });
@@ -104,8 +96,6 @@ export type UserPasswordChangePayload = z.infer<typeof userPasswordChangeSchema>
 
 export const paginatedUserProfileSchema = createPaginatedResponseSchema(userProfileApiSchema);
 
-///User Attendance
-
 export interface Attendance {
     timestamp: string;
     id: number;
@@ -119,7 +109,6 @@ export interface Attendance {
     status: AttendanceStatus; 
     totalHours: number;
 }
-
 
 export const AttendanceStatusChoices = [
     "Present", "Absent", "Holiday", "Unpaid Holiday", "Off Day", "Sick Leave",
@@ -157,17 +146,12 @@ export const attendanceApiSchema = z.object({
     emp_id: z.string(),
     email: z.string(),
     branch: z.string(),
-    // REMOVED: clock_in_out_times: z.array(localClockInOutTimeSchema),
-    clock_in: isoDatetime().nullable(), // Directly map clock_in
-    clock_out: isoDatetime().nullable(), // Directly map clock_out
+    clock_in: isoDatetime().nullable(),
+    clock_out: isoDatetime().nullable(),
     break_start_end_times: z.array(localBreakStartEndTimesSchema),
-
-    status: z.enum(AttendanceStatusChoices, {
-        error: "Invalid attendance status received from API.",
-    }),
+    status: z.enum(AttendanceStatusChoices).catch("Present"),
     timestamp: isoDatetime(),
     last_modified: isoDatetime(),
-
     total_hours: z.number(),
     overtime_hours: z.number(),
 });

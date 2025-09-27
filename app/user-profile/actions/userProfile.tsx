@@ -20,8 +20,8 @@ async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promi
     }
 
     const url = urlOrEndpoint.startsWith('http')
-        ? urlOrEndpoint
-        : `${API_BASE_URL}${urlOrEndpoint.startsWith('/') ? urlOrEndpoint : `/${urlOrEndpoint}`}`;
+    ? urlOrEndpoint
+    : `${API_BASE_URL}${urlOrEndpoint.startsWith('/') ? urlOrEndpoint.slice(1) : urlOrEndpoint}`;
 
     const response = await fetch(url, { ...options, headers, cache: 'no-store' });
 
@@ -30,8 +30,7 @@ async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promi
         try {
             const errorData = await response.json();
             errorMessage = errorData?.detail || errorData?.message || JSON.stringify(errorData);
-        } catch (e: unknown) { // Fix: Add type annotation
-            // Fallback if parsing fails
+        } catch (e: unknown) {
             console.error('Failed to parse error response:', e);
         }
         console.error("API Error:", { url, status: response.status, errorMessage });
@@ -55,7 +54,7 @@ const PROFILE_GROUPS_ENDPOINT = 'profile/groups/';
 const CHANGE_PASSWORD_ENDPOINT = 'users/change-password/';
 const PROFILE_REVALIDATION_PATHS = ['/profile', '/dashboard'];
 
-export const getUserProfile = async (userId: number): Promise<T.UserProfile> => {
+export const getUserProfile = async (): Promise<T.UserProfile> => {
     try {
         const response = await apiFetch(PROFILE_ME_ENDPOINT);
         const jsonData = await response.json();
@@ -67,7 +66,6 @@ export const getUserProfile = async (userId: number): Promise<T.UserProfile> => 
 };
 
 export const updateUserProfileDetails = async (data: T.UserProfileUpdatePayload): Promise<T.UserProfile> => {
-    // ... try block is the same
     try {
         const validatedData = T.userProfileUpdatePayloadSchema.parse(data);
 
@@ -84,9 +82,8 @@ export const updateUserProfileDetails = async (data: T.UserProfileUpdatePayload)
     } catch (error) {
         console.error("updateUserProfileDetails - Error:", error);
         if (error instanceof z.ZodError) {
-            // CORRECTED CODE HERE
-            const formattedErrors = error.issues // Use .issues instead of .errors
-                .map((e: ZodIssue) => `${e.path.join('.')}: ${e.message}`) // Type the parameter 'e'
+            const formattedErrors = error.issues
+                .map((e: ZodIssue) => `${e.path.join('.')}: ${e.message}`)
                 .join(', ');
             throw new Error(`Validation failed: ${formattedErrors}`);
         }
@@ -98,8 +95,6 @@ export const updateUserProfileImage = async (file: File): Promise<T.ProfileImage
     try {
         const formData = new FormData();
         formData.append('image', file);
-
-        // Use PATCH instead of PUT since your Django viewset uses PATCH for partial updates
         const response = await apiFetch(PROFILE_IMAGE_ENDPOINT, {
             method: 'PATCH',
             body: formData,
@@ -121,14 +116,11 @@ export const deleteUserProfileImage = async (): Promise<T.ProfileImage> => {
         const response = await apiFetch(PROFILE_IMAGE_ENDPOINT, { 
             method: 'DELETE' 
         });
-        
-        // Parse the response from the server which contains { image: null }
         const jsonData = await response.json();
         const result = T.profileImageApiSchema.parse(jsonData);
 
         revalidatePath('/profile');
         
-        // Return the new state
         return result; 
     } catch (error) {
         console.error("deleteUserProfileImage - Error:", error);
@@ -141,7 +133,6 @@ export const getUserGroups = async (): Promise<string[]> => {
         const response = await apiFetch(PROFILE_GROUPS_ENDPOINT);
         const jsonData = await response.json();
         
-        // Parse the response according to your Django viewset structure
         const parsedData = z.object({
             groups: z.array(z.string())
         }).parse(jsonData);
@@ -208,7 +199,7 @@ const transformApiAttendanceToUI = (apiRecord: z.infer<typeof attendanceApiSchem
         email: apiRecord.email,
         branch: apiRecord.branch,
         clock_in: clockInFormatted,
-        clockOut: clockOutFormatted, // This should now match the transformed clock_out
+        clockOut: clockOutFormatted,
         breakTime: breakTimeFormatted,
         status: apiRecord.status,
         totalHours: apiRecord.total_hours,
