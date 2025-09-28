@@ -134,7 +134,7 @@ async function deleteItem(endpoint: string, id: number, path: string): Promise<v
 // Petty Cash Expense Actions
 const pettyCashExpenseSchema = z.object({
   name: z.string().min(1),
-  petty_cash_account_id: z.number().int().positive(),
+  petty_cash_account: z.number().int().positive(), 
   notes: z.string().nullable().optional(),
   date: z.string(),
   amount: z.string(),

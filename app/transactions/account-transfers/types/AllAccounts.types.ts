@@ -1,5 +1,35 @@
 // app\transactions\account-transfers\types\AllAccounts.types.ts
 
+/** Valid account types for transfers that match Django serializer */
+export const VALID_ACCOUNT_TYPES = [
+  "Cash",
+  "Petty Cash", 
+  "Central Cash",
+  "Bank Transfer",
+  "Card",
+  "Cheque",
+  "Mobile Payment"
+] as const;
+
+export type ValidAccountType = typeof VALID_ACCOUNT_TYPES[number];
+
+/** Enhanced AvailableAccount interface */
+export interface AvailableAccount {
+  id: number;
+  balance: string;
+  account_type: ValidAccountType;
+  account_type_display?: string;
+  account_name?: string;
+  provider_name?: string;
+  account_number?: string;
+  branch_name?: string;
+  branch?: number;
+  branch_details?: {
+    id: number;
+    name: string;
+  };
+}
+
 /** Represents an Account Audit record returned by the API */
 export interface AccountAudit {
   id: number;
@@ -21,7 +51,6 @@ export interface CentralCash {
   balance: string;
 }
 
-
 export interface CentralCashDeposit {
   id: number;
   central_cash: number;
@@ -40,12 +69,10 @@ export interface CentralCashWithdrawal {
   notes: string | null;
 }
 
-
 export interface Bank {
   id: number;
   name: string;
 }
-
 
 export interface BankAccount {
   id: number;
@@ -63,6 +90,7 @@ export interface MFSAccount {
 }
 
 export interface CashAccount {
+  branch_details: any;
   id: number;
   branch: number;
   balance: string;
@@ -76,12 +104,10 @@ export interface PettyCashAccount {
   branch_name: string;
 }
 
-
 export interface PaymentType {
   id: number;
   name: string;
 }
-
 
 export interface AccountTransfer {
   id: number;
@@ -184,16 +210,6 @@ export interface CreateTransactionPayload {
   notes?: string;
   content_type?: number;
   object_id?: number;
-}
-export interface AvailableAccount {
-  id: number;
-  balance: string;
-  // --- Fields that vary by account type ---
-  account_name?: string;
-  provider_name?: string;
-  account_number?: string;
-  branch_name?: string;
-  account_type_display?: 'Branch Cash Drawer' | 'Branch Petty Cash';
 }
 
 /** Payload for creating a simplified Expense record */

@@ -154,6 +154,21 @@ export const setActiveOrganization = async (organizationId: number): Promise<voi
     revalidatePath('/dashboard'); 
 };
 
+export const getPublicOrganization = async (): Promise<Organization | null> => {
+    try {
+        // Call the new, specific endpoint we created.
+        const response = await apiFetch(`${ORG_PUBLIC_ENDPOINT}get-default-public/`);
+        if (response.status === 204 || !response.body) {
+            return null;
+        }
+        return response.json();
+    } catch (error) {
+        // This will happen if no organizations exist in the DB (404).
+        console.warn("Could not fetch public organization:", (error as Error).message);
+        return null;
+    }
+};
+
 // Get the active organization for the current user
 export const getActiveOrganization = async (): Promise<any | null> => {
     try {

@@ -1,11 +1,22 @@
 //app\transactions\account-transfers\actions\schemas.ts
 import { z } from 'zod';
+import { VALID_ACCOUNT_TYPES } from '../types/AllAccounts.types';
+
+// Zod schema for account type validation
+export const accountTypeSchema = z.enum(VALID_ACCOUNT_TYPES);
+
+// Schema for account objects used in transfers
+export const transferAccountSchema = z.object({
+  account_type: accountTypeSchema,
+  account_name: z.string().optional(),
+  account_number: z.string().optional(),
+});
 
 // --- Simplified Workflows ---
 export const createExpenseSchema = z.object({
   branch: z.coerce.number().min(1, "Branch is required."),
   amount: z.coerce.number().min(0.01, "Amount must be greater than 0."),
-  notes: z.string().optional().nullable(), // Corrected here to add nullable
+  notes: z.string().optional().nullable(),
   payment_type_name: z.string().min(1, "Payment type name is required."),
   account_identifier: z.string().min(1, "Account identifier is required."),
 });
@@ -14,7 +25,7 @@ export type CreateExpensePayload = z.infer<typeof createExpenseSchema>;
 export const createIncomeSchema = z.object({
   branch: z.coerce.number().min(1, "Branch is required."),
   amount: z.coerce.number().min(0.01, "Amount must be greater than 0."),
-  notes: z.string().optional().nullable(), // Corrected here to add nullable
+  notes: z.string().optional().nullable(),
   payment_type_name: z.string().min(1, "Payment type name is required."),
   account_identifier: z.string().min(1, "Account identifier is required."),
 });
@@ -23,8 +34,8 @@ export type CreateIncomePayload = z.infer<typeof createIncomeSchema>;
 // --- Full Transaction ---
 const baseTransactionSchema = z.object({
     branch: z.coerce.number().min(1, "Branch is required"),
-    user: z.coerce.number().optional().nullable(), // Corrected here to add nullable
-    date: z.string().optional().nullable(), // Corrected here to add nullable
+    user: z.coerce.number().optional().nullable(),
+    date: z.string().optional().nullable(),
     amount: z.coerce.number().min(0.01, "Amount must be greater than 0"),
     transaction_type: z.enum(['sale', 'refund', 'supplier_payment', 'expense', 'income']),
     payment_type: z.coerce.number().min(1, "Payment type is required"),
@@ -35,7 +46,7 @@ const baseTransactionSchema = z.object({
     petty_cash_account: z.coerce.number().optional().nullable(),
     cheque_number: z.string().optional().nullable(),
     cheque_status: z.enum(['pending', 'cleared', 'rejected']).optional().nullable(),
-    notes: z.string().optional().nullable(), // Corrected here to add nullable
+    notes: z.string().optional().nullable(),
     content_type: z.coerce.number().optional().nullable(),
     object_id: z.coerce.number().optional().nullable(),
 });
@@ -43,28 +54,34 @@ const baseTransactionSchema = z.object({
 export const createTransactionSchema = baseTransactionSchema.refine(data => {
     const accountFields = [data.bank_account, data.mfs_account, data.cash_account, data.petty_cash_account];
     return accountFields.filter(field => field != null).length <= 1;
-}, { message: "You must select at most one payment source (Bank, MFS, Cash, or Petty Cash).", path: ["bank_account"] });
+}, { 
+    message: "You must select at most one payment source (Bank, MFS, Cash, or Petty Cash).", 
+    path: ["bank_account"] 
+});
 export type CreateTransactionPayload = z.infer<typeof createTransactionSchema>;
 
 export const updateTransactionSchema = baseTransactionSchema.partial().refine(data => {
     const accountFields = [data.bank_account, data.mfs_account, data.cash_account, data.petty_cash_account];
     const selectedAccounts = accountFields.filter(field => field !== undefined && field !== null).length;
     return selectedAccounts <= 1;
-}, { message: "You must select at most one payment source (Bank, MFS, Cash, or Petty Cash).", path: ["bank_account"] });
+}, { 
+    message: "You must select at most one payment source (Bank, MFS, Cash, or Petty Cash).", 
+    path: ["bank_account"] 
+});
 export type UpdateTransactionPayload = z.infer<typeof updateTransactionSchema>;
 
 // --- Other Schemas ---
 export const createCentralCashDepositSchema = z.object({
     central_cash: z.coerce.number().min(1),
     amount: z.coerce.number().min(0.01),
-    notes: z.string().optional().nullable(), // Corrected here to add nullable
+    notes: z.string().optional().nullable(),
 });
 export type CreateCentralCashDepositPayload = z.infer<typeof createCentralCashDepositSchema>;
 
 export const createCentralCashWithdrawalSchema = z.object({
     central_cash: z.coerce.number().min(1),
     amount: z.coerce.number().min(0.01),
-    notes: z.string().optional().nullable(), // Corrected here to add nullable
+    notes: z.string().optional().nullable(),
 });
 export type CreateCentralCashWithdrawalPayload = z.infer<typeof createCentralCashWithdrawalSchema>;
 
@@ -81,18 +98,40 @@ export const createMFSAccountSchema = z.object({
 });
 export type CreateMFSAccountPayload = z.infer<typeof createMFSAccountSchema>;
 
-export const createCashAccountSchema = z.object({ branch: z.coerce.number().min(1) });
+export const createCashAccountSchema = z.object({ 
+    branch: z.coerce.number().min(1) 
+});
 export type CreateCashAccountPayload = z.infer<typeof createCashAccountSchema>;
 
-export const createPettyCashAccountSchema = z.object({ branch: z.coerce.number().min(1) });
+export const createPettyCashAccountSchema = z.object({ 
+    branch: z.coerce.number().min(1) 
+});
 export type CreatePettyCashAccountPayload = z.infer<typeof createPettyCashAccountSchema>;
 
 export const createAccountTransferSchema = z.object({
-    branch_name: z.string().min(1, "Branch name is required."),
-    user: z.coerce.number().min(1),
-    amount: z.coerce.number().min(0.01),
-    from_account: z.object({account_type: z.string(), account_name: z.string().optional(), account_number: z.string().optional()}),
-    to_account:  z.object({account_type: z.string(), account_name: z.string().optional(), account_number: z.string().optional()}),
-    notes: z.string().optional().nullable(),
+  branch_name: z.string().min(1, "Branch name is required"),
+  user: z.number().int().positive("User ID is required"),
+  amount: z.number().positive("Amount must be positive"),
+  from_account: transferAccountSchema,
+  to_account: transferAccountSchema,
+  notes: z.string().optional(),
+}).refine(data => {
+  // Additional validation to prevent same account transfers
+  const from = data.from_account;
+  const to = data.to_account;
+  
+  // Check if it's the same account type and identifier
+  if (from.account_type === to.account_type) {
+    if (from.account_name && to.account_name && from.account_name === to.account_name) {
+      return false;
+    }
+    if (from.account_number && to.account_number && from.account_number === to.account_number) {
+      return false;
+    }
+  }
+  return true;
+}, {
+  message: "Cannot transfer funds to the same account.",
+  path: ["to_account"]
 });
 export type CreateAccountTransferPayload = z.infer<typeof createAccountTransferSchema>;

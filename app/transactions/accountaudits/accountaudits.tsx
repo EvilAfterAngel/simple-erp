@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { History, Eye } from "lucide-react";
 import { AccountAudit } from '@/app/transactions/accountaudits/types/auditTypes';
 import { getAccountAudits } from '@/app/transactions/accountaudits/actions/accountauditsactions';
-import { formatDate } from '@/lib/utils/utils';
+// CHANGED: Import formatDateTime instead of formatDate
+import { formatDateTime } from '@/lib/utils/utils';
 
 // Helper to give actions a color
 const getActionVariant = (action: AccountAudit['action']): "default" | "secondary" | "destructive" | "outline" => {
@@ -38,33 +39,34 @@ export default function AccountAuditList() {
 
   const itemsPerPage = 10; // Audits can have more items per page
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const params = new URLSearchParams({
-          page: currentPage.toString(),
-          page_size: itemsPerPage.toString()
-        });
-        const response = await getAccountAudits(params);
-        if (response && response.results) {
-          setAudits(response.results);
-          setTotalCount(response.count);
-          setTotalPages(Math.ceil(response.count / itemsPerPage));
-        } else {
-          throw new Error("Invalid data format received from the server.");
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to fetch audit records');
-        console.error('Error fetching audits:', err);
-      } finally {
-        setIsLoading(false);
+useEffect(() => {
+  const fetchData = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const params = new URLSearchParams({
+        page: currentPage.toString(),
+        page_size: itemsPerPage.toString()
+      });
+      const response = await getAccountAudits(params);
+      if (response && response.results) {
+        // Reverse the array to show oldest first
+        setAudits([...response.results].reverse());
+        setTotalCount(response.count);
+        setTotalPages(Math.ceil(response.count / itemsPerPage));
+      } else {
+        throw new Error("Invalid data format received from the server.");
       }
-    };
-    
-    fetchData();
-  }, [currentPage]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch audit records');
+      console.error('Error fetching audits:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
+  fetchData();
+}, [currentPage]);
 
   const handlePageChange = (page: number) => {
     if (page >= 1 && page <= totalPages) {
@@ -123,7 +125,10 @@ export default function AccountAuditList() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
+                  {/* START: Added SL# column */}
+                  <TableHead className="w-[50px]">SL#</TableHead>
+                  {/* END: Added SL# column */}
+                  <TableHead>Date & Time</TableHead>
                   <TableHead>User</TableHead>
                   <TableHead>Action</TableHead>
                   <TableHead>Audited Object</TableHead>
@@ -132,9 +137,15 @@ export default function AccountAuditList() {
               </TableHeader>
               <TableBody>
                 {audits.length > 0 ? (
-                  audits.map((audit) => (
+                  audits.map((audit, index) => (
                     <TableRow key={audit.id}>
-                      <TableCell>{formatDate(audit.timestamp)}</TableCell>
+                      {/* START: SL# Cell */}
+                      <TableCell className="font-medium">
+                        {(currentPage - 1) * itemsPerPage + index + 1}
+                      </TableCell>
+                      {/* END: SL# Cell */}
+                      {/* CHANGED: Use formatDateTime here */}
+                      <TableCell>{formatDateTime(audit.timestamp)}</TableCell>
                       <TableCell>{audit.user || 'System'}</TableCell>
                       <TableCell>
                         <Badge variant={getActionVariant(audit.action)} className="capitalize">
@@ -155,7 +166,8 @@ export default function AccountAuditList() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center">No audit records found.</TableCell>
+                    {/* ColSpan updated to 6 (5 original columns + 1 SL# column) */}
+                    <TableCell colSpan={6} className="text-center">No audit records found.</TableCell>
                   </TableRow>
                 )}
               </TableBody>

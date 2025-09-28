@@ -63,3 +63,25 @@ export const paymentTypeSchema = z.object({
 export type PaymentTypePayload = z.infer<typeof paymentTypeSchema>;
 export const bankAccountUpdateSchema = bankAccountCreateSchema.partial();
 export type BankAccountUpdatePayload = z.infer<typeof bankAccountUpdateSchema>;
+
+export const bankAdjustmentSchema = z.object({
+  account_type: z.enum(['bank', 'mfs']),
+  account_id: z.number().int().positive(),
+  branch: z.number().int().positive(),
+  adjustment_type: z.enum(['charge', 'credit']),
+  amount: z.coerce.number().positive({ message: 'Amount must be a positive number.' }),
+  date: z.string().datetime({ message: 'Invalid date format.' }).optional(),
+  notes: z.string().min(1, { message: 'Notes are required for any adjustment.' }),
+});
+
+export type BankAdjustmentPayload = z.infer<typeof bankAdjustmentSchema>;
+
+export const centralCashSchema = z.object({
+  name: z.string().min(1, { message: "Account name is required." }),
+  location: z.string().min(1, { message: "Location is required." }),
+});
+
+export type CentralCashPayload = z.infer<typeof centralCashSchema>;
+
+export const centralCashUpdateSchema = centralCashSchema.partial();
+export type CentralCashUpdatePayload = z.infer<typeof centralCashUpdateSchema>;

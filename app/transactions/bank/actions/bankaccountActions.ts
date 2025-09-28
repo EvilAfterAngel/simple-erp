@@ -1,15 +1,15 @@
-// app/transactions/bank-accounts/actions/bankaccountActions.ts (CORRECTED)
+// app/transactions/bank-accounts/actions/bankaccountActions.ts
 'use server';
 
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import { Bank, BankAccount , PaginatedResponse, MFSAccount, CashAccount, PettyCashAccount, PaymentType, CentralCash } from '../types/bankaccountTypes';
+import { Bank, BankAccount , PaginatedResponse, MFSAccount, CashAccount, PettyCashAccount, PaymentType, CentralCash, Transaction } from '../types/bankaccountTypes';
 
 // CORRECTED IMPORTS: We need all the schemas and payloads we're going to use
-import { bankSchema,bankAccountSchema,bankAccountCreateSchema,bankAccountUpdateSchema,mfsAccountSchema,cashAccountSchema,pettyCashAccountSchema,paymentTypeSchema} from './schemas';
-import type { BankPayload,BankAccountPayload,BankAccountCreatePayload,BankAccountUpdatePayload,MFSAccountPayload,CashAccountPayload,PettyCashAccountPayload,PaymentTypePayload} from './schemas';
+import { bankSchema,bankAccountSchema,bankAccountCreateSchema,bankAccountUpdateSchema,mfsAccountSchema,cashAccountSchema,pettyCashAccountSchema,paymentTypeSchema, centralCashSchema, centralCashUpdateSchema, bankAdjustmentSchema} from './schemas';
+import type { BankPayload,BankAccountPayload,BankAccountCreatePayload,BankAccountUpdatePayload,MFSAccountPayload,CashAccountPayload,PettyCashAccountPayload,PaymentTypePayload, BankAdjustmentPayload, CentralCashPayload, CentralCashUpdatePayload} from './schemas';
 
 const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url.endsWith('/') ? '' : '/'}`;
 
@@ -24,7 +24,7 @@ async function handleApiError(response: Response): Promise<never> {
         } else {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
         }
-    } catch (e) { /* Fallback if the error response is not JSON */ }
+    } catch (e) {}
     throw new Error(errorMessage);
 }
 
@@ -293,3 +293,56 @@ export const deletePaymentType = async (id: number): Promise<void> => deleteItem
 export const getCentralCashes = async (p?: URLSearchParams): Promise<PaginatedResponse<CentralCash>> => fetchPaginatedData<CentralCash>('transactions/central-cash/', p);
 export const getAllCentralCashes = async (p?: URLSearchParams): Promise<CentralCash[]> => fetchAllData<CentralCash>('transactions/central-cash/', p);
 export const getCentralCash = async (id: number): Promise<CentralCash> => fetchItemById<CentralCash>('transactions/central-cash/', id);;
+
+export const createCentralCash = async (data: CentralCashPayload): Promise<CentralCash> => {
+  return createItem<CentralCashPayload, CentralCash>(
+    'transactions/central-cash/',
+    data,
+    centralCashSchema,
+    '/transactions/central-cash'
+  );
+};
+
+export const updateCentralCash = async (id: number, data: CentralCashUpdatePayload): Promise<CentralCash> => {
+  return updateItem<CentralCashUpdatePayload, CentralCash>(
+    'transactions/central-cash/',
+    id,
+    data,
+    centralCashUpdateSchema,
+    '/transactions/central-cash'
+  );
+};
+
+export const deleteCentralCash = async (id: number): Promise<void> => {
+  return deleteItem(
+    'transactions/central-cash/',
+    id,
+    '/transactions/central-cash'
+  );
+};
+
+export const createBankAdjustment = async (data: BankAdjustmentPayload): Promise<Transaction> => {
+    try {
+        // Validate the input data against our Zod schema
+        const validatedData = bankAdjustmentSchema.parse(data);
+
+        // Use the generic apiFetch helper to make the POST request
+        const response = await apiFetch('transactions/bank-adjustments/', {
+            method: 'POST',
+            body: JSON.stringify(validatedData),
+        });
+
+        // After a successful adjustment, the balance of an account has changed.
+        // We must revalidate the paths for both bank accounts and MFS accounts
+        // to ensure the UI updates with the new balance.
+        revalidatePath('/transactions/bank-accounts');
+        revalidatePath('/transactions/mfs-accounts');
+
+        return response.json();
+    } catch (error) {
+        console.error("Error creating bank adjustment:", error);
+        // The error will be re-thrown by handleApiError, but we log it here for server-side visibility.
+        // If it's a Zod validation error, it will be thrown from the .parse() line.
+        throw error;
+    }
+};

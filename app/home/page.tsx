@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { API_MEDIA_URL } from "@/config/defaults";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card,CardContent,CardDescription,CardHeader,CardTitle,} from "@/components/ui/card";
-import { getActiveOrganization } from "../Settings/organization/actions/organization";
+import { getPublicOrganization } from "../Settings/organization/actions/organization";
 
 export default function Home() {
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
@@ -15,7 +15,7 @@ export default function Home() {
     const fetchLogo = async () => {
       setIsLoading(true);
       try {
-        const organization = await getActiveOrganization();
+        const organization = await getPublicOrganization();
         if (organization?.logo) {
           setLogoUrl(organization.logo);
         } else {

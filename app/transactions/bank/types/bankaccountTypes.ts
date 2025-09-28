@@ -74,3 +74,25 @@ export interface CentralCash {
   location: string;
   balance: string;
 }
+
+export interface BankAdjustmentPayload {
+  account_type: 'bank' | 'mfs';
+  account_id: number;
+  branch: number;
+  adjustment_type: 'charge' | 'credit';
+  amount: number | string; // Allow string from form input
+  date?: string; // ISO 8601 string format
+  notes: string;
+}
+
+export interface Transaction {
+    id: number;
+    branch: number;
+    user: number;
+    date: string;
+    amount: string;
+    transaction_type: string;
+    payment_type: number;
+    notes: string;
+}
+

@@ -27,7 +27,7 @@ async function handleApiError(response: Response): Promise<never> {
       errorMessage = errorData?.detail || JSON.stringify(errorData);
     }
   } catch (e) {
-    // Fallback if the error response is not JSON
+    /* Fallback if the error response is not JSON */
   }
   throw new Error(errorMessage);
 }
@@ -48,11 +48,11 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
   const response = await fetch(url, {
     ...options,
     headers,
-    cache: 'no-store', // Audits should not be cached
+    cache: 'no-store',
   });
 
   if (!response.ok) return handleApiError(response);
-  if (response.status === 204) return response; // Handle no content responses
+  if (response.status === 204) return response;
   return response;
 }
 
@@ -60,7 +60,7 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
 // === 2. ACCOUNT AUDIT ACTIONS ====================================
 // =================================================================
 
-const accountAuditEndpoint = 'transactions/accountaudits/';
+const accountAuditEndpoint = 'transactions/account-audits/';
 
 /**
  * Fetches a paginated list of all account audit records.

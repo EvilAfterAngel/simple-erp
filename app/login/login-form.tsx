@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, FormEvent } from "react";
-import { EyeIcon, EyeOffIcon, ImageOffIcon } from "lucide-react"; // Import ImageOffIcon
+import { EyeIcon, EyeOffIcon, ImageOffIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card,CardContent,CardDescription,CardHeader,CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
@@ -13,23 +13,44 @@ import { API_MEDIA_URL } from "@/config/defaults";
 import { Skeleton } from "@/components/ui/skeleton";
 import ModeToggle from "@/components/ui/toggle-theme";
 import { Checkbox } from "@/components/ui/checkbox";
-import { getActiveOrganization } from "../Settings/organization/actions/organization";
+// Assuming this is the new function from the previous step
+import { getPublicOrganization } from "../Settings/organization/actions/organization"; 
 
 // Define your default logo path here
 const DEFAULT_LOGIN_LOGO = "/images/default-company-logo.png"; // Adjust path as needed
+
+// Helper to construct the full URL from the backend path
+const getFullLogoUrl = (logoPath: string | undefined): string | null => {
+    if (!logoPath) return null;
+    
+    // Check if the path is already a full URL (e.g., from Django dev server)
+    if (logoPath.startsWith('http://') || logoPath.startsWith('https://')) {
+        return logoPath;
+    }
+    
+    // If it's a relative path, prepend the media URL.
+    // Ensure API_MEDIA_URL ends with a slash if logoPath doesn't start with one.
+    const baseUrl = API_MEDIA_URL.endsWith('/') ? API_MEDIA_URL : `${API_MEDIA_URL}/`;
+    const cleanPath = logoPath.startsWith('/') ? logoPath.slice(1) : logoPath;
+    
+    return `${baseUrl}${cleanPath}`;
+};
+
 
 export function LoginForm() {
     const { isAuthenticated, login } = useAuth();
     const router = useRouter();
     const [email, setEmail] = useState<string>("");
     const [password, setPassword] = useState<string>("");
-    const [loading, setLoading] = useState<boolean>(false);
+    const [loginLoading, setLoginLoading] = useState<boolean>(false); // Renamed from 'loading'
     const [formError, setFormError] = useState<string | null>(null);
     const [showPassword, setShowPassword] = useState<boolean>(false);
+    
+    // Combined and simplified logo states
     const [logoUrl, setLogoUrl] = useState<string | null>(null);
-    const [isFetchingLogo, setIsFetchingLogo] = useState<boolean>(true);
-    const [logoFetchFailed, setLogoFetchFailed] = useState<boolean>(false); // New state for logo fetch failure
+    const [logoLoading, setLogoLoading] = useState<boolean>(true); // Combined 'isFetchingLogo' and 'isLoading'
     const [rememberMe, setRememberMe] = useState<boolean>(false);
+
 
     useEffect(() => {
         if (isAuthenticated) {
@@ -38,7 +59,7 @@ export function LoginForm() {
     }, [isAuthenticated, router]);
 
     useEffect(() => {
-        // Check if there are saved credentials in localStorage
+        // --- Remember Me Logic ---
         const savedEmail = localStorage.getItem("rememberedEmail");
         const savedPassword = localStorage.getItem("rememberedPassword");
 
@@ -48,26 +69,25 @@ export function LoginForm() {
             setRememberMe(true);
         }
 
+        // --- Logo Fetch Logic ---
         const fetchLogo = async () => {
+            setLogoLoading(true);
             try {
-                const organization = await getActiveOrganization();
+                const organization = await getPublicOrganization();
                 if (organization?.logo) {
-                    setLogoUrl(`${API_MEDIA_URL}${organization.logo}`);
-                    setLogoFetchFailed(false); // Reset on success
+                    // Correctly process the logo URL from the backend
+                    const fullUrl = getFullLogoUrl(organization.logo);
+                    setLogoUrl(fullUrl);
                 } else {
-                    // Organization has no logo, use default
-                    console.warn("Organization has no logo. Using default login image.");
-                    setLogoUrl(DEFAULT_LOGIN_LOGO);
-                    setLogoFetchFailed(false); // Not a fetch error, just no logo provided
+                    console.warn("Public organization or its logo not found.");
+                    setLogoUrl(DEFAULT_LOGIN_LOGO); // Use the local default if not found
                 }
             } catch (error) {
-                // This block executes if getActiveOrganization() itself throws an error
-                console.error("Failed to fetch organization logo:", error);
-                setFormError("Failed to load organization logo. Please try again later.");
-                setLogoUrl(null); // Clear logoUrl so ImageOffIcon can be shown
-                setLogoFetchFailed(true); // Set flag to indicate fetch failure
+                console.error("Failed to fetch public organization logo:", error);
+                // On any fetch error, fall back to the local default logo
+                setLogoUrl(DEFAULT_LOGIN_LOGO); 
             } finally {
-                setIsFetchingLogo(false);
+                setLogoLoading(false);
             }
         };
 
@@ -83,7 +103,7 @@ export function LoginForm() {
             return;
         }
 
-        setLoading(true);
+        setLoginLoading(true);
 
         try {
             await login(email, password);
@@ -105,31 +125,49 @@ export function LoginForm() {
                 "Login failed. Please check your credentials and try again."
             );
         } finally {
-            setLoading(false);
+            setLoginLoading(false);
         }
     };
+
+    // Determine the final source for the Image component
+    const finalLogoSrc = logoUrl || DEFAULT_LOGIN_LOGO;
+
+    // Check if the logo source is the default local one, 
+    // which also acts as the fallback for failed fetches.
+    const isLocalDefaultLogo = finalLogoSrc === DEFAULT_LOGIN_LOGO;
+
+    // If logo fetch failed and we're falling back to the local default, 
+    // check if we want to show the 'ImageOffIcon' instead of the local default image.
+    const shouldShowImageOffIcon = !logoLoading && isLocalDefaultLogo && logoUrl === DEFAULT_LOGIN_LOGO;
 
     return (
         <Card className="mx-auto max-w-sm relative bg-card text-card-foreground">
             <CardHeader className="text-center">
-                {isFetchingLogo ? (
-                    // Skeleton for loading state, matching final image dimensions
+                {logoLoading ? (
+                    // 1. Skeleton while loading
                     <Skeleton className="mx-auto mb-4 h-26 w-36 rounded-md bg-muted" />
-                ) : logoFetchFailed ? (
-                    // Display ImageOffIcon if logo fetch failed
-                    <div className="mx-auto mb-4 flex items-center justify-center h-26 w-36 rounded-md bg-muted text-muted-foreground">
-                        <ImageOffIcon className="h-12 w-12" />
-                    </div>
                 ) : (
-                    // Display fetched logo or default logo with dark mode classes
-                    <Image
-                        src={logoUrl || DEFAULT_LOGIN_LOGO} // Fallback to default, though logoUrl should be set
-                        alt="Organization Logo"
-                        width={144}
-                        height={104}
-                        className="mx-auto mb-4 h-26 w-36 object-contain dark:invert dark:brightness-0 dark:hue-rotate-180" // Add this line
-                        unoptimized
-                    />
+                    // 2. Display fetched logo or default
+                    <div className="mx-auto mb-4 h-26 w-36">
+                        {shouldShowImageOffIcon ? (
+                             // Display ImageOffIcon if logo fetch failed and we're falling back
+                            <div className="flex items-center justify-center h-full w-full rounded-md bg-muted text-muted-foreground">
+                                <ImageOffIcon className="h-12 w-12" />
+                            </div>
+                        ) : (
+                            // Display fetched logo or the local default logo
+                            <Image
+                                src={finalLogoSrc} 
+                                alt="Organization Logo"
+                                width={144}
+                                height={104}
+                                className="object-contain h-full w-full dark:invert dark:brightness-0 dark:hue-rotate-180"
+                                unoptimized
+                                // Use priority for the login page main logo
+                                priority
+                            />
+                        )}
+                    </div>
                 )}
                 <CardTitle className="text-2xl">Login</CardTitle>
                 <CardDescription className="text-muted-foreground">
@@ -191,9 +229,9 @@ export function LoginForm() {
                     <Button
                         type="submit"
                         className="w-full"
-                        disabled={loading || !email || !password}
+                        disabled={loginLoading || !email || !password}
                     >
-                        {loading ? "Logging in..." : "Login"}
+                        {loginLoading ? "Logging in..." : "Login"}
                     </Button>
                 </form>
             </CardContent>

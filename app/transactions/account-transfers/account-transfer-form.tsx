@@ -12,7 +12,7 @@ import { Loader2 } from "lucide-react";
 import { Branch } from "@/app/pos/branch/types/branchtypes";
 import { User } from "@/lib/auth";
 import { createAccountTransfer, getBankAccounts, getCashAccounts, getCentralCashes, getMFSAccounts, getPettyCashAccounts } from "./actions/AllAccounts";
-import { CreateAccountTransferPayload } from "./types/AllAccounts.types"; 
+import { CreateAccountTransferPayload, ValidAccountType } from "./types/AllAccounts.types"; 
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,16 +24,17 @@ import { Textarea } from "@/components/ui/textarea";
 interface FormAccount {
     value: string;
     label: string;
-    type: string;
+    type: ValidAccountType;
     details: {
         name?: string;
         account_number?: string;
+        branch_name?: string;
     };
 }
 
 const formSchema = z.object({
     branchId: z.string().min(1, "You must select an initiating branch."),
-    amount: z.coerce.number().positive("Amount must be a positive number."),
+    amount: z.coerce.number().min(0.01, "Amount must be greater than 0."),
     fromAccountValue: z.string().min(1, "Source account is required."),
     toAccountValue: z.string().min(1, "Destination account is required."),
     notes: z.string().optional(),
@@ -60,6 +61,7 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
 
     const defaultBranchId = userData?.branch?.id?.toString();
 
+    // Fixed form initialization with proper types
     const form = useForm<AccountTransferFormValues>({
         resolver: zodResolver(formSchema),
         defaultValues: {
@@ -69,44 +71,54 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
             toAccountValue: "",
             notes: "",
         },
+        mode: "onChange",
     });
 
     const selectedBranchId = form.watch("branchId");
     const fromAccountValue = form.watch("fromAccountValue");
     const toAccountValue = form.watch("toAccountValue");
 
+    // Fetch global accounts (Central Cash, Bank, MFS) - only once on mount
     React.useEffect(() => {
         const fetchGlobalAccounts = async () => {
             setIsLoadingGlobal(true);
             try {
-                const [centralCash, bank, mfs] = await Promise.all([
+                const [centralCash, bankAccounts, mfsAccounts] = await Promise.all([
                     getCentralCashes(),
                     getBankAccounts(),
                     getMFSAccounts(),
                 ]);
+                
                 const allGlobal: FormAccount[] = [];
+                
+                // Central Cash accounts
                 (centralCash || []).forEach(acc => allGlobal.push({ 
                     value: `centralcash-${acc.id}`, 
-                    label: `Central Cash: ${acc.name}`, 
+                    label: `Central Cash: ${acc.name} (${acc.location})`, 
                     type: 'Central Cash', 
                     details: { name: acc.name } 
                 }));
-                (bank || []).forEach(acc => allGlobal.push({ 
+                
+                // Bank accounts
+                (bankAccounts || []).forEach(acc => allGlobal.push({ 
                     value: `bankaccount-${acc.id}`, 
-                    label: `Bank: ${acc.account_name}`, 
+                    label: `Bank: ${acc.account_name} (${acc.account_number})`, 
                     type: 'Bank Transfer', 
-                    details: { name: acc.account_name } 
+                    details: { name: acc.account_name, account_number: acc.account_number } 
                 }));
-                (mfs || []).forEach(acc => allGlobal.push({ 
+                
+                // MFS accounts
+                (mfsAccounts || []).forEach(acc => allGlobal.push({ 
                     value: `mfsaccount-${acc.id}`, 
                     label: `MFS: ${acc.provider_name} (${acc.account_number})`, 
                     type: 'Mobile Payment', 
                     details: { name: acc.provider_name, account_number: acc.account_number } 
                 }));
+                
                 setGlobalAccounts(allGlobal);
             } catch (error) {
                 console.error("Global Accounts Fetch Error:", error);
-                toast.error("Failed to load global accounts. Please check the console.");
+                toast.error("Failed to load global accounts.");
             } finally {
                 setIsLoadingGlobal(false);
             }
@@ -114,44 +126,54 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
         fetchGlobalAccounts();
     }, []);
 
+    // Fetch branch-specific accounts when branch changes
     React.useEffect(() => {
-        form.resetField("fromAccountValue");
-        form.resetField("toAccountValue");
         if (!selectedBranchId) { 
-            setBranchAccounts([]); 
+            setBranchAccounts([]);
+            form.resetField("fromAccountValue");
+            form.resetField("toAccountValue");
             return; 
         }
         
         const fetchBranchAccounts = async () => {
             setIsLoadingBranch(true);
             try {
-                const [cash, pettyCash] = await Promise.all([
+                const [cashAccounts, pettyCashAccounts] = await Promise.all([
                     getCashAccounts({ branch: selectedBranchId }),
                     getPettyCashAccounts({ branch: selectedBranchId }),
                 ]);
+                
+                const selectedBranch = branches.find(b => b.id.toString() === selectedBranchId);
+                const branchName = selectedBranch?.name || "Branch";
+                
                 const allBranch: FormAccount[] = [];
-                (cash || []).forEach(acc => allBranch.push({ 
+                
+                // Cash accounts
+                (cashAccounts || []).forEach(acc => allBranch.push({ 
                     value: `cashaccount-${acc.id}`, 
-                    label: `Branch Main Drawer: ${acc.branch_name}`, 
+                    label: `Cash Drawer: ${branchName}`,
                     type: 'Cash', 
-                    details: { name: acc.branch_name } 
+                    details: { name: branchName, branch_name: branchName }
                 }));
-                (pettyCash || []).forEach(acc => allBranch.push({ 
+                
+                // Petty cash accounts
+                (pettyCashAccounts || []).forEach(acc => allBranch.push({ 
                     value: `pettycashaccount-${acc.id}`, 
-                    label: `Branch Petty Cash: ${acc.branch_name}`, 
+                    label: `Petty Cash: ${branchName}`, 
                     type: 'Petty Cash', 
-                    details: { name: acc.branch_name } 
+                    details: { name: branchName, branch_name: branchName } 
                 }));
+                
                 setBranchAccounts(allBranch);
             } catch (error) {
                 console.error("Branch Accounts Fetch Error:", error);
-                toast.error("Failed to load branch accounts. Please check the console.");
+                toast.error("Failed to load branch accounts.");
             } finally {
                 setIsLoadingBranch(false);
             }
         };
         fetchBranchAccounts();
-    }, [selectedBranchId, form]);
+    }, [selectedBranchId, branches, form]);
 
     const allAvailableAccounts = React.useMemo(() => {
         return [...globalAccounts, ...branchAccounts].sort((a, b) => a.label.localeCompare(b.label));
@@ -168,30 +190,52 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
         const fromAccount = allAvailableAccounts.find(acc => acc.value === fromAccountValue);
         if (!fromAccount) return allAvailableAccounts.filter(acc => acc.value !== fromAccountValue);
 
-        // Filter based on transfer rules
+        // Filter based on transfer rules from Django backend
         return allAvailableAccounts.filter(acc => {
             // Never allow same account
             if (acc.value === fromAccountValue) return false;
 
-            // If from account is branch cash/petty cash
-            if (fromAccount.value.startsWith('cashaccount-') || 
-                fromAccount.value.startsWith('pettycashaccount-')) {
-                // Only allow transfers to:
+            const fromType = fromAccount.type;
+            const toType = acc.type;
+
+            // If from account is branch cash
+            if (fromType === 'Cash') {
+                // Branch cash can transfer to:
                 // - Central Cash
                 // - Bank Accounts
                 // - MFS Accounts
-                // - Same branch's petty cash (if from main cash)
+                // - Same branch's petty cash
                 return (
-                    acc.value.startsWith('centralcash-') ||
-                    acc.value.startsWith('bankaccount-') ||
-                    acc.value.startsWith('mfsaccount-') ||
-                    (fromAccount.value.startsWith('cashaccount-') && 
-                     acc.value.startsWith('pettycashaccount-') &&
-                     acc.details.name === fromAccount.details.name)
+                    toType === 'Central Cash' ||
+                    toType === 'Bank Transfer' ||
+                    toType === 'Mobile Payment' ||
+                    (toType === 'Petty Cash' && fromAccount.details.branch_name === acc.details.branch_name)
                 );
             }
 
-            // For other from accounts (central/bank/mfs), allow all except same account
+            // If from account is branch petty cash
+            if (fromType === 'Petty Cash') {
+                // Petty cash can only receive from same branch cash, not transfer out
+                // (Adjust this based on your business rules)
+                return (
+                    toType === 'Central Cash' ||
+                    toType === 'Bank Transfer' ||
+                    toType === 'Mobile Payment'
+                );
+            }
+
+            // If from account is central cash
+            if (fromType === 'Central Cash') {
+                // Central cash can transfer to branch accounts
+                return toType === 'Cash' || toType === 'Petty Cash';
+            }
+
+            // If from account is bank or MFS
+            if (fromType === 'Bank Transfer' || fromType === 'Mobile Payment') {
+                // Can transfer to branch accounts
+                return toType === 'Cash' || toType === 'Petty Cash';
+            }
+
             return true;
         });
     }, [allAvailableAccounts, fromAccountValue]);
@@ -200,7 +244,8 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
 
     const onSubmit = async (data: AccountTransferFormValues) => {
         setIsSubmitting(true);
-        const toastId = toast.loading("Submitting transfer...");
+        const toastId = toast.loading("Creating transfer...");
+        
         try {
             const fromAccount = allAvailableAccounts.find(acc => acc.value === data.fromAccountValue);
             const toAccount = allAvailableAccounts.find(acc => acc.value === data.toAccountValue);
@@ -210,40 +255,46 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                 throw new Error("Form data is invalid."); 
             }
 
+            // Prepare payload according to API expectations with proper typing
             const payload: CreateAccountTransferPayload = {
                 branch_name: selectedBranch.name,
                 user: Number(userData.id),
                 amount: data.amount,
                 from_account: {
                     account_type: fromAccount.type,
-                    account_name: fromAccount.details.name,
-                    account_number: fromAccount.details.account_number,
+                    ...(fromAccount.details.name && { account_name: fromAccount.details.name }),
+                    ...(fromAccount.details.account_number && { account_number: fromAccount.details.account_number }),
                 },
                 to_account: {
                     account_type: toAccount.type,
-                    account_name: toAccount.details.name,
-                    account_number: toAccount.details.account_number,
+                    ...(toAccount.details.name && { account_name: toAccount.details.name }),
+                    ...(toAccount.details.account_number && { account_number: toAccount.details.account_number }),
                 },
-                notes: data.notes,
+                notes: data.notes || undefined,
             };
 
             await createAccountTransfer(payload);
-            toast.success("Transfer Successful", { 
+            
+            toast.success("Transfer created successfully", { 
                 id: toastId, 
-                description: `Transferred ${data.amount.toFixed(2)}.` 
+                description: `Transferred $${data.amount.toFixed(2)} from ${fromAccount.label} to ${toAccount.label}.` 
             });
+            
+            // Reset form but keep the branch selection
             form.reset({ 
-                branchId: defaultBranchId || "", 
+                branchId: data.branchId, 
                 amount: 0, 
                 fromAccountValue: "", 
                 toAccountValue: "", 
                 notes: "" 
             });
+            
             router.refresh();
         } catch (error: any) {
-            toast.error("Transfer Failed", { 
+            console.error("Transfer submission error:", error);
+            toast.error("Transfer failed", { 
                 id: toastId, 
-                description: error.message || "An error occurred." 
+                description: error.message || "An unexpected error occurred. Please try again." 
             });
         } finally {
             setIsSubmitting(false);
@@ -303,8 +354,13 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                                             <Input
                                                 type="number"
                                                 step="0.01"
+                                                min="0.01"
                                                 placeholder="0.00"
                                                 {...field}
+                                                onChange={(e) => {
+                                                    const value = e.target.value;
+                                                    field.onChange(value === "" ? "" : parseFloat(value));
+                                                }}
                                             />
                                         </FormControl>
                                         <FormMessage />
@@ -312,6 +368,7 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                                 )}
                             />
                         </div>
+                        
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                 control={form.control}
@@ -329,7 +386,7 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                                                     {isLoadingAccounts ? (
                                                         <div className="flex items-center">
                                                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                            <span>Loading...</span>
+                                                            <span>Loading accounts...</span>
                                                         </div>
                                                     ) : (
                                                         <SelectValue placeholder="Select source account..." />
@@ -360,14 +417,14 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                                         <Select
                                             onValueChange={field.onChange}
                                             value={field.value}
-                                            disabled={!selectedBranchId || isLoadingAccounts}
+                                            disabled={!selectedBranchId || isLoadingAccounts || !fromAccountValue}
                                         >
                                             <FormControl>
                                                 <SelectTrigger>
                                                     {isLoadingAccounts ? (
                                                         <div className="flex items-center">
                                                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                            <span>Loading...</span>
+                                                            <span>Loading accounts...</span>
                                                         </div>
                                                     ) : (
                                                         <SelectValue placeholder="Select destination account..." />
@@ -390,6 +447,7 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                                 )}
                             />
                         </div>
+                        
                         <FormField
                             control={form.control}
                             name="notes"
@@ -399,6 +457,7 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                                     <FormControl>
                                         <Textarea
                                             placeholder="Add any relevant notes for this transfer..."
+                                            className="resize-none"
                                             {...field}
                                         />
                                     </FormControl>
@@ -406,15 +465,21 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                                 </FormItem>
                             )}
                         />
+                        
                         <div className="flex justify-end">
                             <Button
                                 type="submit"
-                                disabled={isSubmitting || isLoadingAccounts}
+                                disabled={isSubmitting || isLoadingAccounts || !form.formState.isValid}
+                                className="min-w-32"
                             >
-                                {isSubmitting && (
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                {isSubmitting ? (
+                                    <>
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        Creating...
+                                    </>
+                                ) : (
+                                    "Create Transfer"
                                 )}
-                                Submit Transfer
                             </Button>
                         </div>
                     </form>

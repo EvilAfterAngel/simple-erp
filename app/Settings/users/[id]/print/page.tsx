@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { User as UserIcon, Loader2, Printer, ArrowLeft, AlertCircle, Mail, Briefcase, Users, MapPin, Info, Download, RotateCcw } from 'lucide-react';
-import { API_BASE_URL } from '@/config/defaults';
+import { User as UserIcon, Loader2, Printer, ArrowLeft, AlertCircle, Briefcase, Users, MapPin, RotateCcw } from 'lucide-react';
+import { API_BASE_URL, API_MEDIA_URL } from '@/config/defaults';
 import { getUserIdPrintData } from '../../actions/UserPrintActions';
 import { UserIdPrintData } from '../../types/userIdPrintTypes';
 import Link from 'next/link';
@@ -43,6 +43,9 @@ const IdCardContent = ({
 }) => {
   const profileImageSize = "80px";
 
+  // Use the same color scheme for both front and back views
+  const cardGradient = "linear-gradient(135deg, #2c3e50 0%, #34495e 100%)";
+
   if (isBackView) {
     return (
       <div
@@ -58,7 +61,7 @@ const IdCardContent = ({
           flexDirection: "column",
           color: TEXT_COLOR_WHITE,
           position: 'relative',
-          background: "linear-gradient(135deg, #2c3e50 0%, #34495e 100%)",
+          background: cardGradient,
         }}
       >
         {/* Header */}
@@ -110,7 +113,7 @@ const IdCardContent = ({
           flexDirection: "column",
           color: TEXT_COLOR_WHITE,
           position: 'relative',
-          background: "linear-gradient(135deg, #3498db 0%, #2c3e50 100%)",
+          background: cardGradient,
         }}
       >
         {/* Top Section: Organization Logo and Name */}
@@ -127,7 +130,11 @@ const IdCardContent = ({
 
           {/* Employee ID */}
           <div style={{ textAlign: "right", padding: '5px' }}>
-            <Badge variant="outline" className="text-xs bg-white text-black">
+            <Badge variant="outline" className="text-xs" style={{ 
+              backgroundColor: 'transparent', 
+              color: TEXT_COLOR_WHITE,
+              borderColor: TEXT_COLOR_WHITE
+            }}>
               ID: {data.user.emp_id}
             </Badge>
           </div>
@@ -304,8 +311,13 @@ export default function PrintPage() {
       .finally(() => setLoading(false));
   };
 
-  const organizationLogoUrl = data?.organization?.logo ? `${API_BASE_URL}${data.organization.logo}` : null;
-  const userProfileImageUrl = data?.user?.profile?.image
+  const organizationLogoUrl = data?.organization?.logo
+    ? data.organization.logo.startsWith('http')
+      ? data.organization.logo
+      : `${API_MEDIA_URL}${data.organization.logo}`
+    : null;
+
+    const userProfileImageUrl = data?.user?.profile?.image
     ? data.user.profile.image.startsWith('http')
       ? data.user.profile.image
       : `${API_BASE_URL}${data.user.profile.image}`
@@ -374,7 +386,7 @@ export default function PrintPage() {
           <AlertDescription>{error || 'No data was found for this user.'}</AlertDescription>
         </Alert>
         <div className="flex gap-2 mt-4">
-          <Button variant="outline" onClick={() => router.push('/Settings/users/')}>
+          <Button variant="outline" onClick={() => router.push('/Settings/')}>
             <ArrowLeft className="h-4 w-4 mr-2" />Back to Users
           </Button>
           <Button variant="outline" onClick={handleRefresh}>
@@ -508,7 +520,7 @@ export default function PrintPage() {
       <div className="container mx-auto py-8 max-w-4xl no-print">
         <div className="flex justify-between items-center mb-6">
           <Button variant="outline" asChild>
-            <Link href="/Settings/users/"><ArrowLeft className="h-4 w-4 mr-2" />Back to Users</Link>
+            <Link href="/Settings/"><ArrowLeft className="h-4 w-4 mr-2" />Back to Users</Link>
           </Button>
           <div className="flex gap-2">
             <TooltipProvider>

@@ -1,10 +1,10 @@
-import { Card,CardContent } from "@/components/ui/card";
-import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { notFound } from "next/navigation";
 import { getCentralCash, getCentralCashLedger } from "@/app/transactions/cc/actions/ccactions";
 import { CentralCashTransaction } from "@/app/transactions/cc/types/cctypes";
-import { formatCurrency, formatDate } from '@/lib/utils/utils';
+import { formatCurrency, formatDateOnly, formatTimeOnly } from '@/lib/utils/utils';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from "lucide-react";
@@ -50,6 +50,7 @@ export default async function CentralCashDetailPage({ params }: { params: { id: 
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
+                  <TableHead>Time</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead>User</TableHead>
                   <TableHead>Notes</TableHead>
@@ -60,7 +61,8 @@ export default async function CentralCashDetailPage({ params }: { params: { id: 
                 {ledger.length > 0 ? (
                   ledger.map((tx: CentralCashTransaction) => (
                     <TableRow key={`${tx.type}-${tx.id}`}>
-                      <TableCell>{formatDate(tx.date)}</TableCell>
+                      <TableCell>{formatDateOnly(tx.date)}</TableCell>
+                      <TableCell className="text-muted-foreground">{formatTimeOnly(tx.date)}</TableCell>
                       <TableCell>
                         <Badge variant={tx.type === 'deposit' ? 'default' : 'destructive'}>
                           {tx.type}
@@ -76,7 +78,7 @@ export default async function CentralCashDetailPage({ params }: { params: { id: 
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center">
+                    <TableCell colSpan={6} className="text-center">
                       No transactions found for this account.
                     </TableCell>
                   </TableRow>
@@ -88,7 +90,6 @@ export default async function CentralCashDetailPage({ params }: { params: { id: 
       </div>
     );
   } catch (error) {
-    // Handle the case where the account is not found or API fails
     console.error("Failed to fetch account details:", error);
     return (
       <div className="p-8 text-center text-red-600">

@@ -61,7 +61,7 @@ export const UserIdPrintProfile = async (userId: number): Promise<UserIDPrintPro
     }
 };
 
-const ORG_Pref_Active = 'organization/organization-preferences/active/';
+const ORG_Pref_Active = 'organization/organizations/preferences/get-active/';
 export const UserIdPrintActiveOrganization = async (): Promise<PrintOrganization> => {
     const response = await apiFetch(ORG_Pref_Active);
     if (!response.ok) await handleApiError(response);

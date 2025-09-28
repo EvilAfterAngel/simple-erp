@@ -1,7 +1,4 @@
 // app/transactions/account-transfers/actions/AllAccounts.ts
-
-// app/transactions/account-transfers/actions/AllAccounts.ts (REFACTORED)
-
 'use server';
 
 import { z } from 'zod';
@@ -14,46 +11,47 @@ import * as T from '../types/AllAccounts.types';
 import * as S from './schemas';
 
 
-const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
+const ensureTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
 
 async function handleApiError(response: Response): Promise<never> {
-    let errorMessage = `API Error: ${response.status} ${response.statusText}`;
-    try {
-        const errorData = await response.json();
-        if (response.status === 400 && typeof errorData === 'object' && errorData !== null) {
-            errorMessage = Object.entries(errorData)
-                .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`)
-                .join('; ');
-        } else {
-            errorMessage = errorData?.detail || JSON.stringify(errorData);
-        }
-    } catch (e) {
-        // If response.json() fails, use the original error message
+  let errorMessage = `API Error: ${response.status} ${response.statusText}`;
+  try {
+    const errorData = await response.json();
+    if (response.status === 400 && typeof errorData === 'object' && errorData !== null) {
+      errorMessage = Object.entries(errorData)
+        .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`)
+        .join('; ');
+    } else {
+      errorMessage = errorData?.detail || JSON.stringify(errorData);
     }
-
-    // Throw an error with the detailed message
-    throw new Error(errorMessage);
+  } catch (e) {
+    /* Fallback if the error response is not JSON */
+  }
+  throw new Error(errorMessage);
 }
 
-
 async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
-    try {
-        const accessToken = await getValidAccessToken();
-        if (!accessToken) throw new Error("Authentication failed: No access token.");
-        const headers = new Headers(options.headers || {});
-        headers.set('Authorization', `Bearer ${accessToken}`);
-        if (!(options.body instanceof FormData)) {
-            headers.set('Content-Type', 'application/json');
-        }
-        const cleanEndpoint = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
-        const url = `${API_BASE_URL}${cleanEndpoint}`;
-        const response = await fetch(url, { ...options, cache: 'no-store' });
-        if (!response.ok) await handleApiError(response); // Use await here
-        return response; // Return even for 204
-    } catch (error) {
-        console.error(`Error fetching ${endpoint}:`, error);
-        throw error;
-    }
+  const accessToken = await getValidAccessToken();
+  if (!accessToken) throw new Error('Authentication failed: No access token.');
+
+  const headers = new Headers(options.headers || {});
+  headers.set('Authorization', `Bearer ${accessToken}`);
+
+  if (!(options.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const cleanEndpoint = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
+  const url = `${API_BASE_URL}${cleanEndpoint}`;
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+    cache: 'no-store',
+  });
+
+  if (!response.ok) return handleApiError(response);
+  if (response.status === 204) return response;
+  return response;
 }
 
 async function fetchPaginatedData<T>(endpoint: string, params?: URLSearchParams): Promise<T.PaginatedResponse<T>> {
@@ -222,12 +220,15 @@ export async function getAccountTransfer(id: number) {
   return fetchItemById<T.AccountTransfer>(accountTransferEndpoint, id);
 }
 export async function createAccountTransfer(data: S.CreateAccountTransferPayload) {
-    return createItem<S.CreateAccountTransferPayload, T.AccountTransfer>(
-        accountTransferEndpoint, 
-        data, 
-        S.createAccountTransferSchema, 
-        '/transactions/account-transfers'
+  try {
+    return await createItem<S.CreateAccountTransferPayload, T.AccountTransfer>(
+      accountTransferEndpoint, 
+      data, 
+      S.createAccountTransferSchema, 
+      '/transactions/account-transfers'
     );
+  } catch (error) {
+    console.error('Account transfer creation failed:', error);
+    throw error;
+  }
 }
-
-// NOTE: I also improved the error handling and apiFetch functions slightly for more robustness.
