@@ -1,6 +1,6 @@
 // app/pos/invoice/types/invoiceType.ts
 
-import { Product } from "@/app/inventory/products/ProductTypes/ProductType";
+import { Product } from "@/app/inventory/product-catalogs/ProductTypes/ProductType";
 
 export interface MinimalUser {
   id: number;
@@ -141,4 +141,14 @@ export interface CreateInvoicePaymentPayload {
   bank_account?: number | null;
   mfs_account?: number | null;
   cash_account?: number | null;
+}
+
+export interface InvoiceListFilters {
+  search?: string;
+  status?: string;
+  customer?: number;
+  branch?: number;
+  ordering?: string;
+  page?: number;
+  page_size?: number;
 }

@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { X, Star, UploadCloud } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
-import type { ProductImage as ProductImageType } from '../../app/inventory/products/ProductTypes/ProductType';
+import type { ProductImage as ProductImageType } from '../../app/inventory/product-catalogs/ProductTypes/ProductType';
 
 type FileWithPreview = File & { preview: string };
 

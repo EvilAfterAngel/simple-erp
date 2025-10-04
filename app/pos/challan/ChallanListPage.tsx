@@ -1,23 +1,28 @@
-import React from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { Button } from '@/components/ui/button';
-import Link from 'next/link';
-import { Eye, Truck } from 'lucide-react';
-import { getChallans } from './actions/challanActions';
-import { formatDate } from '@/lib/utils/utils';
-import { Badge } from '@/components/ui/badge';
-import { ChallanStatus } from './types/challanTypes';
-import { cn } from "@/lib/utils";
+"use client";
 
-// Helper to determine badge color based on status
+import { useState, useEffect, useCallback } from 'react';
+import { Search, Truck, Eye } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
+import { useRouter } from 'next/navigation';
+import { useDebounce } from 'use-debounce';
+import { toast } from "sonner";
+import Link from 'next/link';
+import { Badge } from '@/components/ui/badge';
+import { cn } from "@/lib/utils";
+import { formatDateTime } from '@/lib/utils/utils';
+
+// Import your challan actions and types
+import { getChallans } from './actions/challanActions';
+import { Challan, ChallanListQueryParams, ChallanStatus } from './types/challanTypes';
+
+const ITEMS_PER_PAGE = 10;
+
+// Helper from your original component - keep it!
 const getStatusBadgeClasses = (status: ChallanStatus) => {
   switch (status) {
     case 'delivered':
@@ -34,13 +39,69 @@ const getStatusBadgeClasses = (status: ChallanStatus) => {
   }
 };
 
-const ChallanListPage = async () => {
-  const challanResponse = await getChallans();
-  const challans = challanResponse.results;
+export default function ChallanListPage() {
+  const router = useRouter();
 
-  // Since the challan object doesn't have invoice/customer names,
-  // we would typically make another call or adjust the backend serializer.
-  // For now, we will link by ID. In a real app, you'd fetch related invoice data.
+  // --- STATE MANAGEMENT ---
+  const [challans, setChallans] = useState<Challan[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
+
+  // --- DATA FETCHING FUNCTION ---
+  const fetchChallans = useCallback(async (page: number, search: string) => {
+    setLoading(true);
+    try {
+      const queryParams: ChallanListQueryParams = {
+        page: page,
+        page_size: ITEMS_PER_PAGE,
+      };
+
+      if (search) queryParams.search = search;
+      
+      // Note: We don't pass 'ordering' as the backend doesn't support it for this view.
+      const { results, count } = await getChallans(queryParams);
+      
+      setChallans(results);
+      setTotalCount(count);
+      setTotalPages(Math.ceil(count / ITEMS_PER_PAGE));
+    } catch (err) {
+      toast.error('Failed to fetch challans');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // --- useEffect HOOKS ---
+  useEffect(() => {
+    fetchChallans(currentPage, debouncedSearchTerm);
+  }, [currentPage, debouncedSearchTerm, fetchChallans]);
+
+  // Reset to page 1 when search changes
+  useEffect(() => {
+    if (currentPage !== 1) {
+      setCurrentPage(1);
+    }
+  }, [debouncedSearchTerm]);
+
+  // --- HELPER FUNCTIONS ---
+  const getPageNumbers = () => {
+    const pages = [];
+    const maxVisiblePages = 5;
+    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+    if (endPage - startPage + 1 < maxVisiblePages) {
+      startPage = Math.max(1, endPage - maxVisiblePages + 1);
+    }
+    for (let i = startPage; i <= endPage; i++) {
+      pages.push(i);
+    }
+    return pages;
+  };
 
   return (
     <div className="container mx-auto py-8">
@@ -55,57 +116,121 @@ const ChallanListPage = async () => {
           <CardTitle>All Deliveries</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Challan ID</TableHead>
-                <TableHead>Invoice ID</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Delivery Date</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {challans.length > 0 ? (
-                challans.map((challan) => (
-                  <TableRow key={challan.id}>
-                    <TableCell className="font-medium">CH-{challan.id}</TableCell>
-                    <TableCell>
-                      <Link href={`/pos/invoice/${challan.invoice}`} className="text-blue-600 hover:underline">
-                        INV-{challan.invoice}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={cn("capitalize", getStatusBadgeClasses(challan.status))}>
-                        {challan.status.replace('_', ' ')}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {challan.delivery_date ? formatDate(challan.delivery_date) : 'N/A'}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button asChild variant="outline" size="sm">
-                        <Link href={`/pos/challan/${challan.id}`}>
-                          <Eye className="mr-2 h-4 w-4" />
-                          View & Process
+          <div className="flex flex-col md:flex-row gap-4 mb-6">
+            <div className="flex-1 relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Search className="h-5 w-5 text-gray-400" />
+              </div>
+              <Input
+                placeholder="Search by invoice #, customer name, status..."
+                className="pl-10"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Challan ID</TableHead>
+                  <TableHead>Invoice ID</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Delivery Date</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  Array.from({ length: ITEMS_PER_PAGE }).map((_, index) => (
+                    <TableRow key={index}>
+                      <TableCell colSpan={5}><Skeleton className="h-5 w-full" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : challans.length > 0 ? (
+                  challans.map((challan) => (
+                    <TableRow key={challan.id}>
+                      <TableCell className="font-medium">CH-{challan.id}</TableCell>
+                      <TableCell>
+                        <Link href={`/pos/invoice/${challan.invoice}`} className="text-blue-600 hover:underline">
+                          INV-{challan.invoice}
                         </Link>
-                      </Button>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={cn("capitalize", getStatusBadgeClasses(challan.status))}>
+                          {challan.status.replace('_', ' ')}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {challan.delivery_date ? formatDateTime(challan.delivery_date) : 'N/A'}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button asChild variant="outline" size="sm" onClick={(e) => e.stopPropagation()}>
+                          <Link href={`/pos/challan/${challan.id}`}>
+                            <Eye className="mr-2 h-4 w-4" />
+                            View & Process
+                          </Link>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center h-24">
+                      No challans found.
                     </TableCell>
                   </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center h-24">
-                    No challans found.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
+
+        {totalPages > 1 && (
+          <CardFooter className="flex items-center justify-between border-t py-4">
+            <div className="text-xs text-muted-foreground">
+              Showing{" "}
+              <strong>
+                {totalCount > 0 ? (currentPage - 1) * ITEMS_PER_PAGE + 1 : 0}-
+                {Math.min(currentPage * ITEMS_PER_PAGE, totalCount)}
+              </strong>{" "}
+              of <strong>{totalCount}</strong> challans
+            </div>
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious
+                    href="#"
+                    onClick={(e) => { e.preventDefault(); if (currentPage > 1) setCurrentPage(currentPage - 1); }}
+                    aria-disabled={currentPage === 1}
+                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
+                  />
+                </PaginationItem>
+                {getPageNumbers().map((pageNum) => (
+                  <PaginationItem key={pageNum}>
+                    <PaginationLink
+                      href="#"
+                      isActive={currentPage === pageNum}
+                      onClick={(e) => { e.preventDefault(); setCurrentPage(pageNum); }}
+                    >
+                      {pageNum}
+                    </PaginationLink>
+                  </PaginationItem>
+                ))}
+                <PaginationItem>
+                  <PaginationNext
+                    href="#"
+                    onClick={(e) => { e.preventDefault(); if (currentPage < totalPages) setCurrentPage(currentPage + 1); }}
+                    aria-disabled={currentPage === totalPages}
+                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          </CardFooter>
+        )}
       </Card>
     </div>
   );
-};
-
-export default ChallanListPage;
+}

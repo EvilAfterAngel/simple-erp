@@ -5,26 +5,40 @@ import { createPortal } from "react-dom";
 import styles from "./PrintPayment-receipts.module.css";
 import { Button } from "@/components/ui/button";
 import { Printer, X, PhoneCall, MapPinCheck, Building2 } from "lucide-react";
-import { formatCurrency, formatDate } from "@/lib/utils/utils";
+import { formatCurrency } from "@/lib/utils/utils";
 import { preparePaymentReceiptPrintData } from "../actions/paymentreceiptsactions";
 import * as T from '../types/paymentreceiptstypes';
+import { API_MEDIA_URL } from "@/config/defaults";
 
 interface PrintPaymentReceiptProps {
   params: { receiptId: string };
   onClose: () => void;
-  API_BASE_URL: string; // Use the API_BASE_URL prop
 }
 
 const PrintPaymentReceipt: React.FC<PrintPaymentReceiptProps> = ({
   params,
   onClose,
-  API_BASE_URL, // Destructure API_BASE_URL from props
 }) => {
   const { receiptId } = params;
   const [data, setData] = useState<T.PaymentReceiptPrintData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState(false);
+
+  const formatReceiptDate = (dateString: string): string => {
+    try {
+      const date = new Date(dateString);
+      return date.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch (error) {
+      return dateString;
+    }
+  };
 
   useEffect(() => {
     setIsMounted(true);
@@ -34,7 +48,7 @@ const PrintPaymentReceipt: React.FC<PrintPaymentReceiptProps> = ({
     const fetchData = async () => {
       try {
         setLoading(true);
-        const printData = await preparePaymentReceiptPrintData(parseInt(receiptId, 10)); // Use preparePaymentReceiptPrintData
+        const printData = await preparePaymentReceiptPrintData(parseInt(receiptId, 10));
         setData(printData);
       } catch (err: any) {
         console.error("Error fetching receipt data:", err);
@@ -52,7 +66,7 @@ const PrintPaymentReceipt: React.FC<PrintPaymentReceiptProps> = ({
       document.body.classList.remove("print-preview-active");
       document.body.style.overflow = "";
     };
-  }, [receiptId, API_BASE_URL]); // Add API_BASE_URL to the dependency array
+  }, [receiptId]);
 
   const handlePrint = () => {
     window.print();
@@ -82,94 +96,112 @@ const PrintPaymentReceipt: React.FC<PrintPaymentReceiptProps> = ({
         {loading && <p className="text-center">Loading Receipt Data...</p>}
         {error && <p className="text-center text-red-600">Error: {error}</p>}
 
-        {data && (
-          <div className={styles.receiptWrapper}>
-            <div className={styles.mainContent}>
-              {/* Header Section */}
-              <header className={styles.header}>
-                <div className={styles.logoContainer}>
-                  {/* Display the company logo */}
-                  {data.organization.logo && (
-                    <img
-                      src={`${API_BASE_URL}${data.organization.logo}`}  // Use the API_BASE_URL prop here
-                      alt="Company Logo"
-                      className={styles.companyLogo}
-                    />
+        {data && (() => {
+          const { organization, receipt, invoice } = data; // Destructure all data
+          
+          const logoUrl = organization.logo
+            ? organization.logo.startsWith('http')
+              ? organization.logo
+              : `${API_MEDIA_URL}${organization.logo}`
+            : null;
+
+          return (
+            <div className={styles.receiptWrapper}>
+              <div className={styles.mainContent}>
+                <header className={styles.header}>
+                  {logoUrl && (
+                    <div className={styles.logoContainer}>
+                      <img
+                        src={logoUrl}
+                        alt="Company Logo"
+                        className={styles.companyLogo}
+                      />
+                    </div>
                   )}
-                </div>
-                <div className={styles.companyDetails}>
-                  <div className={styles.companyNameGroup}>
-                    <Building2 size={20} className={styles.icon} />
-                    <div>
-                      <h1 className={styles.companyNameText}>
-                        {data.organization.name}
-                      </h1>
+                  <div className={styles.companyDetails}>
+                    <div className={styles.companyNameGroup}>
+                      <Building2 size={20} className={styles.icon} />
+                      <div>
+                        <h1 className={styles.companyNameText}>
+                          {organization.name}
+                        </h1>
+                      </div>
+                    </div>
+                    {/* --- MODIFIED --- Use branch data from the invoice object */}
+                    <div className={styles.companyDetailGroup}>
+                      <PhoneCall size={16} className={styles.icon} />
+                      <p className={styles.companyDetailText}>
+                        <span>{invoice.branch.phone_number}</span>
+                      </p>
+                    </div>
+                    <div className={styles.companyDetailGroup}>
+                      <MapPinCheck size={16} className={styles.icon} />
+                      <p className={styles.companyDetailText}>
+                        <span>{invoice.branch.name}</span>
+                      </p>
                     </div>
                   </div>
-                  <div className={styles.companyDetailGroup}>
-                    <PhoneCall size={16} className={styles.icon} />
-                    <p className={styles.companyDetailText}>
-                      <span>{data.organization.phone}</span>
-                    </p>
+                </header>
+                <h2 className={styles.title}>Payment Receipt</h2>
+                <div className={styles.receiptMetaGrid}>
+                  <div className={styles.metaItem}>
+                    <label>Receipt Number:</label>
+                    <span>{receipt.receipt_number}</span>
                   </div>
-                  <div className={styles.companyDetailGroup}>
-                    <MapPinCheck size={16} className={styles.icon} />
-                    <p className={styles.companyDetailText}>
-                      <span>{data.organization.address}</span>
-                    </p>
+                  <div className={styles.metaItem}>
+                    <label>Invoice Number:</label>
+                    <span>{receipt.invoice_number}</span>
+                  </div>
+                  <div className={styles.metaItem}>
+                    <label>Client:</label>
+                    <span>
+                      {typeof receipt.customer === 'string' 
+                        ? receipt.customer 
+                        : (receipt.customer as any)?.customer_name || 'N/A'
+                      }
+                    </span>
+                  </div>
+                  <div className={styles.metaItem}>
+                    <label>Branch:</label>
+                    <span>
+                      {typeof receipt.branch === 'string' 
+                        ? receipt.branch 
+                        : (receipt.branch as any)?.name || 'N/A'
+                      }
+                    </span>
+                  </div>
+                  <div className={styles.metaItem}>
+                    <label>Amount:</label>
+                    <span>{formatCurrency(parseFloat(receipt.amount))}</span>
+                  </div>
+                  <div className={styles.metaItem}>
+                    <label>Payment Type:</label>
+                    <span>{receipt.payment_type_name}</span>
+                  </div>
+                  <div className={styles.metaItem}>
+                    <label>Issued By:</label>
+                    <span>
+                      {typeof receipt.issued_by === 'string' 
+                        ? receipt.issued_by 
+                        : (receipt.issued_by as any)?.full_name || 'N/A'
+                      }
+                    </span>
+                  </div>
+                  <div className={styles.metaItem}>
+                    <label>Issued At:</label>
+                    <span>{formatReceiptDate(receipt.issued_at)}</span>
                   </div>
                 </div>
-              </header>
-
-              {/* Title Section */}
-              <h2 className={styles.title}>Payment Receipt</h2>
-
-              {/* Meta Grid Section */}
-              <div className={styles.receiptMetaGrid}>
-                <div className={styles.metaItem}>
-                  <label>Receipt Number:</label>
-                  <span>{data.receipt.receipt_number}</span>
-                </div>
-                <div className={styles.metaItem}>
-                  <label>Invoice Number:</label>
-                  <span>{data.receipt.invoice_number}</span>
-                </div>
-                <div className={styles.metaItem}>
-                  <label>Client:</label>
-                  <span>{data.receipt.customer}</span>
-                </div>
-                <div className={styles.metaItem}>
-                  <label>Branch:</label>
-                  <span>{data.receipt.branch}</span>
-                </div>
-                <div className={styles.metaItem}>
-                  <label>Amount:</label>
-                  <span>{formatCurrency(parseFloat(data.receipt.amount))}</span>
-                </div>
-                <div className={styles.metaItem}>
-                  <label>Payment Type:</label>
-                  <span>{data.receipt.payment_type_name}</span>
-                </div>
-                <div className={styles.metaItem}>
-                  <label>Issued By:</label>
-                  <span>{data.receipt.issued_by}</span>
-                </div>
-                <div className={styles.metaItem}>
-                  <label>Issued At:</label>
-                  <span>{formatDate(data.receipt.issued_at)}</span>
-                </div>
-              </div>
-
-              {/* Notes Section */}
-              <div className={styles.notesSection}>
-                <h3 className={styles.notesTitle}>Notes:</h3>
-                <div className={styles.notesBox}>
-                  <p>{data.receipt.notes || "---"}</p>
+                <div className={styles.notesSection}>
+                  <h3 className={styles.notesTitle}>Notes:</h3>
+                  <div className={styles.notesBox}>
+                    <p>{receipt.notes || "---"}</p>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
     </div>,
     document.body

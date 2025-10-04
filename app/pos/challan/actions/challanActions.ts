@@ -4,9 +4,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import * as T from '../types/challanTypes'; // Import the new challan types
-
-// --- REUSABLE HELPER FUNCTIONS (Copied from invoiceActions.ts) ---
+import * as T from '../types/challanTypes';
 
 export interface PaginatedResponse<T> {
     count: number;
@@ -27,7 +25,7 @@ async function handleApiError(response: Response): Promise<never> {
         } else {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
         }
-    } catch (e) { /* Fallback */ }
+    } catch (e) {}
     throw new Error(errorMessage);
 }
 
@@ -66,8 +64,6 @@ async function fetchItemById<T>(endpoint: string, id: number): Promise<T> {
     return response.json();
 }
 
-// --- ZOD SCHEMAS FOR VALIDATION ---
-
 const updateChallanSchema = z.object({
   status: z.enum(['in_progress', 'delivered', 'booking', 'returned', 'exchanged']).optional(),
   delivery_date: z.string().datetime({ message: "Invalid datetime string." }).optional(),
@@ -82,32 +78,27 @@ const updateChallanItemSchema = z.object({
   message: "At least one field (status or notes) must be provided for update."
 });
 
-// --- API ENDPOINTS ---
 const challansEndpoint = 'pos/challans/';
 const challanItemsEndpoint = 'pos/challan-items/';
 
-
-// --- CHALLAN ACTIONS ---
-
-/**
- * Fetches a paginated list of all Challans.
- */
-export const getChallans = async (params?: URLSearchParams): Promise<PaginatedResponse<T.Challan>> => {
+export const getChallans = async (
+  queryParams?: T.ChallanListQueryParams
+): Promise<PaginatedResponse<T.Challan>> => {
+  const params = new URLSearchParams();
+  if (queryParams) {
+    Object.entries(queryParams).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        params.append(key, String(value));
+      }
+    });
+  }
   return fetchPaginatedData<T.Challan>(challansEndpoint, params);
 };
 
-/**
- * Fetches a single Challan by its ID.
- */
 export const getChallanById = async (id: number): Promise<T.Challan> => {
     return fetchItemById<T.Challan>(challansEndpoint, id);
 };
 
-/**
- * Updates an existing Challan. Typically used to mark the entire delivery as 'delivered'.
- * @param id The ID of the Challan to update.
- * @param data The payload with the fields to update.
- */
 export const updateChallan = async (id: number, data: T.UpdateChallanPayload): Promise<T.Challan> => {
   const validatedData = updateChallanSchema.parse(data);
   const formattedEndpoint = ensureTrailingSlash(challansEndpoint);
@@ -116,33 +107,19 @@ export const updateChallan = async (id: number, data: T.UpdateChallanPayload): P
     body: JSON.stringify(validatedData)
   });
 
-  revalidatePath(`/pos/challans/${id}`); // Revalidate the detail page
-  revalidatePath('/pos/challans');       // Revalidate the list page
+  revalidatePath(`/pos/challans/${id}`);
+  revalidatePath('/pos/challans');
   
   return response.json();
 };
 
-/**
- * Deletes a Challan.
- * NOTE: This is operationally risky and should be used with caution.
- * It's often better to have a 'cancelled' status instead.
- */
 export const deleteChallan = async (id: number): Promise<void> => {
   const formattedEndpoint = ensureTrailingSlash(challansEndpoint);
   await apiFetch(`${formattedEndpoint}${id}/`, { method: 'DELETE' });
   revalidatePath('/pos/challans');
 };
 
-
-// --- CHALLAN ITEM ACTIONS ---
-
-/**
- * Updates a single ChallanItem. This is the primary action for warehouse staff.
- * @param id The ID of the ChallanItem to update.
- * @param data The payload containing the new status and/or notes.
- */
 export const updateChallanItem = async (id: number, data: T.UpdateChallanItemPayload): Promise<T.ChallanItem> => {
-  // First, fetch the item to get its parent challan ID for revalidation
   const itemToUpdate = await fetchItemById<T.ChallanItem>(challanItemsEndpoint, id);
   
   const validatedData = updateChallanItemSchema.parse(data);
@@ -151,62 +128,38 @@ export const updateChallanItem = async (id: number, data: T.UpdateChallanItemPay
     method: 'PATCH',
     body: JSON.stringify(validatedData)
   });
-
-  // Revalidate the parent Challan's detail page
   revalidatePath(`/pos/challans/${itemToUpdate.challan}`);
   
   return response.json();
 };
 
-
-// --- UTILITY ACTIONS ---
-
-/**
- * Fetches all ChallanItems associated with a single Challan.
- * Essential for building a Challan Detail page.
- * @param challanId The ID of the parent Challan.
- */
 export const getChallanItemsByChallan = async (challanId: number): Promise<T.ChallanItem[]> => {
-  const params = new URLSearchParams({ challan: challanId.toString() });
-  return fetchAllData<T.ChallanItem>(challanItemsEndpoint, params);
+  return getChallanItems({ challan: challanId, page_size: 1000 });
 };
 
-///////////
-
-// Add these imports at the top of challanActions.ts
 import { getInvoiceById } from '@/app/pos/invoice/actions/invoiceactions';
 import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
 import { Organization } from '@/app/Settings/organization/types/organization';
 import { Invoice } from '@/app/pos/invoice/types/invoiceType';
 
 
-// Define the shape of the data your print component needs
 export interface ChallanPrintData {
-  company: Organization; // Use your existing Organization type
+  company: Organization;
   invoice: Invoice;
   challan: T.Challan;
   items: T.ChallanItem[];
 }
 
-/**
- * Gathers all necessary data for rendering a challan print view.
- * This is a server action that orchestrates calls to other actions.
- * @param challanId The ID of the challan to prepare for printing.
- */
 export const prepareChallanPrintData = async (challanId: number): Promise<ChallanPrintData> => {
   try {
-    // 1. Fetch the primary challan object first to get the invoice ID
     const challanData = await getChallanById(challanId);
     const invoiceId = challanData.invoice;
-
-    // 2. Fetch all other required data in parallel for efficiency
     const [invoiceData, itemsData, orgData] = await Promise.all([
       getInvoiceById(invoiceId),
       getChallanItemsByChallan(challanId),
       getActiveOrganization(),
     ]);
-
-    // 3. Assemble and return the complete data structure
+    
     const printData: ChallanPrintData = {
       company: orgData,
       invoice: invoiceData,
@@ -218,7 +171,21 @@ export const prepareChallanPrintData = async (challanId: number): Promise<Challa
 
   } catch (error: any) {
     console.error(`Error preparing challan print data for ID ${challanId}:`, error);
-    // Re-throw a more specific error to be caught by the client component
     throw new Error(`Failed to prepare print data for challan ${challanId}: ${error.message}`);
   }
+};
+
+export const getChallanItems = async (
+  queryParams?: T.ChallanItemListQueryParams
+): Promise<T.ChallanItem[]> => {
+  const params = new URLSearchParams();
+  if (queryParams) {
+    Object.entries(queryParams).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        params.append(key, String(value));
+      }
+    });
+  }
+  const response = await fetchPaginatedData<T.ChallanItem>(challanItemsEndpoint, params);
+  return response.results;
 };

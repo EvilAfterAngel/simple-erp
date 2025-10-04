@@ -1,6 +1,6 @@
 // app/reports/types/ReportTypes.ts
 
-import { Product } from "../../products/ProductTypes/ProductType";
+import { Product } from "../../product-catalogs/ProductTypes/ProductType";
 
 
 export interface CreatedBy {

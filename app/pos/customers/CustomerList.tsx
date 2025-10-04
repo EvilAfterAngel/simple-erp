@@ -16,6 +16,7 @@ import { getCustomers, createCustomer, updateCustomer, deleteCustomer } from "./
 import { Customer, PaginatedResponse } from "./types/customerTypes";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 
 const initialFormData = {
   title: "Mr",
@@ -50,23 +51,39 @@ export default function Customers() {
 
   const PAGE_SIZE = 10;
 
+  // --- START OF FIX ---
+
+  // HOOK 1: This hook ONLY debounces the user's input.
+  // It only depends on the raw `searchQuery`.
   useEffect(() => {
     const timerId = setTimeout(() => {
       setDebouncedSearchQuery(searchQuery);
-      setCurrentPage(1); 
-    }, 500);
+    }, 500); // 500ms delay
     return () => clearTimeout(timerId);
   }, [searchQuery]);
 
+  // HOOK 2: This hook ONLY resets the page number when a new search is performed.
+  // It depends on the `debouncedSearchQuery`.
+  useEffect(() => {
+    // This check is important to prevent resetting on the initial page load
+    if (currentPage !== 1) {
+      setCurrentPage(1);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearchQuery]);
+
+  // --- END OF FIX ---
+
+
+  // Main data fetching hook - this is correct.
   useEffect(() => {
     const doFetch = async () => {
       setLoading(true);
       try {
-        // --- FIX: Pass an object to getCustomers, not URLSearchParams ---
         const filters = {
           page: currentPage,
           page_size: PAGE_SIZE,
-          search: debouncedSearchQuery || undefined, // Pass undefined if search is empty
+          search: debouncedSearchQuery || undefined,
         };
 
         const response = await getCustomers(filters);
@@ -86,10 +103,11 @@ export default function Customers() {
     };
 
     doFetch();
-  }, [currentPage, debouncedSearchQuery, refetchTrigger, PAGE_SIZE]); // PAGE_SIZE dependency is fine
-
+  }, [currentPage, debouncedSearchQuery, refetchTrigger, PAGE_SIZE]);
 
   const triggerRefetch = () => setRefetchTrigger(prev => prev + 1);
+  const totalCount = paginationInfo.count;
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
   const handleAddClick = () => {
     setShowForm(true);
@@ -99,7 +117,7 @@ export default function Customers() {
 
   const startEditing = (customer: Customer) => {
     setEditingId(customer.id);
-    setShowForm(false); // Close the 'add' form if it's open
+    setShowForm(false);
     setEditData({
       title: customer.title || "Mr",
       customer_name: customer.customer_name,
@@ -206,28 +224,24 @@ export default function Customers() {
     }
   };
 
-  const handleNextPage = () => {
-    if (paginationInfo.next) setCurrentPage(p => p + 1);
-  };
-
-  const handlePrevPage = () => {
-    if (paginationInfo.previous) setCurrentPage(p => p - 1);
-  };
-
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(e.target.value);
   };
-
-  const totalPages = Math.ceil(paginationInfo.count / PAGE_SIZE);
-
-  // Initial loading state
-  if (loading && customers.length === 0) {
-    return (
-      <div className="flex justify-center items-center h-96">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-      </div>
-    );
-  }
+  
+  // --- NEW: Helper function for generating page numbers ---
+  const getPageNumbers = () => {
+    const pages = [];
+    const maxVisiblePages = 5;
+    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+    if (endPage - startPage + 1 < maxVisiblePages) {
+      startPage = Math.max(1, endPage - maxVisiblePages + 1);
+    }
+    for (let i = startPage; i <= endPage; i++) {
+      pages.push(i);
+    }
+    return pages;
+  };
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
@@ -237,30 +251,33 @@ export default function Customers() {
           Customer Management
         </h1>
 
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
-            <div className="relative w-full max-w-sm">
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                  placeholder="Search by name, phone, address..."
-                  value={searchQuery}
-                  onChange={handleSearchChange}
-                  className="pl-8"
-              />
+        <Card> {/* Wrap the content in a Card for consistent styling */}
+          <CardContent className="pt-6">
+            <div className="flex justify-between items-center mb-4">
+              <div className="relative w-full max-w-sm">
+                <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                    placeholder="Search by name, phone, address..."
+                    value={searchQuery}
+                    onChange={handleSearchChange}
+                    className="pl-8"
+                />
+              </div>
+              <Button size="sm" onClick={handleAddClick}>
+                <Plus className="mr-2 h-4 w-4" /> Add New
+              </Button>
             </div>
-            <Button size="sm" onClick={handleAddClick}>
-              <Plus className="mr-2 h-4 w-4" /> Add New
-            </Button>
-          </div>
+          </CardContent>
 
           {showForm && (
-             <Card>
+             <Card className="border-x-0 rounded-none shadow-none"> {/* Adjust styling for inner form */}
               <CardHeader>
                 <CardTitle>Add New Customer</CardTitle>
               </CardHeader>
               <form onSubmit={handleSubmit}>
                 <CardContent className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Your form fields are perfect, no changes needed */}
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Title</Label>
                       <Select 
@@ -323,7 +340,8 @@ export default function Customers() {
           <div className="rounded-md border">
             <Table>
               <TableHeader>
-                <TableRow>
+                {/* Your TableHeader is perfect */}
+                 <TableRow>
                   <TableHead>SL#</TableHead> 
                   <TableHead>Customer</TableHead>
                   <TableHead>Contact</TableHead>
@@ -333,7 +351,7 @@ export default function Customers() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {/* --- UX IMPROVEMENT: Show loading state within the table --- */}
+                {/* Your TableBody logic is perfect, no changes needed */}
                 {loading && (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center">
@@ -452,17 +470,51 @@ export default function Customers() {
             </Table>
           </div>
           
-          <div className="flex items-center justify-between py-4">
-            <div className="text-sm text-muted-foreground">
-              Total Customers: {paginationInfo.count}
-            </div>
-            <div className="flex items-center space-x-2">
-              <span className="text-sm">Page {currentPage} of {totalPages || 1}</span>
-              <Button variant="outline" size="sm" onClick={handlePrevPage} disabled={!paginationInfo.previous || loading}>Previous</Button>
-              <Button variant="outline" size="sm" onClick={handleNextPage} disabled={!paginationInfo.next || loading}>Next</Button>
-            </div>
-          </div>
-        </div>
+          {/* --- NEW: Replaced pagination section --- */}
+          {totalPages > 1 && (
+            <CardFooter className="flex items-center justify-between border-t py-4">
+              <div className="text-xs text-muted-foreground">
+                Showing{" "}
+                <strong>
+                  {totalCount > 0 ? (currentPage - 1) * PAGE_SIZE + 1 : 0}-
+                  {Math.min(currentPage * PAGE_SIZE, totalCount)}
+                </strong>{" "}
+                of <strong>{totalCount}</strong> customers
+              </div>
+              <Pagination>
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious
+                      href="#"
+                      onClick={(e) => { e.preventDefault(); if (currentPage > 1) setCurrentPage(currentPage - 1); }}
+                      aria-disabled={currentPage === 1}
+                      className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
+                    />
+                  </PaginationItem>
+                  {getPageNumbers().map((pageNum) => (
+                    <PaginationItem key={pageNum}>
+                      <PaginationLink
+                        href="#"
+                        isActive={currentPage === pageNum}
+                        onClick={(e) => { e.preventDefault(); setCurrentPage(pageNum); }}
+                      >
+                        {pageNum}
+                      </PaginationLink>
+                    </PaginationItem>
+                  ))}
+                  <PaginationItem>
+                    <PaginationNext
+                      href="#"
+                      onClick={(e) => { e.preventDefault(); if (currentPage < totalPages) setCurrentPage(currentPage + 1); }}
+                      aria-disabled={currentPage === totalPages}
+                      className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </CardFooter>
+          )}
+        </Card>
       </div>
     </div>
   );

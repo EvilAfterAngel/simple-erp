@@ -3,7 +3,7 @@ import StockTransferList from './StockTransferlist';
 import StockTransferForm from './StockTransfer';
 import { useState, useEffect } from 'react';
 import { Product, Warehouse } from '@/app/inventory/stock/types/stock';
-import { getProducts } from '../products/actions/products';
+import { getProducts } from '../product-catalogs/actions/products';
 import { getWarehouses } from '../warehouse/actions/Warehouseactions';
 import { Skeleton } from "@/components/ui/skeleton"
 

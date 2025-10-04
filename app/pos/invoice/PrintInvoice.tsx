@@ -9,8 +9,8 @@ import {
   prepareInvoicePrintData,
   InvoicePrintData,
 } from "./actions/invoiceactions";
-import { API_BASE_URL } from "@/config/defaults";
-import { formatCurrency, formatDate } from "@/lib/utils/utils";
+import { API_BASE_URL, API_MEDIA_URL } from "@/config/defaults"; 
+import { formatCurrency } from "@/lib/utils/utils";
 
 interface PrintInvoiceProps {
   params: { invoiceId: string };
@@ -23,6 +23,20 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState(false);
+
+  // Add the date formatter function
+  const formatInvoiceDate = (dateString: string): string => {
+    try {
+      const date = new Date(dateString);
+      return date.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      });
+    } catch (error) {
+      return dateString;
+    }
+  };
 
   useEffect(() => {
     setIsMounted(true);
@@ -75,7 +89,6 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
         </div>
       </header>
 
-      {/* --- A4 Page for both Screen and Print --- */}
       <div className={styles.a4Page}>
         {loading && <p className="text-center">Loading Invoice Data...</p>}
         {error && <p className="text-center text-red-600">Error: {error}</p>}
@@ -85,13 +98,14 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
             {(() => {
               const { company, invoice, items, customer, financials } = data;
               const logoUrl = company.logo
-                ? `${API_BASE_URL}${company.logo}`
+                ? company.logo.startsWith('http')
+                  ? company.logo
+                  : `${API_MEDIA_URL}${company.logo}`
                 : null;
 
               return (
                 <>
                   <div className={styles.mainContent}>
-                    {/* Header */}
                     <header className={styles.header}>
                       {logoUrl && (
                         <div className={styles.logoContainer}>
@@ -102,9 +116,7 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
                           />
                         </div>
                       )}
-                      {/* Company Details */}
                       <div className={styles.companyDetails}>
-                        {/* Company Name and Slogan */}
                         <div className={styles.companyNameGroup}>
                           <Building2 size={20} className={styles.icon} />
                           <div>
@@ -113,16 +125,12 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
                             </h1>
                           </div>
                         </div>
-
-                        {/* Phone Number */}
                         <div className={styles.companyDetailGroup}>
                           <PhoneCall size={16} className={styles.icon} />
                           <p className={styles.companyDetailText}>
                             <span>{invoice.branch.phone_number}</span>
                           </p>
                         </div>
-
-                        {/* Address */}
                         <div className={styles.companyDetailGroup}>
                           <MapPinCheck size={16} className={styles.icon} />
                           <p className={styles.companyDetailText}>
@@ -131,11 +139,7 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
                         </div>
                       </div>
                     </header>
-
-                    {/* Title */}
                     <h2 className={styles.title}>INVOICE</h2>
-
-                    {/* --- bill to: Details Grid --- */}
                     <div className={styles.invoiceMetaGrid}>
                       <div className={styles.customerdetailSection}>
                         <div className={styles.customerdetailItem}>
@@ -151,8 +155,6 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
                           <span>{customer.address}</span>
                         </div>
                       </div>
-
-                      {/* Invoice Details Section */}
                       <div className={styles.invoicedetailSection}>
                         <div className={styles.invoicedetailItem}>
                           <label>Invoice no:</label>
@@ -160,7 +162,8 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
                         </div>
                         <div className={styles.invoicedetailItem}>
                           <label>Date:</label>
-                          <span>{formatDate(invoice.invoice_date)}</span>
+                          {/* Fixed: Using the local formatInvoiceDate function */}
+                          <span>{formatInvoiceDate(invoice.invoice_date)}</span>
                         </div>
                         <div className={styles.invoicedetailItem}>
                           <label>Sold By:</label>
@@ -172,8 +175,6 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
                         </div>
                       </div>
                     </div>
-                    
-                    {/* Items Table */}
                     <table className={styles.itemsTable}>
                       <thead>
                         <tr>
@@ -214,8 +215,6 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
                         </tr>
                       </tfoot>
                     </table>
-
-                    {/* Footer Grid */}
                     <div className={styles.footerGrid}>
                       <div className={styles.leftFooter}>
                         <div className={styles.inWords}>
@@ -265,8 +264,6 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
                         </div>
                       </div>
                     </div>
-                    
-                    {/* Comments Section */}
                     <div className={styles.commentsSection}>
                       <h3 className={styles.commentsTitle}>Comments:</h3>
                       <div className={styles.commentsBox}>
@@ -274,8 +271,6 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
                       </div>
                     </div>
                   </div>
-
-                  {/* Print Footer with Signatures */}
                   <div className={styles.printFooter}>
                     <div className={styles.signatures}>
                       <div className={styles.signatureBox}>

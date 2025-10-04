@@ -41,10 +41,16 @@ const navItems: NavItem[] = [
         path: "/inventory/category",
     },
     {
-        name: "Products",
+        name: "Product Catalog's",
         icon: <ShoppingBasket className="mr-2 h-4 w-4" />,
         description: "View and manage product catalog",
-        path: "/inventory/products",
+        path: "/inventory/product-catalogs",
+    },
+    {
+        name: "Product list",
+        icon: <ShoppingBasket className="mr-2 h-4 w-4" />,
+        description: "View and manage product catalog",
+        path: "/inventory/productlist",
     },
     {
         name: "Warehouse",

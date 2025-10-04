@@ -18,7 +18,7 @@ import { formatCurrency } from "@/lib/utils/utils";
 // --- Import your specific types and actions ---
 import { Supplier } from '../supplier/types/SupplierTypes';
 import { Warehouse } from '../warehouse/types/WarehouseTypes';
-import { Product } from '../products/ProductTypes/ProductType';
+import { Product } from '../product-catalogs/ProductTypes/ProductType';
 import { CreatePurchaseOrderPayload } from './types/POtype';
 // import { createPurchaseOrderAction } from './actions/purchaseOrderActions'; // Assuming this path for your action
 

@@ -6,10 +6,10 @@ import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/paymentreceiptstypes';
 import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
+import { getInvoiceById } from '@/app/pos/invoice/actions/invoiceactions';
+import { PaymentReceiptListQueryParams } from '../types/paymentreceiptstypes';
 
-
-// --- HELPER FUNCTIONS (Reusing from Invoice Actions if possible) ---
-const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url.endsWith('/') ? "" : "/"}`;
+const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
 
 //  Adapt these if they are not already globally available
 export interface PaginatedResponse<T> {
@@ -54,7 +54,7 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
     });
 
     if (!response.ok) return handleApiError(response);
-    if (response.status === 204) return response; // Handle No Content
+    if (response.status === 204) return response;
     return response;
 }
 
@@ -66,14 +66,22 @@ async function fetchPaginatedData<T>(endpoint: string, params?: URLSearchParams)
 // --- API Endpoints ---
 const paymentReceiptsEndpoint = 'pos/payment-receipts/';
 const refundReceiptsEndpoint = 'pos/refund-receipts/';
-const organizationsEndpoint = 'organizations/'; // Assuming organizations endpoint
+const organizationsEndpoint = 'organizations/';
 
 
 
 // --- Payment Receipt Actions ---
 
-export const getPaymentReceipts = async (params?: URLSearchParams): Promise<T.PaymentReceiptListResponse> => {
-    return fetchPaginatedData<T.PaymentReceipt>(paymentReceiptsEndpoint, params);
+export const getPaymentReceipts = async (queryParams?: PaymentReceiptListQueryParams): Promise<T.PaymentReceiptListResponse> => {
+const params = new URLSearchParams();
+if (queryParams) {
+Object.entries(queryParams).forEach(([key, value]) => {
+if (value !== undefined && value !== null) {
+params.append(key, String(value));
+}
+});
+}
+return fetchPaginatedData<T.PaymentReceipt>(paymentReceiptsEndpoint, params);
 };
 
 export const getPaymentReceiptById = async (id: number): Promise<T.PaymentReceipt> => {
@@ -84,20 +92,22 @@ export const getPaymentReceiptById = async (id: number): Promise<T.PaymentReceip
 
 export const preparePaymentReceiptPrintData = async (receiptId: number): Promise<T.PaymentReceiptPrintData> => {
     try {
-        const [receipt, organization] = await Promise.all([
+        const [receiptData, orgData] = await Promise.all([
             getPaymentReceiptById(receiptId),
             getActiveOrganization(),
         ]);
-
+        const invoiceData = await getInvoiceById(receiptData.invoice_id);
         const printData: T.PaymentReceiptPrintData = {
-            receipt: receipt,
-            organization: organization,
+            receipt: receiptData,
+            organization: orgData,
+            invoice: invoiceData,
         };
 
         return printData;
+
     } catch (error: any) {
-        console.error("Error preparing payment receipt print data:", error);
-        throw new Error(`Failed to prepare print data for receipt ${receiptId}: ${error.message}`);
+        console.error(`Error preparing print data for payment receipt ${receiptId}:`, error);
+        throw new Error(`Failed to prepare print data: ${error.message}`);
     }
 };
 

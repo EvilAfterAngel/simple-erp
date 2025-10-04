@@ -11,6 +11,45 @@ import { Customer } from '@/app/pos/customers/types/customerTypes';
 import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/invoiceType';
+import { Invoice } from '../types/invoiceType';
+
+// Add Zod schema for paginated invoice response
+const paginatedInvoiceSchema = z.object({
+    count: z.number(),
+    next: z.string().nullable(),
+    previous: z.string().nullable(),
+    results: z.array(z.object({
+        id: z.number(),
+        invoice_number: z.string(),
+        invoice_date: z.string(),
+        status: z.enum(['pending', 'processing', 'completed', 'cancelled']),
+        customer: z.object({
+            id: z.number(),
+            customer_name: z.string(),
+            phone_number1: z.string(),
+            address: z.string(),
+        }),
+        branch: z.object({
+            id: z.number(),
+            name: z.string(),
+            address: z.string(),
+            phone_number: z.number(),
+        }),
+        created_by: z.object({
+            id: z.number(),
+            emp_id: z.string(),
+            email: z.string(),
+            full_name: z.string(),
+        }),
+        total_amount: z.string(),
+        paid_amount: z.string(),
+        due_amount: z.string(),
+        created_at: z.string(),
+        updated_at: z.string(),
+        description: z.string(),
+        notes: z.string().optional(),
+    })),
+});
 
 export interface InvoicePrintData {
   company: {
@@ -83,18 +122,13 @@ export const prepareInvoicePrintData = async (invoiceId: number): Promise<Invoic
   }
 };
 
-
-
-
-
-// --- HELPER FUNCTIONS (These are excellent, no changes needed) ---
-
 export interface PaginatedResponse<T> {
     count: number;
     next: string | null;
     previous: string | null;
     results: T[];
 }
+
 const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
 
 async function handleApiError(response: Response): Promise<never> {
@@ -108,7 +142,9 @@ async function handleApiError(response: Response): Promise<never> {
         } else {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
         }
-    } catch (e) { /* Fallback if the error response is not JSON */ }
+    } catch (e) {
+        // If JSON parsing fails, use the default error message
+    }
     throw new Error(errorMessage);
 }
 
@@ -132,7 +168,7 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
     });
 
     if (!response.ok) return handleApiError(response);
-    if (response.status === 204) return response; // Handle No Content
+    if (response.status === 204) return response;
     return response;
 }
 
@@ -141,28 +177,55 @@ async function fetchPaginatedData<T>(endpoint: string, params?: URLSearchParams)
     return response.json();
 }
 
-async function fetchAllData<T>(endpoint:string, params?: URLSearchParams): Promise<T[]> {
+export const fetchAllPaginatedData = async (
+    baseUrl: string,
+    initialParams?: URLSearchParams
+): Promise<T.Invoice[]> => {
+    let allResults: T.Invoice[] = [];
+    let nextUrl: string | null = baseUrl + (initialParams ? `?${initialParams.toString()}` : '');
+
+    while (nextUrl) {
+        try {
+            const response = await apiFetch(nextUrl);
+            const jsonData = await response.json();
+            const data = paginatedInvoiceSchema.parse(jsonData);
+
+            if (!Array.isArray(data.results)) {
+                console.warn("Unexpected API response format: 'results' is not an array. Full response:", data);
+                throw new Error("Unexpected API response format: 'results' is not an array.");
+            }
+
+            // Type assertion to handle the conversion
+            allResults = allResults.concat(data.results as T.Invoice[]);
+            nextUrl = data.next;
+        } catch (error) {
+            console.error("Error fetching paginated data:", error);
+            throw error;
+        }
+    }
+
+    return allResults;
+};
+
+async function fetchAllData<T>(endpoint: string, params?: URLSearchParams): Promise<T[]> {
     const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
     const data = await response.json();
-    // Handle both paginated and non-paginated responses gracefully
     if (data && 'results' in data) return data.results as T[];
     return data as T[];
 }
+
 async function fetchItemById<T>(endpoint: string, id: number): Promise<T> {
     const formattedEndpoint = ensureTrailingSlash(endpoint);
     const response = await apiFetch(`${formattedEndpoint}${id}/`);
     return response.json();
 }
 
-// --- CORRECTED ZOD SCHEMAS ---
-
-// CORRECTED: Schema now matches the backend serializer's write-only fields (`customer_id`, `branch_id`).
 const createInvoiceSchema = z.object({
   customer_id: z.number().int().positive(),
   branch_id: z.number().int().positive(),
+  notes: z.string().optional(),
 });
 
-// This schema is correct for creating a single invoice item.
 const invoiceItemSchema = z.object({
   invoice: z.number().int().positive(),
   product_id: z.number().int().positive(),
@@ -172,7 +235,6 @@ const invoiceItemSchema = z.object({
   vat: z.string().optional()
 });
 
-// This schema is correct for updating a single invoice item.
 const invoiceItemUpdateSchema = z.object({
   quantity: z.number().int().positive().optional(),
   discount: z.string().optional(),
@@ -182,39 +244,44 @@ const invoiceItemUpdateSchema = z.object({
   message: "At least one field must be provided for update"
 });
 
-// --- API Endpoints (No changes needed) ---
 const invoicesEndpoint = 'pos/invoices/';
 const invoiceItemsEndpoint = 'pos/invoice-items/';
 const invoicePaymentsEndpoint = 'pos/invoice-payments/';
 
-// --- CORRECTED INVOICE ACTIONS ---
+export const getAllInvoices = async (): Promise<T.Invoice[]> => {
+  return fetchAllPaginatedData(invoicesEndpoint);
+};
 
-// GET actions are correct.
-export const getInvoices = async (params?: URLSearchParams): Promise<PaginatedResponse<T.Invoice>> => {
-  return fetchPaginatedData<T.Invoice>(invoicesEndpoint, params);
+export const getInvoices = async (queryParams?: { [key: string]: string | number }): Promise<PaginatedResponse<T.Invoice>> => {
+  const params = new URLSearchParams();
+  if (queryParams) {
+    Object.entries(queryParams).forEach(([key, value]) => {
+      params.append(key, String(value));
+    });
+  }
+  
+  console.log("getInvoices - queryParams:", queryParams);
+  const response = await apiFetch(`${invoicesEndpoint}?${params.toString()}`);
+  const data = await response.json();
+  console.log("getInvoices - response:", data);
+  return data;
 };
 
 export const getInvoiceById = async (id: number): Promise<T.Invoice> => {
     try {
         const formattedEndpoint = ensureTrailingSlash(invoicesEndpoint);
-        console.log(`Fetching invoice with ID: ${id} from endpoint: ${formattedEndpoint}${id}/`);  // Log the URL
+        console.log(`Fetching invoice with ID: ${id} from endpoint: ${formattedEndpoint}${id}/`);
         const response = await apiFetch(`${formattedEndpoint}${id}/`);
         const data = await response.json();
-        console.log(`Invoice data for ID ${id}:`, data);  // Log the response data
+        console.log(`Invoice data for ID ${id}:`, data);
         return data;
     } catch (error) {
         console.error(`Error fetching invoice with ID ${id}:`, error);
-        throw error; // Re-throw the error to propagate it.
+        throw error;
     }
 };
 
-/**
- * Creates the main invoice record. Items must be added in subsequent calls.
- * @param data - The payload containing `customer_id` and `branch_id`.
- * @returns The newly created invoice object.
- */
 export const createInvoice = async (data: T.CreateInvoicePayload): Promise<T.Invoice> => {
-  // CORRECTED: Use the updated schema that matches the backend's expectation.
   const validatedData = createInvoiceSchema.parse(data);
   const response = await apiFetch(invoicesEndpoint, {
     method: 'POST',
@@ -224,15 +291,11 @@ export const createInvoice = async (data: T.CreateInvoicePayload): Promise<T.Inv
   return response.json();
 };
 
-// This action is correct.
 export const deleteInvoice = async (id: number): Promise<void> => {
   const formattedEndpoint = ensureTrailingSlash(invoicesEndpoint);
   await apiFetch(`${formattedEndpoint}${id}/`, { method: 'DELETE' });
   revalidatePath('/pos/invoices');
 };
-
-
-// --- INVOICE ITEM ACTIONS (These are correct and well-implemented) ---
 
 export const getInvoiceItems = async (params?: URLSearchParams): Promise<PaginatedResponse<T.InvoiceItem>> => {
   return fetchPaginatedData<T.InvoiceItem>(invoiceItemsEndpoint, params);
@@ -268,9 +331,6 @@ export const deleteInvoiceItem = async (id: number): Promise<void> => {
   revalidatePath(`/pos/invoices/${item.invoice}`);
 };
 
-// --- PAYMENT ACTIONS (These are excellent and ready to use) ---
-
-// Schema for the new action
 const createInvoicePaymentSchema = z.object({
   invoice: z.number(),
   amount: z.string().min(1, "Amount is required."),
@@ -280,11 +340,6 @@ const createInvoicePaymentSchema = z.object({
   cash_account: z.number().optional().nullable(),
 });
 
-/**
- * Creates a payment against a specific invoice. This is the only way to change an invoice's status from 'pending' to 'processing' or 'completed'.
- * @param data - The payment details.
- * @returns The created payment object.
- */
 export const createInvoicePayment = async (data: T.CreateInvoicePaymentPayload) => {
   const validatedData = createInvoicePaymentSchema.parse(data);
   const response = await apiFetch(invoicePaymentsEndpoint, {
@@ -296,23 +351,21 @@ export const createInvoicePayment = async (data: T.CreateInvoicePaymentPayload) 
   return response.json();
 };
 
-// --- UTILITY & DATA FETCHING ACTIONS (Excellent, no changes needed) ---
-
 export const getInvoiceItemsByInvoice = async (invoiceId: number): Promise<T.InvoiceItem[]> => {
   const params = new URLSearchParams({ invoice: invoiceId.toString() });
   return fetchAllData<T.InvoiceItem>(invoiceItemsEndpoint, params);
 };
 
 export const getPaymentTypes = async (): Promise<T.PaymentType[]> => {
-    return fetchAllData<T.PaymentType>('transactions/paymenttypes/');
+    return fetchAllData<T.PaymentType>('transactions/payment-types/');
 }
 
 export const getBankAccounts = async (): Promise<T.BankAccount[]> => {
-    return fetchAllData<T.BankAccount>('transactions/bankaccounts/');
+    return fetchAllData<T.BankAccount>('transactions/bank-accounts/');
 }
 
 export const getMfsAccounts = async (): Promise<T.MFSAccount[]> => {
-    return fetchAllData<T.MFSAccount>('transactions/mfsaccounts/');
+    return fetchAllData<T.MFSAccount>('transactions/mfs-accounts/');
 }
 
 export const getCashAccounts = async (branchId?: number): Promise<T.CashAccount[]> => {
@@ -320,5 +373,5 @@ export const getCashAccounts = async (branchId?: number): Promise<T.CashAccount[
     if (branchId) {
         params.append('branch', branchId.toString());
     }
-    return fetchAllData<T.CashAccount>('transactions/cashaccounts/', params);
+    return fetchAllData<T.CashAccount>('transactions/cash-accounts/', params);
 }

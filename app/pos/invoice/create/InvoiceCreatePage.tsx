@@ -14,14 +14,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency } from "@/lib/utils/utils";
-import { Product } from "@/app/inventory/products/ProductTypes/ProductType";
+import { Product } from "@/app/inventory/product-catalogs/ProductTypes/ProductType";
 import { Customer } from "@/app/pos/customers/types/customerTypes";
 import { createInvoice, createInvoiceItem } from '../actions/invoiceactions';
 import { Invoice, CreateInvoicePayload, CreateInvoiceItemPayload } from '../types/invoiceType';
 import InvoicePaymentForm from '../InvoicePaymentForm';
 import { useAuth } from '@/context/AuthContext';
 import { getCustomers } from '@/app/pos/customers/actions/customersaction';
-import { getProducts } from '@/app/inventory/products/actions/products';
+import { getProducts } from '@/app/inventory/product-catalogs/actions/products';
 import Link from 'next/link';
 
 const formSchema = z.object({
