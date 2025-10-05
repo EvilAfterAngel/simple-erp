@@ -6,23 +6,16 @@ import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 
-// Import all types from the consolidated types file
 import * as T from '../types/POtype';
 
-// Import all schemas from the dedicated schemas file
 import {
   createPOSchema,
   updatePOSchema,
   createPurchasePaymentSchema,
+  directRefundSchema,
 } from '../types/Schemas';
 
-// A new schema is needed for the custom 'place-order-and-pay' action.
 const placeOrderAndPaySchema = createPurchasePaymentSchema.omit({ purchase_order: true });
-
-// ============================================================================
-// GENERIC API HELPERS (UNCHANGED)
-// ============================================================================
-
 const ensureTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
 
 async function handleApiError(response: Response): Promise<never> {
@@ -37,13 +30,9 @@ async function handleApiError(response: Response): Promise<never> {
       errorMessage = errorData?.detail || JSON.stringify(errorData);
     }
   } catch (e) {
-    // Ignore JSON parsing errors if the response is not JSON
   }
   throw new Error(errorMessage);
 }
-
-// NOTE: This helper is so useful, it could be moved to a central /lib/api.ts file
-// to be shared between POactions.ts and PRactions.ts
 export async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
   const accessToken = await getValidAccessToken();
   if (!accessToken) throw new Error('Authentication failed: No access token.');
@@ -99,18 +88,12 @@ async function deleteItem(endpoint: string, id: number, revalidationPaths: strin
   revalidationPaths.forEach(path => revalidatePath(path));
 }
 
-// ============================================================================
-// ENDPOINTS
-// ============================================================================
-
 const purchaseOrderEndpoint = 'inventory/purchase-orders/';
 const poDetailEndpoint = 'inventory/purchase-order-details/';
 const purchasePaymentEndpoint = 'inventory/purchase-payments/';
+const purchaseReturnEndpoint = 'inventory/purchase-returns/';
 const mainPath = '/inventory/purchase-order';
-
-// ============================================================================
-// PURCHASE ORDER ACTIONS
-// ============================================================================
+const returnPath = '/inventory/purchase-return';
 
 export const getPurchaseOrders = async (params?: URLSearchParams): Promise<T.PaginatedPurchaseOrders> => {
   const response = await apiFetch(`${purchaseOrderEndpoint}?${params?.toString() || ''}`);
@@ -157,11 +140,6 @@ export const placeOrderAndPay = async (
     return response.json();
 };
 
-
-// ============================================================================
-// PURCHASE ORDER DETAIL ACTIONS
-// ============================================================================
-
 export const deletePurchaseOrderDetail = async (detailId: number, orderId: number): Promise<void> => {
     return deleteItem(poDetailEndpoint, detailId, [`${mainPath}/${orderId}`]);
 };
@@ -173,24 +151,11 @@ export const getPurchaseOrderDetailsForSelect = async (): Promise<T.PurchaseOrde
     return data.results;
 };
 
-// --- THIS IS THE NEW, CORRECT FUNCTION ---
-/**
- * Fetches a single Purchase Order Detail by its ID.
- * This is required for the Purchase Exchange detail page.
- * @param id The ID of the PurchaseOrderDetail to fetch.
- * @returns A promise that resolves to the full PurchaseOrderDetail object.
- */
 export const getPurchaseOrderDetailById = async (id: number): Promise<T.PurchaseOrderDetail> => {
   const formattedEndpoint = ensureTrailingSlash(poDetailEndpoint);
   const response = await apiFetch(`${formattedEndpoint}${id}/`);
   return response.json();
 };
-// -----------------------------------------
-
-
-// ============================================================================
-// PURCHASE PAYMENT ACTIONS
-// ============================================================================
 
 export const getPurchasePayments = async (params?: URLSearchParams): Promise<T.PaginatedPurchasePayments> => {
   const response = await apiFetch(`${purchasePaymentEndpoint}?${params?.toString() || ''}`);
@@ -210,4 +175,25 @@ export const createPurchasePayment = async (data: T.CreatePurchasePaymentPayload
 export const deletePurchasePayment = async (paymentId: number, purchaseOrderId: number): Promise<void> => {
   const orderPath = `${mainPath}/${purchaseOrderId}`;
   return deleteItem(purchasePaymentEndpoint, paymentId, [mainPath, orderPath]);
+};
+
+export const processDirectRefundForReturn = async (
+  purchaseReturnId: number,
+  data: T.DirectRefundPayload
+): Promise<{ status: string }> => {
+  const validatedData = directRefundSchema.parse(data);
+  const formattedEndpoint = ensureTrailingSlash(purchaseReturnEndpoint);
+  const response = await apiFetch(
+    `${formattedEndpoint}${purchaseReturnId}/process-direct-refund/`,
+    {
+      method: 'POST',
+      body: JSON.stringify(validatedData),
+    }
+  );
+
+  // Revalidate the list of returns and potentially the detail page for this return
+  revalidatePath(returnPath);
+  revalidatePath(`${returnPath}/${purchaseReturnId}`);
+
+  return response.json();
 };

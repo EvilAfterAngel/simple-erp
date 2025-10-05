@@ -2,10 +2,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { User, Phone, MapPin, Home, Hash, Calendar, CreditCard, Banknote, ShoppingCart, HandCoins, Siren } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
-// CORRECTED: Import the new function
 import { getCustomer, getAllCustomerTransactions } from "../actions/customersaction";
 import { Customer, Transaction } from "../types/customerTypes";
-import { formatCurrency, formatDate } from "@/lib/utils/utils";
+import { formatCurrency, formatDateTime } from "@/lib/utils/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { notFound } from 'next/navigation';
@@ -18,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 interface Props {
-    params: {id: string}
+    params: Promise<{id: string}> // Change to Promise
 }
 
 const getTransactionDescription = (t: Transaction): string => {
@@ -36,16 +35,18 @@ const getTransactionDescription = (t: Transaction): string => {
   }
 };
 
-export default async function CustomerDetailPage({params: {id}}: Props) {
+export default async function CustomerDetailPage(props: Props) {
+  // Await the params before destructuring
+  const params = await props.params;
+  const { id } = params;
+  
   let customer: Customer | null = null;
   let transactions: Transaction[] = [];
 
   try {
     const customerId = parseInt(id as string);
-    // Fetch data concurrently using the new function
     [customer, transactions] = await Promise.all([
       getCustomer(customerId),
-      // CORRECTED: Call the new action to get ALL transactions
       getAllCustomerTransactions(customerId)
     ]);
 
@@ -55,8 +56,6 @@ export default async function CustomerDetailPage({params: {id}}: Props) {
   }
 
   if (!customer) {
-    // getCustomer would throw an error handled by the catch block which calls notFound()
-    // This is a fallback, but the catch block should handle it.
     notFound();
   }
 
@@ -146,8 +145,8 @@ export default async function CustomerDetailPage({params: {id}}: Props) {
                   <CardContent>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                       <div>
-                        <p><strong>Created:</strong> {formatDate(customer.customer_created_at)}</p>
-                        <p><strong>Last Updated:</strong> {formatDate(customer.customer_updated_at)}</p>
+                        <p><strong>Created:</strong> {formatDateTime(customer.customer_created_at)}</p>
+                        <p><strong>Last Updated:</strong> {formatDateTime(customer.customer_updated_at)}</p>
                       </div>
                       <div>
                         <p><strong>Created By:</strong> {customer.created_by_email}</p>
@@ -221,18 +220,14 @@ export default async function CustomerDetailPage({params: {id}}: Props) {
                     <TableBody>
                       {transactions.map((transaction) => (
                         <TableRow key={transaction.id}>
-                          {/* CORRECTED: Use payment_date from the model */}
-                          <TableCell>{formatDate(transaction.payment_date)}</TableCell>
+                          <TableCell>{formatDateTime(transaction.payment_date)}</TableCell>
                           <TableCell>
-                            {/* CORRECTED: Use transaction_type from the model */}
                             <Badge variant={transaction.transaction_type === 'payment' ? 'default' : 'secondary'}>
                               {transaction.transaction_type}
                             </Badge>
                           </TableCell>
                           <TableCell>{getTransactionDescription(transaction)}</TableCell>
-                          {/* CORRECTED: Use amount_paid from the model */}
                           <TableCell className="text-right">{formatCurrency(transaction.amount_paid)}</TableCell>
-                           {/* CORRECTED: Use amount_due from the model */}
                           <TableCell className="text-right">{formatCurrency(transaction.amount_due)}</TableCell>
                         </TableRow>
                       ))}

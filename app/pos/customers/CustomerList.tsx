@@ -17,6 +17,7 @@ import { Customer, PaginatedResponse } from "./types/customerTypes";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
+import Link from "next/link";
 
 const initialFormData = {
   title: "Mr",
@@ -380,7 +381,9 @@ export default function Customers() {
                         ) : (
                           <div className="flex items-center gap-2">
                             <User className="h-4 w-4 text-muted-foreground" />
-                            <a href={`/pos/customers/${customer.id}`} className="hover:underline cursor-pointer font-semibold">{customer.title} {customer.customer_name}</a>
+                            <Link href={`/pos/customers/${customer.id}`} className="hover:underline cursor-pointer font-semibold">
+                              {customer.title} {customer.customer_name}
+                            </Link>
                           </div>
                         )}
                       </TableCell>
