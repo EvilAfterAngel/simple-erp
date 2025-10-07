@@ -1,36 +1,47 @@
-export interface PaginatedResponse<T> {
-    count: number;
-    next: string | null;
-    previous: string | null;
-    results: T[];
-}
+//app\inventory\warehouse\types\WarehouseTypes.ts
+import { z } from 'zod';
 
-type Optional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+export const warehouseApiSchema = z.object({
+    id: z.number(),
+    created_by: z.number().nullable(),
+    created_by_email: z.string().nullable(),
+    warehouse_name: z.string(),
+    warehouse_address: z.string(),
+    warehouse_telephone_number: z.string().nullable(),
+    warehouse_created_at: z.string(),
+    warehouse_updated_at: z.string(),
+    is_active: z.boolean(),
+});
 
-export interface Branch {
-    id: number;
-    name: string;
-    created_at?: string;
-    updated_at?: string;
-    is_active: boolean; // Added if Branch also has is_active
-}
+export const warehousePayloadSchema = warehouseApiSchema.omit({
+    id: true,
+    created_by: true,
+    created_by_email: true,
+    warehouse_created_at: true,
+    warehouse_updated_at: true,
+}).extend({
+    warehouse_name: z.string().min(1, "Warehouse name is required"),
+    warehouse_address: z.string().min(1, "Warehouse address is required"),
+    is_active: z.boolean().default(true),
+});
 
-export interface Warehouse {
-    id: number;
-    created_by: number | null;
-    created_by_email: string | null;
-    warehouse_name: string;
-    warehouse_address: string;
-    warehouse_telephone_number: string;
-    warehouse_created_at: string;
-    warehouse_updated_at: string;
-    is_active: boolean;
-}
+export const paginatedWarehouseSchema = z.object({
+    count: z.number(),
+    next: z.string().nullable(),
+    previous: z.string().nullable(),
+    results: z.array(warehouseApiSchema),
+});
 
-// Optional: If you need a version where some fields are optional
-export interface WarehouseCreatePayload extends Optional<Warehouse, 
-    'id' | 'created_by' | 'created_by_email' | 
-    'warehouse_created_at' | 'warehouse_updated_at' | 'is_active'> {
-    // You can add specific overrides here if needed
-    is_active?: boolean; // Make optional for creation
-}
+export type Warehouse = z.infer<typeof warehouseApiSchema>;
+export type WarehousePayload = z.infer<typeof warehousePayloadSchema>;
+
+export type PaginatedWarehouseResponse = z.infer<typeof paginatedWarehouseSchema>;
+
+export const branchSchema = z.object({
+    id: z.number(),
+    name: z.string(),
+    created_at: z.string().datetime().optional(),
+    updated_at: z.string().datetime().optional(),
+    is_active: z.boolean(),
+});
+export type Branch = z.infer<typeof branchSchema>;

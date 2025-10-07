@@ -5,15 +5,8 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-
 import * as T from '../types/POtype';
-
-import {
-  createPOSchema,
-  updatePOSchema,
-  createPurchasePaymentSchema,
-  directRefundSchema,
-} from '../types/Schemas';
+import { createPOSchema,updatePOSchema,createPurchasePaymentSchema,directRefundSchema,} from '../types/Schemas';
 
 const placeOrderAndPaySchema = createPurchasePaymentSchema.omit({ purchase_order: true });
 const ensureTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
@@ -190,8 +183,6 @@ export const processDirectRefundForReturn = async (
       body: JSON.stringify(validatedData),
     }
   );
-
-  // Revalidate the list of returns and potentially the detail page for this return
   revalidatePath(returnPath);
   revalidatePath(`${returnPath}/${purchaseReturnId}`);
 

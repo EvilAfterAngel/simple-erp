@@ -1,13 +1,5 @@
 // app/transactions/payment-transaction/types/payment-transaction-types.ts
 
-
-// =============================================================================
-// NESTED TYPES FOR THE 'source_object_display' GENERIC FOREIGN KEY
-// =============================================================================
-
-/**
- * Represents a simplified PettyCashExpense object when nested inside a Transaction.
- */
 export interface PettyCashExpenseForGFK {
   id: number;
   name: string;
@@ -16,9 +8,6 @@ export interface PettyCashExpenseForGFK {
   branch: number;
 }
 
-/**
- * Represents a simplified InvoicePayment object when nested inside a Transaction.
- */
 export interface InvoicePaymentForGFK {
   id: number;
   amount: string;
@@ -27,9 +16,6 @@ export interface InvoicePaymentForGFK {
   invoice: number;
 }
 
-/**
- * Represents a simplified PurchasePayment object when nested inside a Transaction.
- */
 export interface PurchasePaymentForGFK {
   id: number;
   amount: string;
@@ -38,29 +24,17 @@ export interface PurchasePaymentForGFK {
   purchase_order: number;
 }
 
-/**
- * A union of all possible shapes for the source_object_display field.
- * It can also be a simple string as a fallback.
- */
 export type SourceObjectDisplay =
   | PettyCashExpenseForGFK
   | InvoicePaymentForGFK
   | PurchasePaymentForGFK
   | string;
 
-
-// =============================================================================
-// PRIMARY TRANSACTION TYPE
-// =============================================================================
-
-/**
- * Represents a single financial Transaction record from the API.
- */
 export interface Transaction {
   id: number;
   branch: number;
   user: number | null;
-  date: string; // ISO 8601 format
+  date: string;
   amount: string;
   transaction_type: 'sale' | 'refund' | 'supplier_payment' | 'expense' | 'income';
   payment_type: number;
@@ -78,13 +52,6 @@ export interface Transaction {
   source_object_display: SourceObjectDisplay | null;
 }
 
-// =============================================================================
-// API RESPONSE TYPES
-// =============================================================================
-
-/**
- * Represents the paginated response for a list of Transaction records.
- */
 export interface PaginatedResponse<T> {
   count: number;
   next: string | null;

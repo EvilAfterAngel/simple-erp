@@ -6,10 +6,6 @@ import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/audit-adjustmentTypes';
 
-// =========================================================================
-// GENERIC API HELPERS (Copied from your provided template)
-// =========================================================================
-
 const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
 
 async function handleApiError(response: Response): Promise<never> {
@@ -23,7 +19,7 @@ async function handleApiError(response: Response): Promise<never> {
         } else {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
         }
-    } catch (e) { /* Fallback if the error response is not JSON */ }
+    } catch (e) {}
     throw new Error(errorMessage);
 }
 
@@ -41,7 +37,7 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
     const response = await fetch(url, {
         ...options,
         headers,
-        cache: 'no-store', // Adjustments should always be fresh
+        cache: 'no-store',
     });
 
     if (!response.ok) return handleApiError(response);
@@ -56,7 +52,6 @@ async function fetchPaginatedData<T>(endpoint: string, params?: URLSearchParams)
 async function fetchAllData<T>(endpoint:string, params?: URLSearchParams): Promise<T[]> {
     const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
     const data = await response.json();
-    // Handle both paginated and non-paginated responses gracefully
     if (data && 'results' in data && Array.isArray(data.results)) {
         return data.results as T[];
     }
@@ -70,17 +65,10 @@ async function createItem<Payload, Response>(endpoint: string, data: Payload, sc
     return response.json();
 }
 
-
-// =========================================================================
-// INVENTORY ADJUSTMENT SPECIFIC ACTIONS
-// =========================================================================
-
 const REVALIDATE_PATH = '/inventory/inventory-adjustments';
 const ADJUSTMENTS_ENDPOINT = '/inventory/inventory-adjustments/';
 const PRODUCTS_ENDPOINT = '/inventory/products/';
 const WAREHOUSES_ENDPOINT = '/inventory/warehouses/';
-
-// --- Zod Schema for Validation ---
 
 const inventoryAdjustmentSchema = z.object({
   product: z.number().int().positive({ message: 'A product must be selected.' }),
@@ -92,20 +80,9 @@ const inventoryAdjustmentSchema = z.object({
 
 export type InventoryAdjustmentPayload = z.infer<typeof inventoryAdjustmentSchema>;
 
-
-// --- Main Adjustment Actions ---
-
-/**
- * Fetches a paginated list of inventory adjustments.
- * @param params - URLSearchParams for pagination, filtering, and searching.
- */
 export const getInventoryAdjustments = async (params?: URLSearchParams) => 
     fetchPaginatedData<T.InventoryAdjustment>(ADJUSTMENTS_ENDPOINT, params);
 
-/**
- * Creates a new inventory adjustment.
- * @param data - The payload for the new adjustment.
- */
 export const createInventoryAdjustment = async (data: InventoryAdjustmentPayload) =>
     createItem<InventoryAdjustmentPayload, T.InventoryAdjustment>(
         ADJUSTMENTS_ENDPOINT,
@@ -114,34 +91,17 @@ export const createInventoryAdjustment = async (data: InventoryAdjustmentPayload
         REVALIDATE_PATH
     );
 
-// NOTE: update and delete actions are intentionally omitted for Inventory Adjustments.
-// An adjustment is a historical record, similar to a financial transaction. 
-// It should not be altered or deleted. To correct a mistake, a new, opposite
-// adjustment should be created. This preserves the integrity of the audit trail.
-
-
-// --- Actions for Form Dropdowns ---
-
-/**
- * Searches for products based on a query string for the combobox.
- * @param searchTerm The string to search for (name or SKU).
- */
 export async function searchProducts(searchTerm: string): Promise<T.ProductForSelect[]> {
     if (!searchTerm.trim()) return [];
     
     const params = new URLSearchParams({ 
         search: searchTerm, 
-        page_size: '20' // Limit results for performance
+        page_size: '20'
     });
-    
-    // Using fetchAllData as it correctly extracts the 'results' array
+
     return fetchAllData<T.ProductForSelect>(PRODUCTS_ENDPOINT, params);
 }
 
-/**
- * Fetches all active warehouses for the select dropdown.
- * This is acceptable as the number of warehouses is expected to be small.
- */
 export async function getAllWarehouses(): Promise<T.WarehouseForSelect[]> {
     const params = new URLSearchParams({ page_size: '100' });
     return fetchAllData<T.WarehouseForSelect>(WAREHOUSES_ENDPOINT, params);

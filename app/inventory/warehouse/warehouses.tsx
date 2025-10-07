@@ -1,511 +1,299 @@
 "use client";
 
-import { getWarehouses,createWarehouse,updateWarehouse,} from "./actions/Warehouseactions";
 import { useState, useEffect, useCallback } from "react";
-import { Card,CardHeader,CardTitle,CardContent,CardFooter,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Home, Plus, MoreHorizontal, Edit, Trash2, Check, X } from "lucide-react";
-import { Warehouse as WarehouseType } from "./types/WarehouseTypes";
+import { useDebounce } from "use-debounce";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
-import { useRouter } from "next/navigation";
-import { SkeletonCard } from "@/components/ui/skeleton-card";
-import { Badge } from "@/components/ui/badge";
+import { getWarehouses, createWarehouse, updateWarehouse, deleteWarehouse } from "./actions/Warehouseactions";
+import { WarehousePayload, Warehouse as WarehouseType } from "./types/WarehouseTypes";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger } from "@radix-ui/react-alert-dialog";
-import { AlertDialogFooter, AlertDialogHeader } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
+import { Home, Plus, MoreHorizontal, Edit, Trash2, Check, X, Search, ArrowUpDown, Calendar } from "lucide-react";
 
-type FormData = {
-  name: string;
-  address: string;
-  telephone: string;
-  is_active: boolean;
-};
+const ITEMS_PER_PAGE = 10;
 
-function LoadingSkeleton() {
-  return (
-    <div className="space-y-4">
-      {Array.from({ length: 3 }).map((_, i) => (
-        <SkeletonCard key={i} />
-      ))}
-    </div>
-  );
-}
+export default function WarehousesPage() {
+    const [warehouses, setWarehouses] = useState<WarehouseType[]>([]);
+    const [pageLoading, setPageLoading] = useState(true);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    
+    // Form and Editing State
+    const [showForm, setShowForm] = useState(false);
+    const [editingId, setEditingId] = useState<number | null>(null);
+    const [formData, setFormData] = useState<WarehousePayload>({ warehouse_name: "", warehouse_address: "", warehouse_telephone_number: "", is_active: true });
+    const [editData, setEditData] = useState<WarehousePayload>({ warehouse_name: "", warehouse_address: "", warehouse_telephone_number: "", is_active: true });
+    
+    // Pagination, Search, and Sort State
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalCount, setTotalCount] = useState(0);
+    const [ordering, setOrdering] = useState<string>('');
+    const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
-export default function Warehouses({
-  searchParams,
-}: {
-  searchParams: { [key: string]: string | undefined };
-}) {
-  const page = Number(searchParams.page) || 1;
-  const search = searchParams.search || "";
+    const fetchWarehouses = useCallback(async (page: number, order: string, search: string) => {
+        setPageLoading(true);
+        try {
+            const params = { page, page_size: ITEMS_PER_PAGE, ordering: order, search };
+            const data = await getWarehouses(params);
+            setWarehouses(data.results);
+            setTotalCount(data.count);
+            setTotalPages(Math.ceil(data.count / ITEMS_PER_PAGE));
+        } catch (error: any) {
+            toast.error("Failed to fetch warehouses", { description: error.message });
+        } finally {
+            setPageLoading(false);
+        }
+    }, []);
 
-  const [warehouses, setWarehouses] = useState<WarehouseType[]>([]);
-  const [selectedWarehouse, setSelectedWarehouse] =
-    useState<WarehouseType | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState<FormData>({
-    name: "",
-    address: "",
-    telephone: "",
-    is_active: true,
-  });
+    useEffect(() => {
+        fetchWarehouses(currentPage, ordering, debouncedSearchTerm);
+    }, [currentPage, ordering, debouncedSearchTerm, fetchWarehouses]);
 
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [editData, setEditData] = useState({
-    name: "",
-    address: "",
-    telephone: "",
-    is_active: true,
-  });
+    useEffect(() => {
+        if (currentPage !== 1) {
+            setCurrentPage(1);
+        }
+    }, [debouncedSearchTerm, ordering]);
+    
+    const refetchCurrentPage = () => fetchWarehouses(currentPage, ordering, debouncedSearchTerm);
 
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [warehouseData, setWarehouseData] = useState<{
-    count: number;
-    next: string | null;
-    previous: string | null;
-    results: WarehouseType[];
-  } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>, setter: React.Dispatch<React.SetStateAction<WarehousePayload>>) => {
+        setter(prev => ({ ...prev, [e.target.name]: e.target.value }));
+    };
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      params.set("page", String(page));
-      if (search) {
-        params.set("search", search);
-      }
+    const handleCheckboxChange = (checked: boolean | 'indeterminate', setter: React.Dispatch<React.SetStateAction<WarehousePayload>>) => {
+        setter(prev => ({ ...prev, is_active: !!checked }));
+    };
 
-      const data = await getWarehouses(params);
-      setWarehouseData(data);
-      setWarehouses(data.results);
-    } catch (error: any) {
-      console.error("Error fetching warehouses:", error);
-      toast.error("Error fetching warehouses", {
-        description: error.message || "Something went wrong.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [page, search]);
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setIsSubmitting(true);
+        try {
+            await createWarehouse({...formData,warehouse_telephone_number: formData.warehouse_telephone_number || null,});
+            toast.success("Warehouse created successfully!");
+            setShowForm(false);
+            setFormData({ warehouse_name: "", warehouse_address: "", warehouse_telephone_number: "", is_active: true });
+            refetchCurrentPage();
+        } catch (error: any) {
+            toast.error("Failed to create warehouse", { description: error.message });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
 
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    const handleUpdate = async (id: number) => {
+        setIsSubmitting(true);
+        try {
+            await updateWarehouse(id, editData);
+            toast.success("Warehouse updated successfully!");
+            setEditingId(null);
+            refetchCurrentPage();
+        } catch (error: any) {
+            toast.error("Failed to update warehouse", { description: error.message });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+    
+    const handleDelete = async (id: number) => {
+        setIsSubmitting(true);
+        try {
+            await deleteWarehouse(id);
+            toast.success("Warehouse archived successfully!");
+             if (warehouses.length === 1 && currentPage > 1) {
+                setCurrentPage(currentPage - 1);
+            } else {
+                refetchCurrentPage();
+            }
+        } catch (error: any) {
+            toast.error("Failed to archive warehouse", { description: error.message });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
 
-  useEffect(() => {
-    if (selectedWarehouse) {
-      setFormData({
-        name: selectedWarehouse.warehouse_name,
-        address: selectedWarehouse.warehouse_address,
-        telephone: selectedWarehouse.warehouse_telephone_number,
-        is_active: selectedWarehouse.is_active,
-      });
-    } else {
-      setFormData({
-        name: "",
-        address: "",
-        telephone: "",
-        is_active: true,
-      });
-    }
-  }, [selectedWarehouse]);
+    const startEditing = (warehouse: WarehouseType) => {
+        setEditingId(warehouse.id);
+        setEditData({
+            warehouse_name: warehouse.warehouse_name,
+            warehouse_address: warehouse.warehouse_address,
+            warehouse_telephone_number: warehouse.warehouse_telephone_number || null,
+            is_active: warehouse.is_active,
+        });
+        setShowForm(false);
+    };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
+    const generatePageNumbers = () => {
+        const pages = [];
+        const maxVisiblePages = 5;
+        if (totalPages <= maxVisiblePages) {
+            for (let i = 1; i <= totalPages; i++) pages.push(i);
+        } else {
+            pages.push(1);
+            let start = Math.max(2, currentPage - 1);
+            let end = Math.min(totalPages - 1, currentPage + 1);
+            if (currentPage <= 2) end = 4;
+            if (currentPage >= totalPages - 1) start = totalPages - 3;
+            if (start > 2) pages.push('...');
+            for (let i = start; i <= end; i++) pages.push(i);
+            if (end < totalPages - 1) pages.push('...');
+            if (totalPages > 1) pages.push(totalPages);
+        }
+        return pages;
+    };
+    
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const formatDate = (dateString: string) => new Date(dateString).toLocaleString();
+    const toggleSortOrder = () => setOrdering(prev => prev === 'warehouse_name' ? '-warehouse_name' : 'warehouse_name');
 
-  const handleEditInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setEditData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleUpdate = async (id: number) => {
-    if (!editData.name.trim()) {
-      toast.error("Please enter a warehouse name");
-      return;
-    }
-
-    const originalWarehouse = warehouses.find((c) => c.id === id);
-    if (
-      originalWarehouse &&
-      originalWarehouse.warehouse_name === editData.name &&
-      originalWarehouse.warehouse_address === editData.address &&
-      originalWarehouse.warehouse_telephone_number === editData.telephone &&
-      originalWarehouse.is_active === editData.is_active
-    ) {
-      setEditingId(null);
-      return;
-    }
-
-    try {
-      const updatedWarehouse = await updateWarehouse(id, {
-        warehouse_name: editData.name,
-        warehouse_address: editData.address,
-        warehouse_telephone_number: editData.telephone,
-        is_active: editData.is_active,
-      });
-
-      setWarehouses(
-        warehouses.map((warehouse) =>
-          warehouse.id === id ? updatedWarehouse : warehouse
-        )
-      );
-      setEditingId(null);
-      toast.success("Warehouse updated successfully!");
-      fetchData();
-    } catch (error: any) {
-      console.error("Update error details:", error);
-      toast.error(
-        `Failed to update warehouse: ${
-          error instanceof Error ? error.message : "Unknown error"
-        }`
-      );
-    }
-  };
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
-
-  const handleCancelAdd = () => {
-    setShowForm(false);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    try {
-      await createWarehouse({
-        warehouse_name: formData.name,
-        warehouse_address: formData.address,
-        warehouse_telephone_number: formData.telephone,
-        is_active: formData.is_active,
-      });
-
-      await fetchData();
-
-      setFormData({
-        name: "",
-        address: "",
-        telephone: "",
-        is_active: true,
-      });
-
-      setShowForm(false);
-
-      toast.success("Warehouse added successfully!");
-    } catch (error: any) {
-      console.error("Error adding warehouse:", error);
-      toast.error("Error adding warehouse", {
-        description: error.message || "Something went wrong.",
-      });
-    }
-  };
-
-  const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData((prev) => ({ ...prev, is_active: e.target.checked }));
-    setEditData((prev) => ({ ...prev, is_active: e.target.checked }));
-  };
-
-  const handleDelete = async (id: number) => {
-    try {
-      //   await deleteWarehouse(id); // Uncomment if you have a deleteWarehouse action
-      setWarehouses(warehouses.filter((warehouse) => warehouse.id !== id));
-      toast.success("Warehouse deleted successfully!");
-    } catch (error) {
-      toast.error("Failed to delete warehouse");
-      console.error(error);
-    }
-  };
-  const startEditing = (warehouse: WarehouseType) => {
-    setEditingId(warehouse.id);
-    setEditData({
-      name: warehouse.warehouse_name,
-      address: warehouse.warehouse_address,
-      telephone: warehouse.warehouse_telephone_number,
-      is_active: warehouse.is_active,
-    });
-  };
-
-  const cancelEditing = () => {
-    setEditingId(null);
-  };
-  if (loading) {
     return (
-      <div className="min-h-screen bg-background p-4 md:p-8">
-        <div className="max-w-7xl mx-auto">
-          <h1 className="text-3xl font-bold mb-8 text-foreground">
-            Warehouse Management
-          </h1>
-          <p>Loading warehouses...</p>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="min-h-screen bg-background p-4 md:p-8">
-      <Toaster />
-      <div className="max-w-7xl mx-auto">
-        <h1 className="text-3xl font-bold mb-8 text-foreground">
-          Warehouse Management
-        </h1>
+        <div className="w-full max-w-7xl mx-auto mt-8">
+            <Toaster />
+            <h1 className="text-3xl font-bold mb-8">Warehouse Management</h1>
+            <Card>
+                <CardHeader>
+                    <div className="flex justify-between items-center">
+                        <CardTitle>Warehouses ({totalCount})</CardTitle>
+                        <Button size="sm" onClick={() => { setShowForm(true); setEditingId(null); }} disabled={isSubmitting}>
+                            <Plus className="mr-2 h-4 w-4" /> Add New
+                        </Button>
+                    </div>
+                </CardHeader>
 
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
-            <h2 className="text-xl font-semibold text-foreground">
-              Warehouses
-            </h2>
-            <Button size="sm" onClick={() => setShowForm(true)}>
-              <Plus className="mr-2 h-4 w-4" /> Add New
-            </Button>
-          </div>
+                <div className="px-6 pb-4 border-t">
+                    <div className="relative mt-4">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                        <Input placeholder="Search warehouses by name, address..." className="pl-10" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                    </div>
+                </div>
 
-          {showForm && (
-            <Card className="bg-card text-card-foreground">
-              <CardHeader>
-                <CardTitle>Add New Warehouse</CardTitle>
-              </CardHeader>
-              <form onSubmit={handleSubmit}>
-                <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="name">Name</Label>
-                    <Input
-                      id="name"
-                      name="name"
-                      value={formData.name}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="address">Address</Label>
-                    <Input
-                      id="address"
-                      name="address"
-                      value={formData.address}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="telephone">Telephone</Label>
-                    <Input
-                      id="telephone"
-                      name="telephone"
-                      value={formData.telephone}
-                      onChange={handleInputChange}
-                    />
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Label htmlFor="is_active">Active</Label>
-                    <Checkbox
-                      id="is_active"
-                      checked={formData.is_active}
-                      onCheckedChange={(checked) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          is_active: !!checked,
-                        }))
-                      }
-                    />
-                  </div>
+                {showForm && (
+                    <form onSubmit={handleSubmit}>
+                        <CardContent className="space-y-4 border-t pt-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="warehouse_name">Name *</Label>
+                                    <Input id="warehouse_name" name="warehouse_name" value={formData.warehouse_name} onChange={(e) => handleInputChange(e, setFormData)} required />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="warehouse_telephone_number">Telephone</Label>
+                                    <Input id="warehouse_telephone_number" name="warehouse_telephone_number" value={formData.warehouse_telephone_number || ''} onChange={(e) => handleInputChange(e, setFormData)} />
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="warehouse_address">Address *</Label>
+                                <Input id="warehouse_address" name="warehouse_address" value={formData.warehouse_address} onChange={(e) => handleInputChange(e, setFormData)} required />
+                            </div>
+                            <div className="flex items-center space-x-2 pt-2">
+                                <Checkbox id="is_active_add" checked={formData.is_active} onCheckedChange={(c) => handleCheckboxChange(c, setFormData)} />
+                                <Label htmlFor="is_active_add">Active</Label>
+                            </div>
+                        </CardContent>
+                        <CardFooter className="flex justify-end gap-2 py-2">
+                            <Button variant="outline" type="button" onClick={() => setShowForm(false)}>Cancel</Button>
+                            <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Saving..." : "Save"}</Button>
+                        </CardFooter>
+                    </form>
+                )}
+
+                <CardContent className="p-0">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="w-16">SL#</TableHead>
+                                <TableHead>
+                                    <Button variant="ghost" onClick={toggleSortOrder} className="px-1">
+                                        Name <ArrowUpDown className="ml-2 h-4 w-4" />
+                                    </Button>
+                                </TableHead>
+                                <TableHead>Address</TableHead>
+                                <TableHead>Telephone</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead>Last Updated</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {pageLoading ? (
+                                <TableRow><TableCell colSpan={7} className="text-center py-8">Loading...</TableCell></TableRow>
+                            ) : warehouses.length === 0 ? (
+                                <TableRow><TableCell colSpan={7} className="text-center py-8">No warehouses found.</TableCell></TableRow>
+                            ) : (
+                                warehouses.map((warehouse, index) => (
+                                    <TableRow key={warehouse.id}>
+                                        <TableCell className="font-medium">{startIndex + index + 1}</TableCell>
+                                        <TableCell>
+                                            {editingId === warehouse.id ? (
+                                                <Input name="warehouse_name" value={editData.warehouse_name} onChange={(e) => handleInputChange(e, setEditData)} />
+                                            ) : (
+                                                <div className="flex items-center gap-2"><Home className="h-4 w-4" />{warehouse.warehouse_name}</div>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>{editingId === warehouse.id ? <Input name="warehouse_address" value={editData.warehouse_address} onChange={(e) => handleInputChange(e, setEditData)} /> : warehouse.warehouse_address}</TableCell>
+                                        <TableCell>{editingId === warehouse.id ? <Input name="warehouse_telephone_number" value={editData.warehouse_telephone_number || ''} onChange={(e) => handleInputChange(e, setEditData)} /> : warehouse.warehouse_telephone_number}</TableCell>
+                                        <TableCell>
+                                            {editingId === warehouse.id ? (
+                                                <Checkbox checked={editData.is_active} onCheckedChange={(c) => handleCheckboxChange(c, setEditData)} />
+                                            ) : (
+                                                <Badge variant={warehouse.is_active ? "default" : "secondary"}>{warehouse.is_active ? "Active" : "Inactive"}</Badge>
+                                            )}
+                                        </TableCell>
+                                        <TableCell><div className="flex items-center gap-2"><Calendar className="h-4 w-4" />{formatDate(warehouse.warehouse_updated_at)}</div></TableCell>
+                                        <TableCell className="text-right">
+                                            {editingId === warehouse.id ? (
+                                                <div className="flex justify-end gap-2">
+                                                    <Button variant="ghost" size="icon" onClick={() => handleUpdate(warehouse.id)} disabled={isSubmitting}><Check className="h-4 w-4 text-green-500" /></Button>
+                                                    <Button variant="ghost" size="icon" onClick={() => setEditingId(null)} disabled={isSubmitting}><X className="h-4 w-4 text-red-500" /></Button>
+                                                </div>
+                                            ) : (
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0" disabled={isSubmitting}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end">
+                                                        <DropdownMenuItem onClick={() => startEditing(warehouse)}><Edit className="mr-2 h-4 w-4" /><span>Edit</span></DropdownMenuItem>
+                                                        <AlertDialog>
+                                                            <AlertDialogTrigger asChild><DropdownMenuItem className="text-red-600" onSelect={(e) => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" /><span>Archive</span></DropdownMenuItem></AlertDialogTrigger>
+                                                            <AlertDialogContent>
+                                                                <AlertDialogHeader><AlertDialogTitle>Archive {warehouse.warehouse_name}?</AlertDialogTitle><AlertDialogDescription>This will mark the warehouse as inactive but will not delete it.</AlertDialogDescription></AlertDialogHeader>
+                                                                <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDelete(warehouse.id)}>Archive</AlertDialogAction></AlertDialogFooter>
+                                                            </AlertDialogContent>
+                                                        </AlertDialog>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
+                        </TableBody>
+                    </Table>
                 </CardContent>
-                <CardFooter className="flex justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => setShowForm(false)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button type="submit">Save</Button>
-                </CardFooter>
-              </form>
+                {totalPages > 1 && (
+                    <CardFooter className="flex items-center justify-between border-t py-4">
+                        <div className="text-xs text-muted-foreground">Showing <strong>{startIndex + 1}-{Math.min(startIndex + ITEMS_PER_PAGE, totalCount)}</strong> of <strong>{totalCount}</strong> warehouses</div>
+                        <Pagination>
+                            <PaginationContent>
+                                <PaginationItem><PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); if (currentPage > 1) setCurrentPage(p => p - 1); }} aria-disabled={currentPage === 1} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} /></PaginationItem>
+                                {generatePageNumbers().map((page, index) => (
+                                    <PaginationItem key={index}>
+                                        {page === '...' ? <span className="px-4 py-2">...</span> : <PaginationLink href="#" isActive={currentPage === page} onClick={(e) => { e.preventDefault(); setCurrentPage(page as number); }}>{page}</PaginationLink>}
+                                    </PaginationItem>
+                                ))}
+                                <PaginationItem><PaginationNext href="#" onClick={(e) => { e.preventDefault(); if (currentPage < totalPages) setCurrentPage(p => p + 1); }} aria-disabled={currentPage === totalPages} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} /></PaginationItem>
+                            </PaginationContent>
+                        </Pagination>
+                    </CardFooter>
+                )}
             </Card>
-          )}
-
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Address</TableHead>
-                  <TableHead>Telephone</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Created At</TableHead>
-                  <TableHead>Last Updated</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {warehouses.map((warehouse) => (
-                  <TableRow key={warehouse.id}>
-                    <TableCell className="font-medium">
-                      {editingId === warehouse.id ? (
-                        <div className="space-y-2">
-                          <Label
-                            htmlFor={`name-${warehouse.id}`}
-                            className="text-xs"
-                          >
-                            Name *
-                          </Label>
-                          <Input
-                            id={`name-${warehouse.id}`}
-                            value={editData.name}
-                            onChange={handleEditInputChange}
-                            name="name"
-                            className="w-full"
-                          />
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <Home className="h-4 w-4" />
-                          <span>{warehouse.warehouse_name}</span>
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {editingId === warehouse.id ? (
-                        <Input
-                          value={editData.address}
-                          onChange={handleEditInputChange}
-                          name="address"
-                        />
-                      ) : (
-                        warehouse.warehouse_address
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {editingId === warehouse.id ? (
-                        <Input
-                          value={editData.telephone}
-                          onChange={handleEditInputChange}
-                          name="telephone"
-                        />
-                      ) : (
-                        warehouse.warehouse_telephone_number
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {editingId === warehouse.id ? (
-                        <Checkbox
-                          id={`is_active-${warehouse.id}`}
-                          checked={editData.is_active}
-                          onCheckedChange={(checked) =>
-                            setEditData((prev) => ({
-                              ...prev,
-                              is_active: !!checked,
-                            }))
-                          }
-                        />
-                      ) : (
-                        <Badge
-                          variant={warehouse.is_active ? "default" : "secondary"}
-                        >
-                          {warehouse.is_active ? "Active" : "Inactive"}
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {formatDate(warehouse.warehouse_created_at)}
-                    </TableCell>
-                    <TableCell>
-                      {formatDate(warehouse.warehouse_updated_at)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {editingId === warehouse.id ? (
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleUpdate(warehouse.id)}
-                          >
-                            <Check className="h-4 w-4 stroke-green-500" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={cancelEditing}
-                          >
-                            <X className="h-4 w-4 stroke-red-500" />
-                          </Button>
-                        </div>
-                      ) : (
-                        <div className="flex justify-end">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" className="h-8 w-8 p-0">
-                                <span className="sr-only">Open menu</span>
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem
-                                onClick={() => startEditing(warehouse)}
-                              >
-                                <Edit className="mr-2 h-4 w-4" />
-                                <span>Edit</span>
-                              </DropdownMenuItem>
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <DropdownMenuItem
-                                    className="text-red-600 focus:text-red-600"
-                                    onSelect={(e) => e.preventDefault()}
-                                  >
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    <span>Delete</span>
-                                  </DropdownMenuItem>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>
-                                      Delete {warehouse.warehouse_name}?
-                                    </AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                      This action cannot be undone. This will
-                                      permanently delete the warehouse.
-                                    </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction
-                                      onClick={() => handleDelete(warehouse.id)}
-                                      className="bg-red-600 hover:bg-red-700"
-                                    >
-                                      Delete
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
         </div>
-      </div>
-    </div>
-  );
+    );
 }

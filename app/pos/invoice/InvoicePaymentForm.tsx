@@ -22,10 +22,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-// Helper for formatting currency
 import { formatCurrency } from "@/lib/utils/utils";
 
-// Action and type imports
 import {
   getInvoiceById,
   createInvoicePayment,
@@ -40,14 +38,14 @@ import {
   BankAccount,
   MFSAccount,
   CashAccount,
-  CreateInvoicePaymentPayload, // Import payload type for clarity
+  CreateInvoicePaymentPayload,
 } from "./types/invoiceType";
 
 interface InvoicePaymentFormProps {
   isOpen: boolean;
   onClose: () => void;
   onPaymentSuccess: () => void;
-  invoiceId: number | null; // Allow null to prevent initial fetch errors
+  invoiceId: number | null;
 }
 
 const InvoicePaymentForm: React.FC<InvoicePaymentFormProps> = ({
@@ -56,23 +54,18 @@ const InvoicePaymentForm: React.FC<InvoicePaymentFormProps> = ({
   onPaymentSuccess,
   invoiceId,
 }) => {
-  // --- STATE MANAGEMENT ---
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [paymentTypes, setPaymentTypes] = useState<PaymentType[]>([]);
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
   const [mfsAccounts, setMfsAccounts] = useState<MFSAccount[]>([]);
   const [cashAccounts, setCashAccounts] = useState<CashAccount[]>([]);
-
   const [amount, setAmount] = useState("");
   const [selectedPaymentTypeId, setSelectedPaymentTypeId] = useState<string>("");
   const [selectedBankAccountId, setSelectedBankAccountId] = useState<string>("");
   const [selectedMfsAccountId, setSelectedMfsAccountId] = useState<string>("");
   const [selectedCashAccountId, setSelectedCashAccountId] = useState<string>("");
-
-  // --- DERIVED STATE ---
   const selectedPaymentType = useMemo(() => {
     return paymentTypes.find(pt => pt.id.toString() === selectedPaymentTypeId);
   }, [selectedPaymentTypeId, paymentTypes]);
@@ -81,7 +74,6 @@ const InvoicePaymentForm: React.FC<InvoicePaymentFormProps> = ({
     return invoice ? parseFloat(invoice.due_amount) : 0;
   }, [invoice]);
 
-  // --- DATA FETCHING ---
 useEffect(() => {
     if (isOpen && invoiceId) {
       const fetchData = async () => {
@@ -97,7 +89,6 @@ useEffect(() => {
             getPaymentTypes(),
             getBankAccounts(),
             getMfsAccounts(),
-            // **FIX:** Pass the branch ID from the nested object
             getCashAccounts(inv.branch.id), 
           ]);
 
@@ -116,8 +107,6 @@ useEffect(() => {
       fetchData();
     }
 }, [isOpen, invoiceId, onClose]);
-  
-  // --- FORM HANDLING & STATE RESET ---
   const resetFormState = useCallback(() => {
     setInvoice(null);
     setAmount("");
@@ -187,8 +176,7 @@ useEffect(() => {
     } finally {
         setIsSubmitting(false);
     }
-  };
-  
+  };  
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="sm:max-w-md">
@@ -200,7 +188,6 @@ useEffect(() => {
             <span className="font-bold text-red-600"> Due: {formatCurrency(dueAmount)}</span>
           </DialogDescription>
         </DialogHeader>
-
         {isLoading ? (
             <div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin" /></div>
         ) : (
@@ -209,7 +196,6 @@ useEffect(() => {
               <Label htmlFor="amount" className="text-right">Amount</Label>
               <Input id="amount" value={amount} onChange={(e) => setAmount(e.target.value)} className="col-span-3" type="number" placeholder="Enter amount to pay" />
             </div>
-
             <div className="grid grid-cols-4 items-center gap-4">
                 <Label htmlFor="paymentType" className="text-right">Pay Via</Label>
                 <Select value={selectedPaymentTypeId} onValueChange={setSelectedPaymentTypeId}>
@@ -221,8 +207,6 @@ useEffect(() => {
                     </SelectContent>
                 </Select>
             </div>
-            
-            {/* Conditional Account Fields */}
             {selectedPaymentType?.name.toLowerCase().includes('cash') && (
                 <div className="grid grid-cols-4 items-center gap-4 animate-in fade-in">
                     <Label htmlFor="cashAccount" className="text-right">To Account</Label>
@@ -233,8 +217,7 @@ useEffect(() => {
                         </SelectContent>
                     </Select>
                 </div>
-            )}
-            
+            )}            
             {(selectedPaymentType?.name.toLowerCase().includes('card') || selectedPaymentType?.name.toLowerCase().includes('bank') || selectedPaymentType?.name.toLowerCase().includes('cheque')) && (
                  <div className="grid grid-cols-4 items-center gap-4 animate-in fade-in">
                     <Label htmlFor="bankAccount" className="text-right">To Account</Label>
@@ -245,8 +228,7 @@ useEffect(() => {
                         </SelectContent>
                     </Select>
                 </div>
-            )}
-            
+            )}            
             {selectedPaymentType?.name.toLowerCase().includes('mobile') && (
                  <div className="grid grid-cols-4 items-center gap-4 animate-in fade-in">
                     <Label htmlFor="mfsAccount" className="text-right">To Account</Label>
@@ -258,10 +240,8 @@ useEffect(() => {
                     </Select>
                 </div>
             )}
-
           </div>
         )}
-
         <DialogFooter>
           <Button variant="outline" onClick={handleClose}>Cancel</Button>
           <Button onClick={handleSubmit} disabled={isSubmitting || isLoading || dueAmount <= 0}>
@@ -270,7 +250,6 @@ useEffect(() => {
           </Button>
         </DialogFooter>
       </DialogContent>
-      {/* Keep Toaster here if not present in the parent layout */}
       <Toaster richColors position="top-right" />
     </Dialog>
   );

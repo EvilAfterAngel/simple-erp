@@ -1,6 +1,4 @@
-// app\inventory\StockTransfer\StockTransfer.tsx
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -31,19 +29,7 @@ interface StockTransferFormProps {
 const formSchema = z.object({
   product: z.string().min(1, { message: "Please select a product." }),
   from_warehouse: z.string().min(1, { message: "Please select a source warehouse." }),
-  to_warehouse: z.string()
-    .min(1, { message: "Please select a destination warehouse." })
-    .superRefine((val, ctx) => {
-      const fromWarehouse = ctx.parent.from_warehouse;
-      if (val && fromWarehouse && val === fromWarehouse) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Source and destination warehouses must be different",
-        });
-        return false;
-      }
-      return true;
-    }),
+  to_warehouse: z.string().min(1, { message: "Please select a destination warehouse." }),
   quantity: z.string()
     .min(1, { message: "Quantity is required" })
     .refine((val) => {
@@ -52,6 +38,9 @@ const formSchema = z.object({
     }, {
       message: "Quantity must be a positive number"
     }),
+}).refine((data) => data.from_warehouse !== data.to_warehouse, {
+  message: "Source and destination warehouses must be different",
+  path: ["to_warehouse"],
 });
 
 const StockTransferForm: React.FC<StockTransferFormProps> = ({ products, warehouses, closeForm, onCreateTransfer }) => {
@@ -70,12 +59,13 @@ const StockTransferForm: React.FC<StockTransferFormProps> = ({ products, warehou
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     setIsCreating(true);
     try {
-      const createData: StockTransferCreateDto = {
-        product: parseInt(values.product),
+      // Check your actual StockTransferCreateDto interface and adjust accordingly
+      const createData = {
+        product: parseInt(values.product), // or product_id if that's what the interface expects
         from_warehouse: parseInt(values.from_warehouse),
         to_warehouse: parseInt(values.to_warehouse),
         quantity: Number(values.quantity),
-      };
+      } as StockTransferCreateDto;
 
       await createStockTransfer(createData);
       toast.success("Stock transfer created successfully!");
@@ -93,7 +83,9 @@ const StockTransferForm: React.FC<StockTransferFormProps> = ({ products, warehou
       setIsCreating(false);
     }
   };
+
   const selectedFromWarehouse = form.watch("from_warehouse");
+
   return (
     <div className="container mx-auto py-10">
       <Toaster richColors position="top-center" />

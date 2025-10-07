@@ -25,7 +25,7 @@ async function handleApiError(response: Response): Promise<never> {
         } else {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
         }
-    } catch (e) { /* Fallback if the error response is not JSON */ }
+    } catch (e) {}
     throw new Error(errorMessage);
 }
 
@@ -66,7 +66,6 @@ async function fetchAllData<T>(endpoint:string, params?: URLSearchParams): Promi
 }
 
 async function fetchItemById<T>(endpoint: string, id: number): Promise<T> {
-    // Use the helper to guarantee the base endpoint has a slash
     const formattedEndpoint = ensureTrailingSlash(endpoint);
     const response = await apiFetch(`${formattedEndpoint}${id}/`);
     return response.json();
@@ -81,7 +80,6 @@ async function createItem<Payload, Response>(endpoint: string, data: Payload, sc
 
 async function updateItem<Payload, Response>(endpoint: string, id: number, data: Payload, schema: z.ZodType<Payload>, path: string): Promise<Response> {
     const validatedData = schema.parse(data);
-    // Use the helper here as well
     const formattedEndpoint = ensureTrailingSlash(endpoint);
     const response = await apiFetch(`${formattedEndpoint}${id}/`, { method: 'PATCH', body: JSON.stringify(validatedData) });
     revalidatePath(path);
@@ -90,13 +88,11 @@ async function updateItem<Payload, Response>(endpoint: string, id: number, data:
 }
 
 async function deleteItem(endpoint: string, id: number, path: string): Promise<void> {
-    // And here
     const formattedEndpoint = ensureTrailingSlash(endpoint);
     await apiFetch(`${formattedEndpoint}${id}/`, { method: 'DELETE' });
     revalidatePath(path);
 }
 
-// Brand
 const brandSchema = z.object({ brand_name: z.string().min(1), supplier: z.number().int().positive() });
 export type BrandPayload = z.infer<typeof brandSchema>;
 export const getBrands = async (p?: URLSearchParams) => fetchPaginatedData<T.Brand>('inventory/brands/', p);

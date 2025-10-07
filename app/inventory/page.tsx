@@ -10,8 +10,6 @@ export const metadata: Metadata = {
   description: 'List Of All Inventory Functions',
 };
 
-
-
 export default function Page() {
   return (
     <SidebarProvider>
@@ -23,11 +21,9 @@ export default function Page() {
           <Separator orientation="vertical" className="mr-2 h-4" />
           <BreadCrumb/>
         </div>
-        
       </header>
       <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
         <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 md:min-h-min">
-          {/* Embed Department List Here */}
           <Inventory />
         </div>
       </div>

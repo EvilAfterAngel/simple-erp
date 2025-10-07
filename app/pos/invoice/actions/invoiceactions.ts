@@ -11,9 +11,7 @@ import { Customer } from '@/app/pos/customers/types/customerTypes';
 import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/invoiceType';
-import { Invoice } from '../types/invoiceType';
 
-// Add Zod schema for paginated invoice response
 const paginatedInvoiceSchema = z.object({
     count: z.number(),
     next: z.string().nullable(),
@@ -143,7 +141,6 @@ async function handleApiError(response: Response): Promise<never> {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
         }
     } catch (e) {
-        // If JSON parsing fails, use the default error message
     }
     throw new Error(errorMessage);
 }
@@ -194,8 +191,6 @@ export const fetchAllPaginatedData = async (
                 console.warn("Unexpected API response format: 'results' is not an array. Full response:", data);
                 throw new Error("Unexpected API response format: 'results' is not an array.");
             }
-
-            // Type assertion to handle the conversion
             allResults = allResults.concat(data.results as T.Invoice[]);
             nextUrl = data.next;
         } catch (error) {

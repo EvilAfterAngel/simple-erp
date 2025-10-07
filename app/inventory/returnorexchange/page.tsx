@@ -1,14 +1,12 @@
-// File: app/inventory/returnorexchange/page.tsx
+import type { Metadata } from "next";
+import ReturnExchangeTabs from "./return-exchange-tabs";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import PurchaseReturnsList from "./returns/page";
 
-// --- THE FIX IS HERE ---
-// This now correctly imports the page component from the 'exchanges' folder
-import PurchaseExchangesPage from "./exchanges/page"; 
+export const metadata: Metadata = {
+  title: "Purchase Returns & Exchanges | Inventory Management",
+  description: "Manage claims, credits, refunds, and exchanges with suppliers.",
+};
 
-// This is a Server Component, so it's clean and simple.
-// It composes the two list pages (which are client components) into a tabbed interface.
 export default function ReturnAndExchangePage() {
   return (
     <div className="w-full max-w-7xl mx-auto mt-8 p-4">
@@ -20,21 +18,8 @@ export default function ReturnAndExchangePage() {
           </p>
         </div>
       </div>
+      <ReturnExchangeTabs />
 
-      <Tabs defaultValue="returns" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 sm:w-[400px]">
-          <TabsTrigger value="returns">Returns</TabsTrigger>
-          <TabsTrigger value="exchanges">Exchanges</TabsTrigger>
-        </TabsList>
-        <TabsContent value="returns" className="mt-4">
-          {/* Renders the returns list page within this tab */}
-          <PurchaseReturnsList />
-        </TabsContent>
-        <TabsContent value="exchanges" className="mt-4">
-          {/* Renders the exchanges list page within this tab */}
-          <PurchaseExchangesPage />
-        </TabsContent>
-      </Tabs>
     </div>
   );
 }

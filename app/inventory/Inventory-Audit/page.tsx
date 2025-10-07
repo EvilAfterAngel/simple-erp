@@ -2,20 +2,15 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import BreadCrumb from "@/components/BreadCrumb";
 import { AppSidebar } from "@/components/app-sidebar";
-
-import type { Metadata } from 'next';
 import InventoryAuditsPage from "./InventoryAudits";
-
-
-
-
+import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Inventory Audit',
   description: 'Inventory Audit',
 };
 
-export default function Page({ searchParams }: { searchParams: { [key: string]: string | undefined } }) {
+export default function Page({}: { searchParams: { [key: string]: string | undefined } }) {
   return (
     <SidebarProvider>
       <AppSidebar />

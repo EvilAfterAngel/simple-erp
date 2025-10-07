@@ -4,15 +4,34 @@ import React from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { FilePlus, Barcode, BriefcaseBusiness, Warehouse, PackageSearch, ShoppingBasket, PersonStanding, BellElectric, ClipboardPlus, ChartCandlestick } from "lucide-react";
+import { 
+  FilePlus, 
+  Barcode, 
+  BriefcaseBusiness, 
+  Warehouse, 
+  PackageSearch, 
+  ShoppingBasket, 
+  PersonStanding, 
+  BellElectric, 
+  ClipboardPlus, 
+  ChartCandlestick,
+  Users,
+  Tags,
+  FolderTree,
+  Package,
+  PackageX,
+  Truck,
+  Receipt,
+  RotateCcw,
+  BarChart3,
+  Settings
+} from "lucide-react";
 import {
     HoverCard,
     HoverCardContent,
     HoverCardTrigger,
 } from "@/components/ui/hover-card"
 import { Skeleton } from "@/components/ui/skeleton";
-
-
 
 interface NavItem {
     name: string;
@@ -24,19 +43,19 @@ interface NavItem {
 const navItems: NavItem[] = [
     {
         name: "Supplier",
-        icon: <PersonStanding className="mr-2 h-4 w-4" />,
+        icon: <Users className="mr-2 h-4 w-4" />, // Better for suppliers/people
         description: "View and manage suppliers",
         path: "/inventory/supplier",
     },
     {
         name: "Brands",
-        icon: <Barcode className="mr-2 h-4 w-4" />,
+        icon: <Tags className="mr-2 h-4 w-4" />, // Better for brands/tags
         description: "View and manage product brand",
         path: "/inventory/brand",
     },
     {
         name: "Category",
-        icon: <BriefcaseBusiness className="mr-2 h-4 w-4" />,
+        icon: <FolderTree className="mr-2 h-4 w-4" />, // Better for categories/hierarchy
         description: "View and manage product category",
         path: "/inventory/category",
     },
@@ -48,7 +67,7 @@ const navItems: NavItem[] = [
     },
     {
         name: "Product list",
-        icon: <ShoppingBasket className="mr-2 h-4 w-4" />,
+        icon: <Package className="mr-2 h-4 w-4" />, // Better for product listings
         description: "View and manage product catalog",
         path: "/inventory/productlist",
     },
@@ -66,7 +85,7 @@ const navItems: NavItem[] = [
     },
     {
         name: "Damage Products",
-        icon: <BellElectric className="mr-2 h-4 w-4" />,
+        icon: <PackageX className="mr-2 h-4 w-4" />, // Specifically for damaged goods
         description: "Manage damaged or unsellable products",
         path: "/inventory/damageProducts",
     },
@@ -78,19 +97,19 @@ const navItems: NavItem[] = [
     },
     {
         name: "View Goods Receipt Note (GRN)",
-        icon: <FilePlus className="mr-2 h-4 w-4" />,
+        icon: <Truck className="mr-2 h-4 w-4" />, // Represents receiving goods
         description: "Goods Receipt Note (GRN) for received orders",
         path: "/inventory/grn",
     },
     {
         name: "View Purchase Challan",
-        icon: <FilePlus className="mr-2 h-4 w-4" />,
+        icon: <Receipt className="mr-2 h-4 w-4" />, // Better for receipts/challans
         description: "View challan for purchase orders",
         path: "/inventory/purchasechallan",
     },
     {
         name: "Return/Exchange",
-        icon: <ChartCandlestick className="mr-2 h-4 w-4" />,
+        icon: <RotateCcw className="mr-2 h-4 w-4" />, // Represents returns/exchanges
         description: "Return Order or Exchange Order",
         path: "/inventory/returnorexchange",
     },
@@ -100,20 +119,19 @@ const navItems: NavItem[] = [
         description: "View Inventory Audit",
         path: "/inventory/Inventory-Audit",
     },
-        {
+    {
         name: "Inventory Adjustment",
-        icon: <ClipboardPlus className="mr-2 h-4 w-4" />,
+        icon: <Settings className="mr-2 h-4 w-4" />, // Represents adjustments/settings
         description: "View and Update Inventory Adjustment",
         path: "/inventory/Inventory-Adjustment",
     },
     {
         name: "Reports",
-        icon: <ClipboardPlus className="mr-2 h-4 w-4" />,
+        icon: <BarChart3 className="mr-2 h-4 w-4" />, // Better for reports/analytics
         description: "View and Inventory Reports",
         path: "/inventory/reports",
     },
 ];
-
 
 interface InventoryProps {
     isLoading?: boolean;
@@ -125,7 +143,6 @@ const Inventory: React.FC<InventoryProps> = ({ isLoading = false }) => {
     const handleCardClick = (path: string) => {
         router.push(path);
     };
-
 
     return (
         <Card className="w-full max-w-7xl mx-auto mt-8 bg-background text-foreground">
@@ -157,7 +174,7 @@ const Inventory: React.FC<InventoryProps> = ({ isLoading = false }) => {
                                     <Card
                                         className={cn(
                                             "flex-1 cursor-pointer transition-shadow hover:shadow-lg border-2 border-transparent hover:border-primary/20 bg-card text-card-foreground",
-                                            "hover:bg-accent hover:text-accent-foreground" //Added hover styles for better visual feedback
+                                            "hover:bg-accent hover:text-accent-foreground"
                                         )}
                                         onClick={() => handleCardClick(item.path)}
                                     >

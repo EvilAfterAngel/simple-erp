@@ -22,18 +22,19 @@ import { formatCurrency } from "@/lib/utils/utils";
 const poFormSchema = z.object({
     id: z.number(),
     status: z.string(),
-    supplier_id: z.coerce.number().min(1, "Select a supplier."),
-    warehouse_id: z.coerce.number().min(1, "Select a warehouse."),
+    supplier_id: z.number().min(1, "Select a supplier."),
+    warehouse_id: z.number().min(1, "Select a warehouse."),
     estimated_delivery_date: z.string().nullable().optional(),
     details: z.array(z.object({
         id: z.number().optional(),
-        product: z.coerce.number().min(1),
-        quantity: z.coerce.number().int().positive("Quantity must be positive."),
-        discount: z.coerce.number().min(0).optional().default(0),
-        tax: z.coerce.number().min(0).optional().default(0),
-        vat: z.coerce.number().min(0).optional().default(0),
+        product: z.number().min(1),
+        quantity: z.number().int().positive("Quantity must be positive."),
+        discount: z.number().min(0),
+        tax: z.number().min(0),
+        vat: z.number().min(0),
     })).min(1, "Add at least one product."),
 });
+
 type POFormData = z.infer<typeof poFormSchema>;
 
 interface POUpdateFormProps {
@@ -106,30 +107,27 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
             const data = await getPurchaseOrder(id);
             setPurchaseOrder(data);
             
-            // FIX 1: Access the nested supplier object
             const selectedSupplier = suppliers.find(s => s.id === data.supplier.id);
             setSupplierPhone(selectedSupplier?.supplier_telephone_number || "N/A");
             setSupplierAddress(selectedSupplier?.supplier_address || "N/A");
-    
-            // FIX 2: Access the nested warehouse object and its phone number
+
             const selectedWarehouse = warehouses.find(w => w.id === data.warehouse.id);
             setWarehousePhone(selectedWarehouse?.warehouse_telephone_number || "N/A"); 
             setWarehouseAddress(selectedWarehouse?.warehouse_address || "N/A");
             
-            // FIX 3: Reset form using the nested IDs
             form.reset({
                 id: data.id,
                 status: data.status,
                 supplier_id: data.supplier.id,
                 warehouse_id: data.warehouse.id,
                 estimated_delivery_date: data.estimated_delivery_date || null,
-                details: data.details.map(detail => ({
+                details: data.details.map((detail: any) => ({
                     id: detail.id,
                     product: typeof detail.product === 'number' ? detail.product : detail.product.id,
                     quantity: detail.quantity,
-                    discount: detail.discount || 0,
-                    tax: detail.tax || 0,
-                    vat: detail.vat || 0
+                    discount: Number(detail.discount) || 0,
+                    tax: Number(detail.tax) || 0,
+                    vat: Number(detail.vat) || 0
                 }))
             });
         } catch (error) { 
@@ -234,7 +232,7 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
         }
 
         const payload: UpdatePurchaseOrderPayload = {
-            status: data.status,
+            status: data.status as any,
             supplier_id: data.supplier_id,
             warehouse_id: data.warehouse_id,
             estimated_delivery_date: data.estimated_delivery_date || null,
@@ -247,6 +245,7 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                 vat: d.vat,
             }))
         };
+
         const toastId = toast.loading("Updating purchase order...");
         try {
             await updatePurchaseOrderAction(purchaseOrder.id, payload);
@@ -572,11 +571,72 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                                             return (
                                                 <TableRow key={item.fieldId}>
                                                     <TableCell className='font-medium'>{product?.product_name}</TableCell>
-                                                    <TableCell><FormField control={form.control} name={`details.${index}.quantity`} render={({ field }) => (<Input type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} min="1" className="w-16 h-8" disabled={orderStatus !== "draft"} />)} /></TableCell>
+                                                    <TableCell>
+                                                        <FormField 
+                                                            control={form.control} 
+                                                            name={`details.${index}.quantity`} 
+                                                            render={({ field }) => (
+                                                                <Input 
+                                                                    type="number" 
+                                                                    {...field} 
+                                                                    onChange={(e) => field.onChange(Number(e.target.value))} 
+                                                                    min="1" 
+                                                                    className="w-16 h-8" 
+                                                                    disabled={orderStatus !== "draft"} 
+                                                                />
+                                                            )} 
+                                                        />
+                                                    </TableCell>
                                                     <TableCell>{formatCurrency(price)}</TableCell>
-                                                    <TableCell><FormField control={form.control} name={`details.${index}.discount`} render={({ field }) => (<Input type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} min="0" max="100" className="w-16 h-8" disabled={orderStatus !== "draft"} />)} /></TableCell>
-                                                    <TableCell><FormField control={form.control} name={`details.${index}.tax`} render={({ field }) => (<Input type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} min="0" className="w-16 h-8" disabled={orderStatus !== "draft"} />)} /></TableCell>
-                                                    <TableCell><FormField control={form.control} name={`details.${index}.vat`} render={({ field }) => (<Input type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} min="0" className="w-16 h-8" disabled={orderStatus !== "draft"} />)} /></TableCell>
+                                                    <TableCell>
+                                                        <FormField 
+                                                            control={form.control} 
+                                                            name={`details.${index}.discount`} 
+                                                            render={({ field }) => (
+                                                                <Input 
+                                                                    type="number" 
+                                                                    {...field} 
+                                                                    onChange={(e) => field.onChange(Number(e.target.value))} 
+                                                                    min="0" 
+                                                                    max="100" 
+                                                                    className="w-16 h-8" 
+                                                                    disabled={orderStatus !== "draft"} 
+                                                                />
+                                                            )} 
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <FormField 
+                                                            control={form.control} 
+                                                            name={`details.${index}.tax`} 
+                                                            render={({ field }) => (
+                                                                <Input 
+                                                                    type="number" 
+                                                                    {...field} 
+                                                                    onChange={(e) => field.onChange(Number(e.target.value))} 
+                                                                    min="0" 
+                                                                    className="w-16 h-8" 
+                                                                    disabled={orderStatus !== "draft"} 
+                                                                />
+                                                            )} 
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <FormField 
+                                                            control={form.control} 
+                                                            name={`details.${index}.vat`} 
+                                                            render={({ field }) => (
+                                                                <Input 
+                                                                    type="number" 
+                                                                    {...field} 
+                                                                    onChange={(e) => field.onChange(Number(e.target.value))} 
+                                                                    min="0" 
+                                                                    className="w-16 h-8" 
+                                                                    disabled={orderStatus !== "draft"} 
+                                                                />
+                                                            )} 
+                                                        />
+                                                    </TableCell>
                                                     <TableCell>{formatCurrency(subtotal)}</TableCell>
                                                     <TableCell>{formatCurrency(netTotal)}</TableCell>
                                                     {orderStatus === "draft" && (

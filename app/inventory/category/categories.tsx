@@ -18,9 +18,7 @@ import { useDebounce } from "use-debounce";
 
 const ITEMS_PER_PAGE = 10;
 
-export default function Categories({ searchParams }: {
-  searchParams: { [key: string]: string | undefined };
-}) {
+export default function Categories() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [pageLoading, setPageLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -36,53 +34,42 @@ export default function Categories({ searchParams }: {
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
   const fetchCategories = useCallback(async (page: number, order: string, search: string) => {
-        setPageLoading(true);
-        try {
-            const queryParams: { [key: string]: string | number } = {
-                page: page,
-                page_size: ITEMS_PER_PAGE
-            };
-
-            if (order) queryParams.ordering = order;
-            if (search) queryParams.search = search;
-
-            console.log("fetchCategories - queryParams:", queryParams); // Log the query parameters
-            const {results, count} = await getCategories(queryParams); // Call getCategories here
-            console.log("fetchCategories - response:", results);
-
-            // Check if the response is an array before setting the state
-            if (Array.isArray(results)) {
-                setCategories(results);
-                setTotalCount(count); // set totalcount with real count
-                setTotalPages(Math.ceil(count / ITEMS_PER_PAGE)); //set totalpages with real pages
-            } else {
-                console.warn("fetchCategories - Unexpected response format: expected an array of categories.");
-            }
-        } catch (error) {
-            console.error("fetchCategories - Failed to fetch categories:", error);
-            toast.error("Failed to fetch categories");
-        } finally {
-            setPageLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        fetchCategories(currentPage, ordering, debouncedSearchTerm);
-    }, [currentPage, ordering, debouncedSearchTerm, fetchCategories]);
-
-  useEffect(() => {
-    if (currentPage !== 1) {
-        setCurrentPage(1);
-    } else {
-        fetchCategories(1, ordering, debouncedSearchTerm);
+    setPageLoading(true);
+    try {
+      const queryParams: { [key: string]: string | number } = {
+        page: page,
+        page_size: ITEMS_PER_PAGE
+      };
+      if (order) queryParams.ordering = order;
+      if (search) queryParams.search = search;
+      
+      const { results, count } = await getCategories(queryParams);
+      if (Array.isArray(results)) {
+        setCategories(results);
+        setTotalCount(count);
+        setTotalPages(Math.ceil(count / ITEMS_PER_PAGE));
+      } else {
+        console.warn("fetchCategories - Unexpected response format: expected an array of categories.");
+        toast.error("Received an unexpected format for categories.");
+      }
+    } catch (error) {
+      console.error("fetchCategories - Failed to fetch categories:", error);
+      toast.error(`Failed to fetch categories: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setPageLoading(false);
     }
-  }, [ordering, debouncedSearchTerm, fetchCategories]);
+  }, []);
 
   useEffect(() => {
     fetchCategories(currentPage, ordering, debouncedSearchTerm);
-  }, [currentPage]);
-  
-  // REASON FOR CHANGE: Removed client-side filtering useEffect. It's no longer needed.
+  }, [currentPage, ordering, debouncedSearchTerm, fetchCategories]);
+
+  // When search or sort changes, go back to page 1
+  useEffect(() => {
+    if (currentPage !== 1) {
+      setCurrentPage(1);
+    }
+  }, [debouncedSearchTerm, ordering]);
 
   const toggleSortOrder = () => {
     let newOrdering = ordering === 'category_name' ? '-category_name' : 'category_name';
@@ -124,7 +111,22 @@ export default function Categories({ searchParams }: {
     }
   };
 
-const handleDelete = async (id: number) => { setIsSubmitting(true); try { await deleteCategory(id); toast.success("Category deleted successfully!"); if (categories.length === 1 && currentPage > 1) { setCurrentPage(currentPage - 1); } else { refetchCurrentPage(); } } catch (error) { toast.error("Failed to delete category"); } finally { setIsSubmitting(false); }};
+  const handleDelete = async (id: number) => { 
+    setIsSubmitting(true); 
+    try { 
+      await deleteCategory(id); 
+      toast.success("Category deleted successfully!"); 
+      if (categories.length === 1 && currentPage > 1) { 
+        setCurrentPage(currentPage - 1); 
+      } else { 
+        refetchCurrentPage(); 
+      } 
+    } catch (error) { 
+      toast.error("Failed to delete category"); 
+    } finally { 
+      setIsSubmitting(false); 
+    }
+  };
 
   const handleAddClick = () => { setShowForm(true); setFormData({ category_name: "" }); setEditingId(null); };
   const startEditing = (category: Category) => { setEditingId(category.id); setEditData({ category_name: category.category_name }); setShowForm(false); };
@@ -132,27 +134,74 @@ const handleDelete = async (id: number) => { setIsSubmitting(true); try { await 
   const handleCancelAdd = () => setShowForm(false);
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>, setter: React.Dispatch<React.SetStateAction<{ category_name: string }>>) => { const { name, value } = e.target; setter(prev => ({ ...prev, [name]: value })); };
 
-
   const formatDate = (dateString: string) => new Date(dateString).toLocaleString();
-  const getPageNumbers = () => { const pages = []; const maxVisiblePages = 5; let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2)); let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1); if (endPage - startPage + 1 < maxVisiblePages) { startPage = Math.max(1, endPage - maxVisiblePages + 1); } for (let i = startPage; i <= endPage; i++) { pages.push(i); } return pages; };
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  
+  // The new, more advanced pagination logic from your products page
+  const generatePageNumbers = () => {
+    const pages = [];
+    const maxVisiblePages = 5;
+
+    if (totalPages <= maxVisiblePages) {
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      pages.push(1);
+      let start = Math.max(2, currentPage - 1);
+      let end = Math.min(totalPages - 1, currentPage + 1);
+      if (currentPage <= 2) {
+        end = 4;
+      }
+      if (currentPage >= totalPages - 1) {
+        start = totalPages - 3;
+      }
+      if (start > 2) {
+        pages.push('...');
+      }
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+      if (end < totalPages - 1) {
+        pages.push('...');
+      }
+      if (totalPages > 1) {
+        pages.push(totalPages);
+      }
+    }
+    return pages;
+  };
+
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+        setCurrentPage(prev => prev - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+      if (currentPage < totalPages) {
+          setCurrentPage(prev => prev + 1);
+      }
+  };
+
+  const handlePageClick = (page: number) => {
+      setCurrentPage(page);
+  };
 
   return (
-        <div className="w-full max-w-7xl mx-auto mt-8">
+    <div className="w-full max-w-7xl mx-auto mt-8">
       <Toaster />
       <div className="max-w-7xl mx-auto">
         <h1 className="text-3xl font-bold mb-8">Category Management</h1>
         <Card>
           <CardHeader>
             <div className="flex justify-between items-center">
-              <CardTitle>Categories</CardTitle>
+              <CardTitle>Categories ({totalCount})</CardTitle>
               <Button size="sm" onClick={handleAddClick} disabled={isSubmitting}>
                 <Plus className="mr-2 h-4 w-4" /> Add New
               </Button>
             </div>
           </CardHeader>
-          
-          {/* Search Bar */}
           <div className="px-6 pb-4">
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -167,17 +216,17 @@ const handleDelete = async (id: number) => { setIsSubmitting(true); try { await 
               />
             </div>
           </div>
-          {showForm && ( 
+          {showForm && (
             <form onSubmit={handleSubmit}>
               <CardContent className="space-y-4 border-t pt-4">
                 <div className="space-y-2">
                   <Label htmlFor="category_name">Category Name *</Label>
-                  <Input 
-                    id="category_name" 
-                    name="category_name" 
-                    value={formData.category_name} 
-                    onChange={(e) => handleInputChange(e, setFormData)} 
-                    required 
+                  <Input
+                    id="category_name"
+                    name="category_name"
+                    value={formData.category_name}
+                    onChange={(e) => handleInputChange(e, setFormData)}
+                    required
                     disabled={isSubmitting}
                   />
                 </div>
@@ -190,9 +239,8 @@ const handleDelete = async (id: number) => { setIsSubmitting(true); try { await 
                   {isSubmitting ? "Saving..." : "Save"}
                 </Button>
               </CardFooter>
-            </form> 
+            </form>
           )}
-          
           <CardContent className="p-0">
             <div className="rounded-md border-t">
               <Table>
@@ -224,30 +272,30 @@ const handleDelete = async (id: number) => { setIsSubmitting(true); try { await 
                         {searchTerm ? "No categories match your search." : "No categories found."}
                       </TableCell>
                     </TableRow>
-                 ) : (
+                  ) : (
                     categories.map((category, index) => (
                       <TableRow key={category.id}>
                         <TableCell className="text-center font-medium">{startIndex + index + 1}</TableCell>
                         <TableCell className="font-medium">
-                          {editingId === category.id ? ( 
+                          {editingId === category.id ? (
                             <div className="space-y-2">
                               <Label htmlFor={`name-${category.id}`} className="text-xs">
                                 Category Name *
                               </Label>
-                              <Input 
-                                id={`name-${category.id}`} 
-                                value={editData.category_name} 
-                                onChange={(e) => handleInputChange(e, setEditData)} 
-                                name="category_name" 
-                                className="w-full" 
+                              <Input
+                                id={`name-${category.id}`}
+                                value={editData.category_name}
+                                onChange={(e) => handleInputChange(e, setEditData)}
+                                name="category_name"
+                                className="w-full"
                                 disabled={isSubmitting}
                               />
-                            </div> 
-                          ) : ( 
+                            </div>
+                          ) : (
                             <div className="flex items-center gap-2">
                               <Tag className="h-4 w-4" />
                               <span>{category.category_name}</span>
-                            </div> 
+                            </div>
                           )}
                         </TableCell>
                         <TableCell>
@@ -257,7 +305,7 @@ const handleDelete = async (id: number) => { setIsSubmitting(true); try { await 
                           </div>
                         </TableCell>
                         <TableCell className="text-right">
-                          {editingId === category.id ? ( 
+                          {editingId === category.id ? (
                             <div className="flex justify-end gap-2">
                               <Button variant="ghost" size="sm" onClick={() => handleUpdate(category.id)} disabled={isSubmitting}>
                                 <Check className="h-4 w-4 stroke-green-500" />
@@ -265,8 +313,8 @@ const handleDelete = async (id: number) => { setIsSubmitting(true); try { await 
                               <Button variant="ghost" size="sm" onClick={cancelEditing} disabled={isSubmitting}>
                                 <X className="h-4 w-4 stroke-red-500" />
                               </Button>
-                            </div> 
-                          ) : ( 
+                            </div>
+                          ) : (
                             <div className="flex justify-end">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
@@ -301,7 +349,7 @@ const handleDelete = async (id: number) => { setIsSubmitting(true); try { await 
                                   </AlertDialog>
                                 </DropdownMenuContent>
                               </DropdownMenu>
-                            </div> 
+                            </div>
                           )}
                         </TableCell>
                       </TableRow>
@@ -311,8 +359,7 @@ const handleDelete = async (id: number) => { setIsSubmitting(true); try { await 
               </Table>
             </div>
           </CardContent>
-          
-          {totalPages > 1 && ( 
+          {totalPages > 1 && (
             <CardFooter className="flex items-center justify-between border-t py-4">
               <div className="text-xs text-muted-foreground">
                 Showing{" "}
@@ -324,44 +371,36 @@ const handleDelete = async (id: number) => { setIsSubmitting(true); try { await 
               <Pagination>
                 <PaginationContent>
                   <PaginationItem>
-                    <PaginationPrevious 
-                      href="#" 
-                      onClick={(e) => { 
-                        e.preventDefault(); 
-                        if (currentPage > 1) setCurrentPage(currentPage - 1);
-                      }}
-                      aria-disabled={currentPage === 1} 
+                    <PaginationPrevious
+                      href="#"
+                      onClick={(e) => { e.preventDefault(); handlePreviousPage(); }}
+                      aria-disabled={currentPage === 1}
                       className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
                     />
                   </PaginationItem>
-                  {getPageNumbers().map((pageNum) => (
-                    <PaginationItem key={pageNum}>
-                      <PaginationLink 
-                        href="#" 
-                        isActive={currentPage === pageNum} 
-                        onClick={(e) => { 
-                          e.preventDefault(); 
-                          setCurrentPage(pageNum); 
-                        }}
-                      >
-                        {pageNum}
-                      </PaginationLink>
+                  {/* Updated rendering logic to handle '...' */}
+                  {generatePageNumbers().map((page, index) => (
+                    <PaginationItem key={index}>
+                      {page === '...' ? (
+                        <span className="px-4 py-2">...</span>
+                      ) : (
+                        <PaginationLink href="#" isActive={currentPage === page} onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}>
+                          {page}
+                        </PaginationLink>
+                      )}
                     </PaginationItem>
                   ))}
                   <PaginationItem>
-                    <PaginationNext 
-                      href="#" 
-                      onClick={(e) => { 
-                        e.preventDefault(); 
-                        if (currentPage < totalPages) setCurrentPage(currentPage + 1);
-                      }}
-                      aria-disabled={currentPage === totalPages} 
+                    <PaginationNext
+                      href="#"
+                      onClick={(e) => { e.preventDefault(); handleNextPage(); }}
+                      aria-disabled={currentPage === totalPages}
                       className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
                     />
                   </PaginationItem>
                 </PaginationContent>
               </Pagination>
-            </CardFooter> 
+            </CardFooter>
           )}
         </Card>
       </div>

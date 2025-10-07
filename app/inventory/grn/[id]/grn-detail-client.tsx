@@ -36,9 +36,6 @@ const formatDate = (dateString: string | null | undefined): string => {
 interface GoodsReceiptNotesDetailPageProps {
   initialGrnData: GoodsReceiptNote;
 }
-
-// --- CHANGE 1: Create a more powerful Zod schema with superRefine ---
-// This schema will now enforce that received + damaged must equal ordered.
 const createGrnFormSchema = (originalItems: GoodsReceiptNote['items']) => 
   z.object({
     notes: z.string().nullish(),
@@ -53,18 +50,16 @@ const createGrnFormSchema = (originalItems: GoodsReceiptNote['items']) =>
     data.items.forEach((formItem, index) => {
       const originalItem = originalItems.find(item => item.id === formItem.id);
 
-      if (!originalItem) return; // Should not happen in a real scenario
+      if (!originalItem) return;
 
       const totalAccountedFor = formItem.quantity_received + formItem.quantity_damaged;
       
       if (totalAccountedFor !== originalItem.ordered_quantity) {
-        // Add a custom error message to the field. This will be displayed by the <FormMessage /> component.
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [`items`, index, 'quantity_received'],
           message: `Total must equal Ordered Qty (${originalItem.ordered_quantity})`,
         });
-        // Also add it to the damaged field for better visibility
         ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: [`items`, index, 'quantity_damaged'],
@@ -74,7 +69,6 @@ const createGrnFormSchema = (originalItems: GoodsReceiptNote['items']) =>
     });
   });
 
-// We infer the type from the base schema, not the function.
 type FormData = z.infer<ReturnType<typeof createGrnFormSchema>>;
 
 export default function GoodsReceiptNotesDetailPage({
@@ -91,11 +85,9 @@ export default function GoodsReceiptNotesDetailPage({
 
   const poNumber = grn.purchase_order.order_number;
   
-  // --- CHANGE 2: Generate the schema dynamically with the initial data ---
   const grnFormSchema = useMemo(() => createGrnFormSchema(initialGrnData.items), [initialGrnData.items]);
 
   const form = useForm<FormData>({
-    // Use the new dynamic schema for validation
     resolver: zodResolver(grnFormSchema),
     defaultValues: {
       notes: grn.notes || null,
@@ -105,7 +97,7 @@ export default function GoodsReceiptNotesDetailPage({
         quantity_damaged: item.quantity_damaged,
       })),
     },
-    mode: "onChange", // Important for live feedback
+    mode: "onChange",
   });
 
   const { fields } = useFieldArray({
@@ -115,7 +107,6 @@ export default function GoodsReceiptNotesDetailPage({
   });
 
   const handleSaveChanges: SubmitHandler<FormData> = async (data) => {
-    // ... handler logic remains the same
     if (!isPending) {
       toast.error("Cannot save changes", {
         description: "GRN is not in pending status.",
@@ -147,7 +138,6 @@ export default function GoodsReceiptNotesDetailPage({
       toast.success("Changes saved successfully!", { id: toastId });
     } catch (error: any) {
       console.error("Failed to save changes:", error);
-      // The backend error message will now be very specific
       toast.error("Failed to save changes.", {
         id: toastId,
         description: error.message,
@@ -156,7 +146,6 @@ export default function GoodsReceiptNotesDetailPage({
   };
 
   const handleReview = async () => {
-    // ... handler logic remains the same
     setIsReviewAlertOpen(false);
 
     const isValid = await form.trigger();
@@ -197,7 +186,6 @@ export default function GoodsReceiptNotesDetailPage({
   };
 
   const handleApprove = async (createReturn: boolean) => {
-    // ... handler logic remains the same
     setIsApproveAlertOpen(false);
     const isValid = await form.trigger();
     if (!isValid) {
@@ -272,11 +260,8 @@ export default function GoodsReceiptNotesDetailPage({
       if (!originalItem) return false;
       
       const totalAccountedFor = formItem.quantity_received + formItem.quantity_damaged;
-
-      // A business "discrepancy" means items are missing OR damaged.
-      // This is different from our validation rule, which just ensures all items are accounted for.
       return (
-        totalAccountedFor !== originalItem.ordered_quantity || // Should be caught by validation, but good to have
+        totalAccountedFor !== originalItem.ordered_quantity ||
         formItem.quantity_damaged > 0
       );
     });
@@ -316,15 +301,12 @@ export default function GoodsReceiptNotesDetailPage({
         </div>
         <div className="flex items-center gap-2">
           {isPending && (
-            // --- CHANGE 3: Update the disabled logic for the "Mark as Reviewed" button ---
             <Button
               onClick={() => setIsReviewAlertOpen(true)}
               disabled={
-                form.formState.isSubmitting || // Disabled during submission
-                !form.formState.isDirty ||   // Disabled if no changes are made
-                !form.formState.isValid     // Disabled if form is invalid (quantities don't match)
-              }
-            >
+                form.formState.isSubmitting ||
+                !form.formState.isDirty ||
+                !form.formState.isValid}>
               <ListChecks className="mr-2 h-4 w-4" /> Mark as Reviewed
             </Button>
           )}
@@ -343,7 +325,6 @@ export default function GoodsReceiptNotesDetailPage({
           onSubmit={form.handleSubmit(handleSaveChanges)}
           className="space-y-6"
         >
-          {/* GRN Summary Card (No changes here) */}
           <Card>
              <CardHeader>
               <CardTitle>GRN Summary</CardTitle>
@@ -396,8 +377,6 @@ export default function GoodsReceiptNotesDetailPage({
               </div>
             </CardContent>
           </Card>
-          
-          {/* Notes Card (No changes here) */}
           <Card>
             <CardHeader>
               <CardTitle>Notes</CardTitle>
@@ -419,8 +398,6 @@ export default function GoodsReceiptNotesDetailPage({
               </FormItem>
             </CardContent>
           </Card>
-          
-          {/* Items Card (The visual part has changes to handle validation errors) */}
           <Card>
             <CardHeader>
               <CardTitle>Items Received</CardTitle>
@@ -448,18 +425,15 @@ export default function GoodsReceiptNotesDetailPage({
                 <TableBody>
                   {fields.map((field, index) => {
                     const originalItem = grn.items.find((item) => item.id === field.id);
-                    if (!originalItem) return null; // Should not happen
+                    if (!originalItem) return null;
 
                     const watchedItem = watchedItems[index];
                     const totalAccountedFor = (watchedItem?.quantity_received || 0) + (watchedItem?.quantity_damaged || 0);
-                    
-                    // A row is invalid if the form state has an error for this specific item
                     const isRowInvalid = form.formState.errors.items?.[index];
 
                     return (
                       <TableRow
                         key={field.rhfId}
-                        // The row will have a red ring if it's invalid
                         className={
                           isRowInvalid
                             ? "bg-red-50 ring-1 ring-red-200 dark:bg-red-950 dark:ring-red-800"
@@ -489,7 +463,6 @@ export default function GoodsReceiptNotesDetailPage({
                                 min={0}
                               />
                             </FormControl>
-                            {/* FormMessage will now display our custom error from Zod */}
                             <FormMessage />
                           </FormItem>
                         </TableCell>
@@ -507,7 +480,6 @@ export default function GoodsReceiptNotesDetailPage({
                                 min={0}
                               />
                             </FormControl>
-                            {/* It will also display the same error here if present */}
                             <FormMessage />
                           </FormItem>
                         </TableCell>
@@ -518,7 +490,6 @@ export default function GoodsReceiptNotesDetailPage({
               </Table>
             </CardContent>
             <CardFooter className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-t pt-4">
-              {/* Totals Section (No changes) */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full sm:w-auto">
                 <div className="flex items-center gap-2">
                   <ListChecks className="h-4 w-4 text-blue-500" />
@@ -550,8 +521,6 @@ export default function GoodsReceiptNotesDetailPage({
           </Card>
         </form>
       </Form>
-      
-      {/* Alert Dialogs (No changes here) */}
       <AlertDialog
         open={isApproveAlertOpen}
         onOpenChange={setIsApproveAlertOpen}

@@ -1,22 +1,25 @@
+// app/inventory/supplier/page.tsx
 "use client";
 
-import { getSuppliers,createSupplier,updateSupplier,deleteSupplier,} from "../supplier/actions/Supplieractions";
+import { getSuppliers, createSupplier, updateSupplier, deleteSupplier } from "../supplier/actions/Supplieractions";
 import { useState, useEffect, useCallback } from "react";
-import { Card,CardContent,CardHeader,CardTitle,CardFooter,} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus,Handshake,Trash2,Edit,MoreHorizontal,Check,X,} from "lucide-react";
+import { Plus, Handshake, Trash2, Edit, MoreHorizontal, Check, X, ArrowUpDown, Search } from "lucide-react";
 import { Supplier } from "../supplier/types/SupplierTypes";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
-import { useRouter } from "next/navigation";
-import { SkeletonCard } from "@/components/ui/skeleton-card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,AlertDialogDescription,AlertDialogFooter,AlertDialogHeader,AlertDialogTitle,AlertDialogTrigger,} from "@/components/ui/alert-dialog";
-import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow,} from "@/components/ui/table";
-import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger,} from "@/components/ui/dropdown-menu";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
+import { useDebounce } from "use-debounce";
+
+const ITEMS_PER_PAGE = 10;
 
 type FormData = {
   supplier_name: string;
@@ -25,162 +28,103 @@ type FormData = {
   is_active: boolean;
 };
 
-function LoadingSkeleton() {
-  return (
-    <div className="space-y-4">
-      {Array.from({ length: 3 }).map((_, i) => (
-        <SkeletonCard key={i} />
-      ))}
-    </div>
-  );
-}
-
-export default function Suppliers({
-  searchParams,
-}: {
-  searchParams: { [key: string]: string | undefined };
-}) {
-  // 1. Prepare the parameters for the API call
-  const page = Number(searchParams.page) || 1;
-  const search = searchParams.search || "";
-
+export default function SuppliersPage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(
-    null
-  );
+  const [pageLoading, setPageLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState<FormData>({
-    supplier_name: "",
-    supplier_address: "",
-    supplier_telephone_number: "",
-    is_active: true,
-  });
+  const [formData, setFormData] = useState<FormData>({ supplier_name: "", supplier_address: "", supplier_telephone_number: "", is_active: true });
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [editData, setEditData] = useState({
-    supplier_name: "",
-    supplier_address: "",
-    supplier_telephone_number: "",
-    is_active: true,
-  });
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [supplierData, setSupplierData] = useState<{
-    count: number;
-    next: string | null;
-    previous: string | null;
-    results: Supplier[];
-  } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [editData, setEditData] = useState<FormData>({ supplier_name: "", supplier_address: "", supplier_telephone_number: "", is_active: true });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [ordering, setOrdering] = useState<string>('-supplier_created_at');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  const fetchSuppliers = useCallback(async (page: number, order: string, search: string) => {
+    setPageLoading(true);
     try {
-      const params = new URLSearchParams();
-      params.set("page", String(page));
-      if (search) {
-        params.set("search", search);
-      }
-
-      const data = await getSuppliers(params);
-      setSupplierData(data);
-      setSuppliers(data.results);
+      const params: { [key: string]: string | number } = { page, page_size: ITEMS_PER_PAGE };
+      if (order) params.ordering = order;
+      if (search) params.search = search;
+      const { results, count } = await getSuppliers(params);
+      setSuppliers(results);
+      setTotalCount(count);
+      setTotalPages(Math.ceil(count / ITEMS_PER_PAGE));
     } catch (error: any) {
-      console.error("Error fetching suppliers:", error);
-      toast.error("Error fetching suppliers", {
-        description: error.message || "Something went wrong.",
-      });
+      toast.error("Error fetching suppliers", { description: error.message || "Something went wrong." });
     } finally {
-      setLoading(false);
+      setPageLoading(false);
     }
-  }, [page, search]);
+  }, []);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    fetchSuppliers(currentPage, ordering, debouncedSearchTerm);
+  }, [currentPage, ordering, debouncedSearchTerm, fetchSuppliers]);
 
   useEffect(() => {
-    if (selectedSupplier) {
-      setFormData({
-        supplier_name: selectedSupplier.supplier_name,
-        supplier_address: selectedSupplier.supplier_address,
-        supplier_telephone_number: selectedSupplier.supplier_telephone_number,
-        is_active: selectedSupplier.is_active,
-      });
-    } else {
-      setFormData({
-        supplier_name: "",
-        supplier_address: "",
-        supplier_telephone_number: "",
-        is_active: true,
-      });
+    if (currentPage !== 1) {
+      setCurrentPage(1);
     }
-  }, [selectedSupplier]);
+  }, [debouncedSearchTerm, ordering]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+  const refetchCurrentPage = () => fetchSuppliers(currentPage, ordering, debouncedSearchTerm);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>, setter: React.Dispatch<React.SetStateAction<FormData>>) => {
+    setter(prev => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleEditInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setEditData((prev) => ({ ...prev, [name]: value }));
+  const handleCheckboxChange = (checked: boolean, setter: React.Dispatch<React.SetStateAction<FormData>>) => {
+    setter(prev => ({ ...prev, is_active: checked }));
   };
 
-  const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData((prev) => ({ ...prev, is_active: e.target.checked }));
-    setEditData((prev) => ({ ...prev, is_active: e.target.checked }));
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    try {
+      await createSupplier(formData);
+      setShowForm(false);
+      setFormData({ supplier_name: "", supplier_address: "", supplier_telephone_number: "", is_active: true });
+      toast.success("Supplier added successfully!");
+      refetchCurrentPage();
+    } catch (error: any) {
+      toast.error("Error adding supplier", { description: error.message || "Something went wrong." });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleUpdate = async (id: number) => {
-    if (!editData.supplier_name.trim()) {
-      toast.error("Please enter a supplier name");
-      return;
-    }
-
-    const originalSupplier = suppliers.find((c) => c.id === id);
-    if (
-      originalSupplier &&
-      originalSupplier.supplier_name === editData.supplier_name &&
-      originalSupplier.supplier_address === editData.supplier_address &&
-      originalSupplier.supplier_telephone_number ===
-        editData.supplier_telephone_number &&
-      originalSupplier.is_active === editData.is_active
-    ) {
-      setEditingId(null);
-      return;
-    }
-
+    setIsSubmitting(true);
     try {
-      const updatedSupplier = await updateSupplier(id, editData);
-
-      setSuppliers(
-        suppliers.map((supplier) =>
-          supplier.id === id ? updatedSupplier : supplier
-        )
-      );
+      await updateSupplier(id, editData);
       setEditingId(null);
       toast.success("Supplier updated successfully!");
-      fetchData();
+      refetchCurrentPage();
     } catch (error: any) {
-      console.error("Update error details:", error);
-      toast.error(
-        `Failed to update supplier: ${
-          error instanceof Error ? error.message : "Unknown error"
-        }`
-      );
+      toast.error(`Failed to update supplier: ${error.message}`);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+  const handleDelete = async (id: number) => {
+    setIsSubmitting(true);
+    try {
+      await deleteSupplier(id);
+      toast.success("Supplier deleted successfully!");
+      if (suppliers.length === 1 && currentPage > 1) {
+        setCurrentPage(prev => prev - 1);
+      } else {
+        refetchCurrentPage();
+      }
+    } catch (error) {
+      toast.error("Failed to delete supplier");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const startEditing = (supplier: Supplier) => {
@@ -193,303 +137,196 @@ export default function Suppliers({
     });
   };
 
-  const cancelEditing = () => {
-    setEditingId(null);
+  const formatDate = (dateString: string) => new Date(dateString).toLocaleString();
+  const toggleSortOrder = (field: string) => {
+    const newOrdering = ordering === field ? `-${field}` : field;
+    setOrdering(newOrdering);
   };
 
-  const handleCancelAdd = () => {
-    setShowForm(false);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    try {
-      await createSupplier(formData);
-      await fetchData();
-      setFormData({
-        supplier_name: "",
-        supplier_address: "",
-        supplier_telephone_number: "",
-        is_active: true,
-      });
-      setShowForm(false);
-      toast.success("Supplier added successfully!");
-    } catch (error: any) {
-      console.error("Error adding supplier:", error);
-      toast.error("Error adding supplier", {
-        description: error.message || "Something went wrong.",
-      });
+  const generatePageNumbers = () => {
+    const pages = [];
+    const maxVisiblePages = 5;
+    if (totalPages <= maxVisiblePages) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      let start = Math.max(2, currentPage - 1);
+      let end = Math.min(totalPages - 1, currentPage + 1);
+      if (currentPage <= 2) end = 4;
+      if (currentPage >= totalPages - 1) start = totalPages - 3;
+      if (start > 2) pages.push('...');
+      for (let i = start; i <= end; i++) pages.push(i);
+      if (end < totalPages - 1) pages.push('...');
+      if (totalPages > 1) pages.push(totalPages);
     }
+    return pages;
   };
 
-  const handleDelete = async (id: number) => {
-    try {
-      await deleteSupplier(id);
-      setSuppliers(suppliers.filter((supplier) => supplier.id !== id));
-      toast.success("Supplier deleted successfully!");
-    } catch (error) {
-      toast.error("Failed to delete supplier");
-      console.error(error);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background p-4 md:p-8 text-foreground">
-        <div className="max-w-7xl mx-auto">
-          <h1 className="text-3xl font-bold mb-8">Supplier Management</h1>
-          <p>Loading suppliers...</p>
-        </div>
-      </div>
-    );
-  }
+  const handlePreviousPage = () => { if (currentPage > 1) setCurrentPage(p => p - 1) };
+  const handleNextPage = () => { if (currentPage < totalPages) setCurrentPage(p => p + 1) };
+  const handlePageClick = (page: number) => setCurrentPage(page);
 
   return (
-    <div className="min-h-screen bg-background p-4 md:p-8 text-foreground">
+    <div className="w-full max-w-7xl mx-auto mt-8">
       <Toaster />
-      <div className="max-w-7xl mx-auto">
-        <h1 className="text-3xl font-bold mb-8">Supplier Management</h1>
-
-        <div className="space-y-4">
+      <h1 className="text-3xl font-bold mb-8">Supplier Management</h1>
+      <Card>
+        <CardHeader>
           <div className="flex justify-between items-center">
-            <h2 className="text-xl font-semibold">Suppliers</h2>
-            <Button size="sm" onClick={() => setShowForm(true)}>
+            <CardTitle>Suppliers ({totalCount})</CardTitle>
+            <Button size="sm" onClick={() => setShowForm(true)} disabled={isSubmitting}>
               <Plus className="mr-2 h-4 w-4" /> Add New
             </Button>
           </div>
+        </CardHeader>
+        <div className="px-6 pb-4 border-t">
+          <div className="relative mt-4">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <Search className="h-5 w-5 text-gray-400" />
+            </div>
+            <Input type="text" placeholder="Search suppliers by name, address, phone..." className="pl-10" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+          </div>
+        </div>
 
-          {showForm && (
-            <Card className="bg-card text-card-foreground">
-              <CardHeader>
-                <CardTitle>Add New Supplier</CardTitle>
-              </CardHeader>
-              <form onSubmit={handleSubmit}>
-                <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="supplier_name">Name</Label>
-                    <Input
-                      id="supplier_name"
-                      name="supplier_name"
-                      value={formData.supplier_name}
-                      onChange={handleInputChange}
-                      required
-                      className="bg-background border-input text-foreground focus:ring-ring focus:ring-offset-background"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="supplier_address">Address</Label>
-                    <Input
-                      id="supplier_address"
-                      name="supplier_address"
-                      value={formData.supplier_address}
-                      onChange={handleInputChange}
-                      required
-                      className="bg-background border-input text-foreground focus:ring-ring focus:ring-offset-background"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="supplier_telephone_number">
-                      Telephone
-                    </Label>
-                    <Input
-                      id="supplier_telephone_number"
-                      name="supplier_telephone_number"
-                      value={formData.supplier_telephone_number}
-                      onChange={handleInputChange}
-                      required
-                      className="bg-background border-input text-foreground focus:ring-ring focus:ring-offset-background"
-                    />
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <Label htmlFor="is_active">Active</Label>
-                    <Checkbox
-                      id="is_active"
-                      checked={formData.is_active}
-                      onCheckedChange={(checked) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          is_active: !!checked,
-                        }))
-                      }
-                    />
-                  </div>
-                </CardContent>
-                <CardFooter className="flex justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => setShowForm(false)}
-                  >
-                    Cancel
+        {showForm && (
+          <form onSubmit={handleSubmit}>
+            <CardContent className="space-y-4 border-t pt-4">
+              <div className="space-y-2">
+                <Label htmlFor="supplier_name">Name *</Label>
+                <Input id="supplier_name" name="supplier_name" value={formData.supplier_name} onChange={(e) => handleInputChange(e, setFormData)} required disabled={isSubmitting} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="supplier_address">Address *</Label>
+                <Input id="supplier_address" name="supplier_address" value={formData.supplier_address} onChange={(e) => handleInputChange(e, setFormData)} required disabled={isSubmitting} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="supplier_telephone_number">Telephone *</Label>
+                <Input id="supplier_telephone_number" name="supplier_telephone_number" value={formData.supplier_telephone_number} onChange={(e) => handleInputChange(e, setFormData)} required disabled={isSubmitting} />
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox id="is_active_add" checked={formData.is_active} onCheckedChange={(c) => handleCheckboxChange(!!c, setFormData)} />
+                <Label htmlFor="is_active_add">Active</Label>
+              </div>
+            </CardContent>
+            <CardFooter className="flex justify-end gap-2 py-2">
+              <Button type="button" variant="outline" onClick={() => setShowForm(false)} disabled={isSubmitting}>Cancel</Button>
+              <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Saving..." : "Save"}</Button>
+            </CardFooter>
+          </form>
+        )}
+        
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>
+                  <Button variant="ghost" onClick={() => toggleSortOrder('supplier_name')} className="px-1">
+                    Name <ArrowUpDown className="ml-2 h-4 w-4" />
                   </Button>
-                  <Button type="submit">Save</Button>
-                </CardFooter>
-              </form>
-            </Card>
-          )}
-
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Address</TableHead>
-                  <TableHead>Telephone</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Created At</TableHead>
-                  <TableHead>Last Updated</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {suppliers.map((supplier) => (
+                </TableHead>
+                <TableHead>Address</TableHead>
+                <TableHead>Telephone</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>
+                  <Button variant="ghost" onClick={() => toggleSortOrder('supplier_created_at')} className="px-1">
+                    Created At <ArrowUpDown className="ml-2 h-4 w-4" />
+                  </Button>
+                </TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pageLoading ? (
+                <TableRow><TableCell colSpan={6} className="text-center py-8">Loading...</TableCell></TableRow>
+              ) : suppliers.length === 0 ? (
+                <TableRow><TableCell colSpan={6} className="text-center py-8">No suppliers found.</TableCell></TableRow>
+              ) : (
+                suppliers.map((supplier) => (
                   <TableRow key={supplier.id}>
                     <TableCell className="font-medium">
                       {editingId === supplier.id ? (
-                        <div className="space-y-2">
-                          <Label
-                            htmlFor={`name-${supplier.id}`}
-                            className="text-xs"
-                          >
-                            Name *
-                          </Label>
-                          <Input
-                            id={`name-${supplier.id}`}
-                            value={editData.supplier_name}
-                            onChange={handleEditInputChange}
-                            name="supplier_name"
-                            className="w-full"
-                          />
-                        </div>
+                        <Input value={editData.supplier_name} onChange={(e) => handleInputChange(e, setEditData)} name="supplier_name" disabled={isSubmitting} />
                       ) : (
-                        <div className="flex items-center gap-2">
-                          <Handshake className="h-4 w-4" />
-                          <span>{supplier.supplier_name}</span>
-                        </div>
+                        <div className="flex items-center gap-2"><Handshake className="h-4 w-4" /><span>{supplier.supplier_name}</span></div>
                       )}
                     </TableCell>
                     <TableCell>
-                      {editingId === supplier.id ? (
-                        <Input
-                          value={editData.supplier_address}
-                          onChange={handleEditInputChange}
-                          name="supplier_address"
-                        />
-                      ) : (
-                        supplier.supplier_address
-                      )}
+                      {editingId === supplier.id ? <Input value={editData.supplier_address} onChange={(e) => handleInputChange(e, setEditData)} name="supplier_address" disabled={isSubmitting} /> : supplier.supplier_address}
+                    </TableCell>
+                    <TableCell>
+                      {editingId === supplier.id ? <Input value={editData.supplier_telephone_number} onChange={(e) => handleInputChange(e, setEditData)} name="supplier_telephone_number" disabled={isSubmitting} /> : supplier.supplier_telephone_number}
                     </TableCell>
                     <TableCell>
                       {editingId === supplier.id ? (
-                        <Input
-                          value={editData.supplier_telephone_number}
-                          onChange={handleEditInputChange}
-                          name="supplier_telephone_number"
-                        />
+                        <Checkbox checked={editData.is_active} onCheckedChange={(c) => handleCheckboxChange(!!c, setEditData)} disabled={isSubmitting} />
                       ) : (
-                        supplier.supplier_telephone_number
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {editingId === supplier.id ? (
-                        <Checkbox
-                          id={`is_active-${supplier.id}`}
-                          checked={editData.is_active}
-                          onCheckedChange={(checked) =>
-                            setEditData((prev) => ({
-                              ...prev,
-                              is_active: !!checked,
-                            }))
-                          }
-                        />
-                      ) : (
-                        <Badge
-                          variant={supplier.is_active ? "default" : "secondary"}
-                        >
-                          {supplier.is_active ? "Active" : "Inactive"}
-                        </Badge>
+                        <Badge variant={supplier.is_active ? "default" : "secondary"}>{supplier.is_active ? "Active" : "Inactive"}</Badge>
                       )}
                     </TableCell>
                     <TableCell>{formatDate(supplier.supplier_created_at)}</TableCell>
-                    <TableCell>{formatDate(supplier.supplier_updated_at)}</TableCell>
                     <TableCell className="text-right">
                       {editingId === supplier.id ? (
                         <div className="flex justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleUpdate(supplier.id)}
-                          >
-                            <Check className="h-4 w-4 stroke-green-500" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={cancelEditing}
-                          >
-                            <X className="h-4 w-4 stroke-red-500" />
-                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => handleUpdate(supplier.id)} disabled={isSubmitting}><Check className="h-4 w-4 stroke-green-500" /></Button>
+                          <Button variant="ghost" size="sm" onClick={() => setEditingId(null)} disabled={isSubmitting}><X className="h-4 w-4 stroke-red-500" /></Button>
                         </div>
                       ) : (
-                        <div className="flex justify-end">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" className="h-8 w-8 p-0">
-                                <span className="sr-only">Open menu</span>
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem
-                                onClick={() => startEditing(supplier)}
-                              >
-                                <Edit className="mr-2 h-4 w-4" />
-                                <span>Edit</span>
-                              </DropdownMenuItem>
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <DropdownMenuItem
-                                    className="text-red-600 focus:text-red-600"
-                                    onSelect={(e) => e.preventDefault()}
-                                  >
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    <span>Delete</span>
-                                  </DropdownMenuItem>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>
-                                      Delete {supplier.supplier_name}?
-                                    </AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                      This action cannot be undone. This will
-                                      permanently delete the supplier.
-                                    </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction
-                                      onClick={() => handleDelete(supplier.id)}
-                                      className="bg-red-600 hover:bg-red-700"
-                                    >
-                                      Delete
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0" disabled={isSubmitting}><MoreHorizontal className="h-4 w-4" /></Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => startEditing(supplier)}><Edit className="mr-2 h-4 w-4" /><span>Edit</span></DropdownMenuItem>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <DropdownMenuItem className="text-red-600" onSelect={(e) => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" /><span>Delete</span></DropdownMenuItem>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader><AlertDialogTitle>Delete {supplier.supplier_name}?</AlertDialogTitle><AlertDialogDescription>This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => handleDelete(supplier.id)} className="bg-red-600 hover:bg-red-700">Delete</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       )}
                     </TableCell>
                   </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+
+        {totalPages > 1 && (
+          <CardFooter className="flex items-center justify-between border-t py-4">
+            <div className="text-xs text-muted-foreground">
+              Showing <strong>{(currentPage - 1) * ITEMS_PER_PAGE + 1}-{Math.min(currentPage * ITEMS_PER_PAGE, totalCount)}</strong> of <strong>{totalCount}</strong> suppliers
+            </div>
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); handlePreviousPage(); }} aria-disabled={currentPage === 1} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} />
+                </PaginationItem>
+                {generatePageNumbers().map((page, index) => (
+                  <PaginationItem key={index}>
+                    {page === '...' ? (
+                      <span className="px-4 py-2">...</span>
+                    ) : (
+                      <PaginationLink href="#" isActive={currentPage === page} onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}>{page}</PaginationLink>
+                    )}
+                  </PaginationItem>
                 ))}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-      </div>
+                <PaginationItem>
+                  <PaginationNext href="#" onClick={(e) => { e.preventDefault(); handleNextPage(); }} aria-disabled={currentPage === totalPages} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          </CardFooter>
+        )}
+      </Card>
     </div>
   );
 }

@@ -5,23 +5,10 @@ import * as Actions from '@/app/inventory/reports/actions/reports';
 import * as T from '@/app/inventory/reports/types/ReportTypes';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
+import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow,} from "@/components/ui/table";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-    CardDescription,
-} from "@/components/ui/card";
+import { Card,CardContent,CardHeader,CardTitle,CardDescription,} from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar"
 import { CalendarIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -100,8 +87,7 @@ function SaleReportPage() {
                 toast.success("Sale report generated successfully!", {
                     description: result.message,
                 });
-                // Optionally refresh the data
-                setParams(new URLSearchParams('')); // Clear existing search params
+                setParams(new URLSearchParams(''));
             } else {
                 toast.error("Failed to generate sale report.", {
                     description: result.message || 'An unexpected error occurred.',

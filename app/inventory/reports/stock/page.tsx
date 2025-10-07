@@ -14,8 +14,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import { CalendarIcon } from "lucide-react";
 import { format } from "date-fns";
-import { DateRange } from "react-day-picker";
-import { addDays } from 'date-fns';
 import Link from 'next/link';
 
 function StockReportPage() {
@@ -24,10 +22,7 @@ function StockReportPage() {
     const [error, setError] = useState<string | null>(null);
     const [search, setSearch] = useState('');
     const [params, setParams] = useState(new URLSearchParams(''));
-    const [date, setDate] = useState<DateRange | undefined>({
-        from: new Date(),
-        to: addDays(new Date(), 7),
-    });
+    const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
 
     const columns = [
         { key: 'product_name', label: 'Product Name' },
@@ -84,13 +79,13 @@ function StockReportPage() {
         setLoading(true);
         setError(null);
 
-        if (!date?.from) {
+        if (!selectedDate) {
             toast.error("Please select a valid date.");
             setLoading(false);
             return;
         }
 
-        const reportDate = format(date.from, 'yyyy-MM-dd');
+        const reportDate = format(selectedDate, 'yyyy-MM-dd');
 
         try {
             const result = await Actions.generateStockReport(reportDate);
@@ -133,12 +128,12 @@ function StockReportPage() {
                                 variant={"outline"}
                                 className={cn(
                                     "w-[280px] justify-start text-left font-normal",
-                                    !date && "text-muted-foreground"
+                                    !selectedDate && "text-muted-foreground"
                                 )}
                             >
                                 <CalendarIcon className="mr-2 h-4 w-4" />
-                                {date?.from ? (
-                                    format(date.from, "yyyy-MM-dd")
+                                {selectedDate ? (
+                                    format(selectedDate, "yyyy-MM-dd")
                                 ) : (
                                     <span>Pick a date</span>
                                 )}
@@ -147,16 +142,16 @@ function StockReportPage() {
                         <PopoverContent className="w-auto p-0" align="end">
                             <Calendar
                                 mode="single"
-                                defaultMonth={date?.from}
-                                selected={date}
-                                onSelect={setDate}
+                                defaultMonth={selectedDate}
+                                selected={selectedDate}
+                                onSelect={setSelectedDate}
                                 disabled={{ before: new Date() }}
-                                numberOfMonths={2}
+                                initialFocus
                             />
                         </PopoverContent>
                     </Popover>
 
-                    <Button onClick={handleGenerateReport} disabled={loading || !date?.from}>
+                    <Button onClick={handleGenerateReport} disabled={loading || !selectedDate}>
                         {loading ? (
                             <>
                                 Generating...

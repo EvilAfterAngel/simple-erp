@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { formatCurrency, formatDate } from '@/lib/utils/utils';
+import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
 
 
 function InventoryValuationReportPage() {
@@ -149,7 +149,7 @@ function InventoryValuationReportPage() {
                                             <TableCell>{report.quantity}</TableCell>
                                             <TableCell>{formatCurrency(report.unit_cost)}</TableCell>
                                             <TableCell className="font-medium">{formatCurrency(report.total_value)}</TableCell>
-                                            <TableCell>{formatDate(report.report_date)}</TableCell>
+                                            <TableCell>{formatDateTime(report.report_date)}</TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>

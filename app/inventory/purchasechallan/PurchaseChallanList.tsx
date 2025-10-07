@@ -1,26 +1,21 @@
-// app/inventory/purchasechallan/PurchaseChallanList.tsx
-
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { MoreHorizontal, Search, Loader2 } from "lucide-react";
-
+import { useDebounce } from "use-debounce";
 import { getPurchaseChallans } from "./actions/PCactions";
-import { PurchaseChallan as BasePurchaseChallan, PurchaseChallanStatus,} from "./types/PCtype";
-
-type PurchaseChallan = BasePurchaseChallan & {
-  totalItems: number;
-  created_by?: { full_name?: string };
-};
-
-import { Card,CardContent,CardDescription,CardHeader,CardTitle,} from "@/components/ui/card";
+import { PurchaseChallan, PurchaseChallanStatus } from "./types/PCtype";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow,} from "@/components/ui/table";
-import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuLabel,DropdownMenuTrigger,} from "@/components/ui/dropdown-menu";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue,} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
+
+const ITEMS_PER_PAGE = 10;
 
 const formatDate = (dateString: string | null | undefined): string => {
   if (!dateString) return "N/A";
@@ -35,16 +30,11 @@ const getStatusBadgeVariant = (
   status: PurchaseChallanStatus
 ): "default" | "secondary" | "destructive" | "outline" | null | undefined => {
   switch (status) {
-    case "delivered":
-      return "default";
-    case "in_progress":
-      return "secondary";
-    case "returned":
-      return "destructive";
-    case "exchanged":
-      return "outline";
-    default:
-      return "secondary";
+    case "delivered": return "default";
+    case "in_progress": return "secondary";
+    case "returned": return "destructive";
+    case "exchanged": return "outline";
+    default: return "secondary";
   }
 };
 
@@ -53,54 +43,82 @@ export default function PurchaseChallanList() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // State for filtering
-  const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState<
-    PurchaseChallanStatus | "all"
-  >("all");
+  // State for pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
 
-  const fetchChallans = useCallback(async () => {
+  // State for filtering and searching
+  const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
+  const [statusFilter, setStatusFilter] = useState<PurchaseChallanStatus | "all">("all");
+  const startSerialNumber = (currentPage - 1) * ITEMS_PER_PAGE + 1;
+
+  const fetchChallans = useCallback(async (page: number, search: string, status: string) => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await getPurchaseChallans();
-      const processedChallans =
-        response.results?.map((challan) => ({
-          ...challan,
-          totalItems: challan.items.reduce(
-            (sum, item) => sum + item.quantity,
-            0
-          ),
-        })) || [];
-      setChallans(processedChallans);
+      const params = new URLSearchParams();
+      params.set("page", String(page));
+      params.set("page_size", String(ITEMS_PER_PAGE));
+      if (search) {
+        params.set("search", search);
+      }
+      if (status && status !== "all") {
+        params.set("status", status);
+      }
+      
+      const response = await getPurchaseChallans(params);
+      setChallans(response.results || []);
+      setTotalCount(response.count);
+      setTotalPages(Math.ceil(response.count / ITEMS_PER_PAGE));
     } catch (err) {
       console.error("Failed to fetch purchase challans:", err);
-      setError(
-        "Failed to load Purchase Challans. Please try refreshing the page."
-      );
+      setError("Failed to load Purchase Challans. Please try refreshing the page.");
     } finally {
       setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchChallans();
-  }, [fetchChallans]);
+    fetchChallans(currentPage, debouncedSearchTerm, statusFilter);
+  }, [currentPage, debouncedSearchTerm, statusFilter, fetchChallans]);
 
-  const filteredChallans = useMemo(() => {
-    return challans.filter((challan) => {
-      const searchLower = searchTerm.toLowerCase();
-      const matchesSearch =
-        searchLower === "" ||
-        challan.order_number.toLowerCase().includes(searchLower) ||
-        challan.warehouse_name.toLowerCase().includes(searchLower);
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    if (currentPage !== 1) {
+      setCurrentPage(1);
+    }
+  }, [debouncedSearchTerm, statusFilter]);
 
-      const matchesStatus =
-        statusFilter === "all" || challan.status === statusFilter;
+  const handlePreviousPage = () => {
+    if (currentPage > 1) setCurrentPage(p => p - 1);
+  };
+  const handleNextPage = () => {
+    if (currentPage < totalPages) setCurrentPage(p => p + 1);
+  };
+  const handlePageClick = (page: number) => {
+    setCurrentPage(page);
+  };
 
-      return matchesSearch && matchesStatus;
-    });
-  }, [challans, searchTerm, statusFilter]);
+  const generatePageNumbers = () => {
+    const pages = [];
+    const maxVisiblePages = 5;
+    if (totalPages <= maxVisiblePages) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      let start = Math.max(2, currentPage - 1);
+      let end = Math.min(totalPages - 1, currentPage + 1);
+      if (currentPage <= 2) end = 4;
+      if (currentPage >= totalPages - 1) start = totalPages - 3;
+      if (start > 2) pages.push('...');
+      for (let i = start; i <= end; i++) pages.push(i);
+      if (end < totalPages - 1) pages.push('...');
+      if (totalPages > 1) pages.push(totalPages);
+    }
+    return pages;
+  };
 
   return (
     <div className="w-full max-w-7xl mx-auto mt-8 bg-background text-foreground">
@@ -120,7 +138,7 @@ export default function PurchaseChallanList() {
             <div className="relative flex-1">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search by PC# or Warehouse..."
+                placeholder="Search by Challan # or Warehouse..."
                 className="pl-8"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -128,9 +146,7 @@ export default function PurchaseChallanList() {
             </div>
             <Select
               value={statusFilter}
-              onValueChange={(value) =>
-                setStatusFilter(value as PurchaseChallanStatus | "all")
-              }
+              onValueChange={(value) => setStatusFilter(value as PurchaseChallanStatus | "all")}
             >
               <SelectTrigger className="w-full md:w-[180px]">
                 <SelectValue placeholder="Filter by status" />
@@ -145,25 +161,12 @@ export default function PurchaseChallanList() {
             </Select>
           </div>
         </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="flex flex-col items-center justify-center h-64">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              <p className="mt-2 text-muted-foreground">Loading challans...</p>
-            </div>
-          ) : error ? (
-            <div className="text-center h-64 flex flex-col justify-center items-center text-destructive">
-              <CardTitle className="text-destructive">
-                An Error Occurred
-              </CardTitle>
-              <CardDescription className="text-destructive/80 mt-2">
-                {error}
-              </CardDescription>
-            </div>
-          ) : (
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-16">SL#</TableHead>
                   <TableHead>Challan #</TableHead>
                   <TableHead>Warehouse</TableHead>
                   <TableHead>Delivery Date</TableHead>
@@ -176,9 +179,26 @@ export default function PurchaseChallanList() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredChallans.length > 0 ? (
-                  filteredChallans.map((challan) => (
+                {isLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="h-64 text-center">
+                      <div className="flex flex-col items-center justify-center">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        <p className="mt-2 text-muted-foreground">Loading challans...</p>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : error ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="h-64 text-center text-destructive">
+                       <CardTitle className="text-destructive">An Error Occurred</CardTitle>
+                       <CardDescription className="text-destructive/80 mt-2">{error}</CardDescription>
+                    </TableCell>
+                  </TableRow>
+                ) : challans.length > 0 ? (
+                  challans.map((challan, index) => (
                     <TableRow key={challan.id}>
+                       <TableCell className="font-medium">{startSerialNumber + index}</TableCell>
                       <TableCell className="font-medium">
                         <Link
                           href={`/inventory/purchasechallan/${challan.id}`}
@@ -190,21 +210,12 @@ export default function PurchaseChallanList() {
                       <TableCell>{challan.warehouse_name}</TableCell>
                       <TableCell>{formatDate(challan.delivery_date)}</TableCell>
                       <TableCell className="text-center">
-                        <Badge
-                          variant={getStatusBadgeVariant(challan.status)}
-                          className="capitalize"
-                        >
+                        <Badge variant={getStatusBadgeVariant(challan.status)} className="capitalize">
                           {challan.status.replace(/_/g, " ")}
                         </Badge>
                       </TableCell>
-                      <TableCell>
-                        {challan.created_by?.full_name ||
-                          challan.created_by_email ||
-                          "N/A"}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        {challan.totalItems}
-                      </TableCell>
+                      <TableCell>{challan.created_by_email || "N/A"}</TableCell>
+                      <TableCell className="text-center">{challan.items.reduce((sum, item) => sum + item.quantity, 0)}</TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -215,9 +226,7 @@ export default function PurchaseChallanList() {
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuItem asChild>
-                              <Link
-                                href={`/inventory/purchasechallan/${challan.id}`}
-                              >
+                              <Link href={`/inventory/purchasechallan/${challan.id}`}>
                                 View Details
                               </Link>
                             </DropdownMenuItem>
@@ -228,15 +237,62 @@ export default function PurchaseChallanList() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center">
+                    <TableCell colSpan={8} className="h-24 text-center">
                       No Purchase Challans match your filters.
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
-          )}
+          </div>
         </CardContent>
+         {totalPages > 1 && (
+            <CardFooter className="flex items-center justify-between border-t py-4">
+              <div className="text-xs text-muted-foreground">
+                Showing{" "}
+                <strong>
+                  {totalCount > 0 ? (currentPage - 1) * ITEMS_PER_PAGE + 1 : 0}-
+                  {Math.min(currentPage * ITEMS_PER_PAGE, totalCount)}
+                </strong>{" "}
+                of <strong>{totalCount}</strong> challans
+              </div>
+              <Pagination>
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious
+                      href="#"
+                      onClick={(e) => { e.preventDefault(); handlePreviousPage(); }}
+                      aria-disabled={currentPage === 1}
+                      className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
+                    />
+                  </PaginationItem>
+                  {generatePageNumbers().map((page, index) => (
+                    <PaginationItem key={index}>
+                      {page === '...' ? (
+                        <span className="px-4 py-2">...</span>
+                      ) : (
+                        <PaginationLink
+                          href="#"
+                          isActive={currentPage === page}
+                          onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}
+                        >
+                          {page}
+                        </PaginationLink>
+                      )}
+                    </PaginationItem>
+                  ))}
+                  <PaginationItem>
+                    <PaginationNext
+                      href="#"
+                      onClick={(e) => { e.preventDefault(); handleNextPage(); }}
+                      aria-disabled={currentPage === totalPages}
+                      className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </CardFooter>
+          )}
       </Card>
     </div>
   );

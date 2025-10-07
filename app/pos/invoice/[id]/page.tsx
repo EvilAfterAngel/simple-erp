@@ -17,8 +17,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-
-// The Page component itself is a Server Component by default.
 export default function Page({ params }: PageProps) {
   const { id } = params;
 

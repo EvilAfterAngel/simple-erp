@@ -53,7 +53,6 @@ export type ProductAttributePayload = z.infer<typeof productAttributePayloadSche
 
 export const productImageApiSchema = z.object({
     id: z.number(),
-    // DRF ImageField serializes to a URL string
     image: z.string().url(),
     alt_text: z.string().nullable(),
     is_main: z.boolean(),
@@ -76,7 +75,6 @@ export const productApiSchema = z.object({
     product_description: z.string().nullable(),
     product_created_at: z.string(),
     product_updated_at: z.string(),
-
     total_stock_quantity: z.number().int(),
     total_damaged_quantity: z.number().int(),
     total_incoming_quantity: z.number().int(),

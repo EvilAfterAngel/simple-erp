@@ -5,17 +5,12 @@ import { AppSidebar } from "@/components/app-sidebar";
 import InventoryAdjustmentPage from "./InventoryAdjustment";
 import type { Metadata } from 'next';
 
-
-
-
-
-
 export const metadata: Metadata = {
   title: 'Inventory Adjustment',
   description: 'Inventory Adjustment',
 };
 
-export default function Page({ searchParams }: { searchParams: { [key: string]: string | undefined } }) {
+export default function Page({}: { searchParams: { [key: string]: string | undefined } }) {
   return (
     <SidebarProvider>
       <AppSidebar />

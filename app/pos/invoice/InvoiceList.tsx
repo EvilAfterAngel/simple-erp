@@ -13,8 +13,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import PrintInvoice from "./PrintInvoice";
 import { getInvoices, deleteInvoice } from "@/app/pos/invoice/actions/invoiceactions";
-import { Invoice, PaginatedResponse } from "./types/invoiceType";
-import { formatCurrency, formatDate } from "@/lib/utils/utils";
+import { Invoice } from "./types/invoiceType";
+import { formatCurrency } from "@/lib/utils/utils";
 import { useDebounce } from "use-debounce";
 
 const ITEMS_PER_PAGE = 10;
@@ -81,7 +81,6 @@ const InvoiceList: React.FC = () => {
     fetchInvoices(currentPage, ordering, debouncedSearchTerm);
   }, [currentPage, ordering, debouncedSearchTerm, fetchInvoices]);
 
-  // Reset to page 1 when search or ordering changes
   useEffect(() => {
     if (currentPage !== 1) {
       setCurrentPage(1);
@@ -101,7 +100,6 @@ const InvoiceList: React.FC = () => {
       await deleteInvoice(id);
       toast.success("Invoice deleted successfully.", { id: toastId });
       
-      // Refetch current page or go to previous page if this was the last item
       if (invoices.length === 1 && currentPage > 1) {
         setCurrentPage(currentPage - 1);
       } else {
@@ -148,7 +146,6 @@ const InvoiceList: React.FC = () => {
   return (
     <div className="w-full max-w-7xl mx-auto mt-8 bg-background text-foreground">
       <Toaster richColors position="top-right" />
-
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold">Invoices</h1>
         <Link href="/pos/invoice/create">
@@ -158,15 +155,12 @@ const InvoiceList: React.FC = () => {
           </Button>
         </Link>
       </div>
-
       <Card className="bg-card text-card-foreground shadow-sm border rounded-lg overflow-hidden">
         <CardHeader>
           <div className="flex justify-between items-center">
             <CardTitle>Invoice List</CardTitle>
           </div>
         </CardHeader>
-        
-        {/* Search Bar */}
         <div className="px-6 pb-4">
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -181,7 +175,6 @@ const InvoiceList: React.FC = () => {
             />
           </div>
         </div>
-
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <Table className="min-w-full">
@@ -226,7 +219,6 @@ const InvoiceList: React.FC = () => {
                   invoices.map((invoice, index) => {
                     const dueAmount = parseFloat(invoice.due_amount);
                     const totalAmount = parseFloat(invoice.total_amount);
-
                     return (
                       <TableRow
                         key={invoice.id}
@@ -339,8 +331,7 @@ const InvoiceList: React.FC = () => {
               </TableBody>
             </Table>
           </div>
-        </CardContent>
-        
+        </CardContent>        
         {totalPages > 1 && (
           <CardFooter className="flex items-center justify-between border-t py-4">
             <div className="text-xs text-muted-foreground">
@@ -393,7 +384,6 @@ const InvoiceList: React.FC = () => {
           </CardFooter>
         )}
       </Card>
-
       {printingInvoiceId && (
         <PrintInvoice
           params={{ invoiceId: String(printingInvoiceId) }}

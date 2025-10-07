@@ -40,8 +40,8 @@ export interface PaginatedResponse<T> {
 
 export interface PurchaseChallanItem {
     id: number;
-    order: number; // PurchaseOrder ID
-    product: number; // Product ID
+    order: number;
+    product: number;
     product_name: string;
     product_sku: string;
     order_number: string;
@@ -55,7 +55,7 @@ export interface PurchaseChallanItem {
     subtotal: number;
     payment_type: string;
     payment_status: string;
-    created_by?: number; // CustomUser ID
+    created_by?: number;
     is_returned: boolean;
     return_date: string | null;
 }

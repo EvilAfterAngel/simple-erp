@@ -1,156 +1,273 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { toast, Toaster } from 'sonner';
+import { Loader2, Search, Trash2 } from 'lucide-react';
+
 import * as DamagedProductApi from './actions/DamageProductsactions';
 import * as T from './types/DamageProductsTypes';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { Toaster, toast } from 'sonner';
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
+import { Product } from '@/app/inventory/product-catalogs/ProductTypes/ProductType';
+import { getProducts } from '@/app/inventory/product-catalogs/actions/products';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { getWarehouses } from '../warehouse/actions/Warehouseactions';
+import { Warehouse } from '../warehouse/types/WarehouseTypes';
 
-// Define the Form Schema using Zod
-const formSchema = T.damagedProductSchema.omit({id: true, date_occurred: true});
+// Define the form values type explicitly
+type FormValues = {
+  reason: string;
+  warehouse?: number | null;
+  items: Array<{
+    product: number;
+    quantity: number;
+  }>;
+};
 
-export default function CreateDamagedProductForm() {
-  const router = useRouter();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+export default function CreateMultipleDamagedProductsForm() {
+    const router = useRouter();
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    
+    const [productSearch, setProductSearch] = useState('');
+    const [productResults, setProductResults] = useState<Product[]>([]);
+    const [isProductLoading, setIsProductLoading] = useState(false);
+    const [allProducts, setAllProducts] = useState<Product[]>([]);
 
-  // Initialize React Hook Form
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      product: 0,
-      quantity: 0,
-      reason: '',
-      warehouse: null,
-      created_by: null
-    },
-  });
+    const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+    const [isWarehouseLoading, setIsWarehouseLoading] = useState(true);
 
-  // Function to handle form submission
-  async function onSubmit(values: z.infer<typeof formSchema>) {
-    setIsSubmitting(true);
-    const toastId = toast.loading("Creating Damaged Product...");
+    const form = useForm<FormValues>({
+        resolver: zodResolver(T.createMultipleDamagedProductsPayloadSchema),
+        defaultValues: {
+            reason: "",
+            warehouse: null,
+            items: [],
+        },
+    });
 
-    try {
-      await DamagedProductApi.createDamagedProduct(values);
-      toast.success("Damaged Product created successfully!", { id: toastId });
-      router.push('/inventory/damaged-products'); // Redirect
-    } catch (error: any) {
-      toast.error("Failed to create Damaged Product.", {
-        id: toastId,
-        description: error?.message || "Please try again.",
-      });
-      console.error("Failed to create Damaged Product:", error);
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
+    const { fields, append, remove } = useFieldArray({
+        control: form.control,
+        name: "items",
+    });
 
-  return (
-    <div className="container mx-auto py-8">
-      <Toaster richColors position="top-right" />
-      <h1 className="text-2xl font-bold mb-4">Create Damaged Product</h1>
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-          <FormField
-            control={form.control}
-            name="product"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Product ID</FormLabel>
-                <FormControl>
-                  <Input type="number" {...field} />
-                </FormControl>
-                <FormDescription>
-                  Enter the ID of the damaged product.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="quantity"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Quantity</FormLabel>
-                <FormControl>
-                  <Input type="number" {...field} />
-                </FormControl>
-                <FormDescription>
-                  Enter the quantity of the damaged product.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="reason"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Reason</FormLabel>
-                <FormControl>
-                  <Textarea placeholder="Reason for damage..." {...field} />
-                </FormControl>
-                <FormDescription>
-                  Describe the reason for the damage.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="warehouse"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Warehouse ID (Optional)</FormLabel>
-                <FormControl>
-                  <Input type="number" {...field} />
-                </FormControl>
-                <FormDescription>
-                  Enter the ID of the warehouse where the product was damaged.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-           <FormField
-            control={form.control}
-            name="created_by"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Created By ID (Optional)</FormLabel>
-                <FormControl>
-                  <Input type="number" {...field} />
-                </FormControl>
-                <FormDescription>
-                  Enter the ID of the user who created this record.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Creating..." : "Create Damaged Product"}
-          </Button>
-        </form>
-      </Form>
-    </div>
-  );
+    useEffect(() => {
+        const fetchProducts = async () => {
+            if (productSearch.trim().length < 2) {
+                setProductResults([]);
+                return;
+            }
+            setIsProductLoading(true);
+            try {
+                const response = await getProducts({ search: productSearch, page_size: 10 });
+                setProductResults(response.results);
+            } finally {
+                setIsProductLoading(false);
+            }
+        };
+        const debounceTimer = setTimeout(() => fetchProducts(), 300);
+        return () => clearTimeout(debounceTimer);
+    }, [productSearch]);
+
+    useEffect(() => {
+        const loadWarehouses = async () => {
+            try {
+                const data = await getWarehouses({ page_size: 1000 });
+                setWarehouses(data.results.filter(w => w.is_active));
+            } catch (error) {
+                console.error("Failed to load warehouses:", error);
+                toast.error("Could not load warehouses for selection.");
+            } finally {
+                setIsWarehouseLoading(false);
+            }
+        };
+        loadWarehouses();
+    }, []);
+
+    const handleProductSelect = (product: Product) => {
+        if (fields.some(item => item.product === product.id)) {
+            toast.warning("Product already added");
+            setProductSearch(''); setProductResults([]); return;
+        }
+        append({ product: product.id, quantity: 1 });
+        if (!allProducts.find(p => p.id === product.id)) {
+            setAllProducts(prev => [...prev, product]);
+        }
+        setProductSearch(''); setProductResults([]);
+    };
+
+    // Fix the quantity change handler
+    const handleQuantityChange = (index: number, value: string) => {
+        const numValue = parseInt(value, 10);
+        if (!isNaN(numValue) && numValue > 0) {
+            form.setValue(`items.${index}.quantity`, numValue);
+        }
+    };
+
+    const onSubmit: SubmitHandler<FormValues> = async (values) => {
+        setIsSubmitting(true);
+        const toastId = toast.loading("Reporting damaged products...");
+        try {
+            await DamagedProductApi.createMultipleDamagedProducts(values);
+            toast.success("Damaged products reported successfully!", { id: toastId });
+            router.push('/inventory/damaged-products');
+        } catch (error: any) {
+            toast.error("Failed to report products.", { id: toastId, description: error?.message });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <div className="container mx-auto py-8">
+            <Toaster richColors position="top-right" />
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Report Multiple Damaged Products</CardTitle>
+                            <CardDescription>
+                                The reason and warehouse will apply to all items listed.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            <div className="grid md:grid-cols-2 gap-6">
+                                <FormField
+                                    control={form.control}
+                                    name="warehouse"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Warehouse (Optional)</FormLabel>
+                                            <Select
+                                                onValueChange={(value) => field.onChange(value === "none" ? null : parseInt(value, 10))}
+                                                value={field.value?.toString() ?? ''}
+                                                disabled={isWarehouseLoading}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder={isWarehouseLoading ? "Loading..." : "Select a warehouse"} />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="none">
+                                                        <span className="text-muted-foreground">No Warehouse</span>
+                                                    </SelectItem>
+                                                    {warehouses.map((warehouse) => (
+                                                        <SelectItem key={warehouse.id} value={String(warehouse.id)}>
+                                                            {warehouse.warehouse_name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="reason"
+                                    render={({ field }) => (
+                                        <FormItem className="md:col-span-2">
+                                            <FormLabel>Common Reason *</FormLabel>
+                                            <FormControl>
+                                                <Textarea placeholder="Describe the reason for the damage..." {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <FormLabel>Add Products</FormLabel>
+                                <div className="relative">
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Input 
+                                        placeholder="Search by name or SKU..." 
+                                        value={productSearch} 
+                                        onChange={(e) => setProductSearch(e.target.value)} 
+                                        className="pl-10"
+                                    />
+                                </div>
+                                {productSearch && (
+                                    <div className="relative">
+                                        <div className="absolute z-10 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto mt-1">
+                                            {isProductLoading ? <div className="p-4 text-center">Loading...</div> : 
+                                                productResults.length > 0 ? productResults.map(p => (
+                                                    <div key={p.id} onClick={() => handleProductSelect(p)} className="p-3 hover:bg-muted cursor-pointer">
+                                                        <p className="font-medium">{p.product_name}</p>
+                                                        <p className="text-sm text-muted-foreground">SKU: {p.product_sku}</p>
+                                                    </div>
+                                                )) : <div className="p-4 text-center">No products found.</div>
+                                            }
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                            <div className="border rounded-lg overflow-hidden">
+                                <Table>
+                                    <TableHeader><TableRow><TableHead>Product</TableHead><TableHead className="w-[150px]">Quantity</TableHead><TableHead className="w-[50px] text-right">Action</TableHead></TableRow></TableHeader>
+                                    <TableBody>
+                                        {fields.length > 0 ? fields.map((item, index) => {
+                                            const productInfo = allProducts.find(p => p.id === item.product);
+                                            return (
+                                                <TableRow key={item.id}>
+                                                    <TableCell>
+                                                        <p className="font-medium">{productInfo?.product_name || `ID: ${item.product}`}</p>
+                                                        <p className="text-sm text-muted-foreground">{productInfo?.product_sku}</p>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <FormField
+                                                            control={form.control}
+                                                            name={`items.${index}.quantity`}
+                                                            render={({ field }) => (
+                                                                <FormItem>
+                                                                    <FormControl>
+                                                                        <Input 
+                                                                            type="number" 
+                                                                            value={field.value}
+                                                                            onChange={(e) => handleQuantityChange(index, e.target.value)} 
+                                                                            min="1" 
+                                                                        />
+                                                                    </FormControl>
+                                                                    <FormMessage />
+                                                                </FormItem>
+                                                            )}
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
+                                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            )
+                                        }) : (
+                                            <TableRow>
+                                                <TableCell colSpan={3} className="h-24 text-center text-muted-foreground">
+                                                    No products added.
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        </CardContent>
+                        <CardFooter className="flex justify-end gap-4">
+                            <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+                            <Button type="submit" disabled={isSubmitting || fields.length === 0}>
+                                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Submit Report
+                            </Button>
+                        </CardFooter>
+                    </Card>
+                </form>
+            </Form>
+        </div>
+    );
 }

@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Login',
-  description: 'LANIAKEA ERP',
+  description: 'ERP',
 };
 
 export default function Page() {

@@ -7,8 +7,6 @@ import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/GRNTypes';
 
-// --- Helper Functions ---
-
 async function handleApiError(response: Response): Promise<never> {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
     try {
@@ -48,8 +46,6 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
 
     const headers = new Headers(options.headers || {});
     headers.set('Authorization', `Bearer ${accessToken}`);
-    
-    // FIXED: Only set Content-Type for requests with a JSON body
     if (options.body && !(options.body instanceof FormData)) {
         headers.set('Content-Type', 'application/json');
     }
@@ -63,23 +59,35 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
     return response;
 }
 
-async function fetchPaginatedData<T>(endpoint: string, params?: URLSearchParams): Promise<T.PaginatedResponse<T>> {
-    const formattedEndpoint = endpoint.endsWith('/') ? endpoint : `${endpoint}/`;
-    const response = await apiFetch(`${formattedEndpoint}?${params?.toString() || ''}`);
-    return response.json();
-}
 
 async function fetchItemById<T>(endpoint: string, id: number): Promise<T> {
     const response = await apiFetch(`${endpoint}/${id}/`);
     return response.json();
 }
 
-// --- GoodsReceiptNote (GRN) Actions ---
+export type GrnListQueryParams = {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  status?: T.GRNStatus;
+  ordering?: string; 
+};
 
-export const getGrns = async (p?: URLSearchParams) => fetchPaginatedData<T.GoodsReceiptNote>('inventory/grn', p);
+
+export const getGrns = async (queryParams?: GrnListQueryParams): Promise<T.PaginatedResponse<T.GoodsReceiptNote>> => {
+    const params = new URLSearchParams();
+    if (queryParams) {
+        Object.entries(queryParams).forEach(([key, value]) => {
+            if (value !== undefined && value !== null && value !== '' && value !== 'all') {
+                params.append(key, String(value));
+            }
+        });
+    }
+    const response = await apiFetch(`inventory/grn/?${params.toString()}`);
+    return response.json();
+};
+
 export const getGrn = async (id: number) => fetchItemById<T.GoodsReceiptNote>('inventory/grn', id);
-
-// Action: Mark GRN as Reviewed
 export async function reviewGRN(id: number): Promise<T.ReviewGRNResponse> {
     const response = await apiFetch(`inventory/grn/${id}/review/`, {
         method: 'POST',
@@ -90,7 +98,6 @@ export async function reviewGRN(id: number): Promise<T.ReviewGRNResponse> {
     return response.json();
 }
 
-// Action: Approve GRN
 export async function approveGRN(grnId: number, options: { createReturnForDiscrepancies: boolean }): Promise<T.ApproveGRNResponse> {
     const response = await apiFetch(`inventory/grn/${grnId}/approve/`, {
         method: "POST",
@@ -106,7 +113,6 @@ export async function approveGRN(grnId: number, options: { createReturnForDiscre
     return response.json();
 }
 
-// Zod schema for update payload validation
 const updateGrnSchema = z.object({
     notes: z.string().optional().nullable(),
     items: z.array(z.object({

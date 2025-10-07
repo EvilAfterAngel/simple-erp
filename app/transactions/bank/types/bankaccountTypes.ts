@@ -7,15 +7,14 @@ export interface Bank {
 
 export interface BankAccount {
     id: number;
-    bank: number;
-    bank_details?: Bank;
+    bank_details: Bank;
     account_name: string;
     account_number: string;
     balance: string;
     is_default_clearing_account: boolean;
+    bank: number;
 }
 
-// Generic Paginated Response Interface
 export interface PaginatedResponse<T> {
     count: number;
     next: string | null;
@@ -44,17 +43,15 @@ export interface MFSAccount {
     balance: string;
 }
 
-export type CashAccount = {
-  id: number; // Changed to number, based on your JSON
-  bank_details: {
-    id: number; // Changed to number
+export interface CashAccount {
+  id: number;
+  balance: string;
+  branch_details: {
+    id: number;
     name: string;
   };
-  account_name: string;
-  account_number: string;
-  balance: string; // Balance is a string in your JSON
-  is_default_clearing_account: boolean;
-  bank: number; // Changed to number
+  branch_name: string;
+  branch: number;
 };
 
 export interface PettyCashAccount {
@@ -80,8 +77,8 @@ export interface BankAdjustmentPayload {
   account_id: number;
   branch: number;
   adjustment_type: 'charge' | 'credit';
-  amount: number | string; // Allow string from form input
-  date?: string; // ISO 8601 string format
+  amount: number | string;
+  date?: string;
   notes: string;
 }
 

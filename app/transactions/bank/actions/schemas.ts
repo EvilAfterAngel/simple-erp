@@ -2,14 +2,12 @@
 
 import { z } from 'zod';
 
-// Simple Bank Schema
 export const bankSchema = z.object({
     id: z.number(),
     name: z.string(),
 });
 export type BankPayload = z.infer<typeof bankSchema>;
 
-// BankAccount Schema and Payload
 export const bankAccountSchema = z.object({
     id: z.number(),
     bank_details: bankSchema,
@@ -29,7 +27,6 @@ export const bankAccountCreateSchema = z.object({
 });
 export type BankAccountCreatePayload = z.infer<typeof bankAccountCreateSchema>;
 
-// MFSAccount Schema and Payload
 export const mfsAccountSchema = z.object({
     provider_name: z.string().min(1),
     account_number: z.string().min(1),
@@ -37,7 +34,6 @@ export const mfsAccountSchema = z.object({
 });
 export type MFSAccountPayload = z.infer<typeof mfsAccountSchema>;
 
-// CashAccount Schema and Payload
 export const cashAccountSchema = z.object({
     id: z.number(),
     balance: z.string(),
@@ -45,18 +41,18 @@ export const cashAccountSchema = z.object({
         id: z.number(),
         name: z.string(),
     }),
+    branch_name: z.string(),
+    branch: z.number(),
 });
 
 export type CashAccountPayload = z.infer<typeof cashAccountSchema>;
 
-// PettyCashAccount Schema and Payload (Potentially needs updating based on API response)
 export const pettyCashAccountSchema = z.object({
-    branch: z.number(), // Assuming branch is a number (ID)
+    branch: z.number(),
     balance: z.number(),
 });
 export type PettyCashAccountPayload = z.infer<typeof pettyCashAccountSchema>;
 
-// PaymentType Schema and Payload
 export const paymentTypeSchema = z.object({
     name: z.string().min(1),
 });

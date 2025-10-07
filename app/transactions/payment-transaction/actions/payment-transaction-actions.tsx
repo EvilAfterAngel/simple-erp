@@ -5,9 +5,6 @@ import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/payment-transaction-types';
 
-// =================================================================
-// === GENERIC API UTILITIES (Consider moving to a shared file) ====
-// =================================================================
 
 const ensureTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
 
@@ -34,18 +31,8 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
   return response;
 }
 
-// =================================================================
-// === TRANSACTION ACTIONS (GET ONLY) ==============================
-// =================================================================
-
 const transactionEndpoint = 'transactions/transactions/';
 
-/**
- * Fetches a paginated list of all financial transactions.
- *
- * @param params - Optional URLSearchParams for pagination and filtering.
- * @returns A promise resolving to a paginated response of Transaction objects.
- */
 export const getTransactions = async (
   params?: URLSearchParams,
 ): Promise<T.PaginatedTransactionResponse> => {
@@ -53,12 +40,6 @@ export const getTransactions = async (
   return response.json() as Promise<T.PaginatedTransactionResponse>;
 };
 
-/**
- * Fetches a single financial transaction by its ID.
- *
- * @param id - The numeric ID of the transaction.
- * @returns A promise resolving to a single Transaction object.
- */
 export const getTransaction = async (id: number): Promise<T.Transaction> => {
   const formattedEndpoint = ensureTrailingSlash(transactionEndpoint);
   const response = await apiFetch(`${formattedEndpoint}${id}/`);

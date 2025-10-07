@@ -1,4 +1,4 @@
-// lib/api/damagedProductApi.ts
+// app\inventory\damageProducts\actions\DamageProductsactions.ts
 'use server';
 
 import { z } from 'zod';
@@ -20,7 +20,8 @@ async function handleApiError(response: Response): Promise<never> {
         } else {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
         }
-    } catch (e) { /* Fallback if the error response is not JSON */ }
+    } catch (e) { }
+    console.error("API Error Response:", errorMessage);
     throw new Error(errorMessage);
 }
 
@@ -44,93 +45,90 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
     });
 
     if (!response.ok) {
-        return handleApiError(response);
+        await handleApiError(response);
     }
-    if (response.status === 204) {
-        return response;
-    }
-    return response;
+    return response.status === 204 ? new Response(null, { status: 204 }) : response;
 }
 
-async function fetchPaginatedData<T>(endpoint: string, params?: URLSearchParams): Promise<T.PaginatedResponse<T>> {
-    const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
-    return response.json();
+const DAMAGED_PRODUCT_ENDPOINT = 'inventory/damaged-products/';
+const DAMAGED_PRODUCT_PATH = '/inventory/damaged-products';
+
+export const getDamagedProducts = async (params?: URLSearchParams): Promise<T.PaginatedResponse<T.DamagedProduct>> => {
+    const response = await apiFetch(`${DAMAGED_PRODUCT_ENDPOINT}?${params?.toString() || ''}`);
+    const jsonData = await response.json();
+    return T.paginatedDamagedProductSchema.parse(jsonData);
 }
 
-async function fetchAllData<T>(endpoint: string, params?: URLSearchParams): Promise<T[]> {
-    const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
-    const data = await response.json();
-    if (data && 'results' in data) return data.results as T[];
-    return data as T[];
-}
-
-async function fetchItemById<T>(endpoint: string, id: number): Promise<T> {
-    const formattedEndpoint = ensureTrailingSlash(endpoint); // Ensure trailing slash
+export const getDamagedProductById = async (id: number): Promise<T.DamagedProduct> => {
+    const formattedEndpoint = ensureTrailingSlash(DAMAGED_PRODUCT_ENDPOINT);
     const response = await apiFetch(`${formattedEndpoint}${id}/`);
-    return response.json();
+    const jsonData = await response.json();
+    return T.damagedProductApiSchema.parse(jsonData);
 }
 
-async function createItem<Payload, Response>(
-    endpoint: string,
-    data: Payload,
-    schema: z.ZodType<Payload>,
-    path: string
-): Promise<Response> {
-    const validatedData = schema.parse(data);
-    const response = await apiFetch(endpoint, { method: 'POST', body: JSON.stringify(validatedData) });
-    revalidatePath(path);
-    return response.json();
+export const createDamagedProduct = async (data: T.DamagedProductPayload): Promise<T.DamagedProduct> => {
+    const validatedData = T.damagedProductPayloadSchema.parse(data);
+    const response = await apiFetch(DAMAGED_PRODUCT_ENDPOINT, { method: 'POST', body: JSON.stringify(validatedData) });
+    const jsonData = await response.json();
+    const newRecord = T.damagedProductApiSchema.parse(jsonData);
+    
+    revalidatePath(DAMAGED_PRODUCT_PATH);
+    if (newRecord.product) {
+        revalidatePath(`/inventory/products/${newRecord.product}`);
+    }
+    return newRecord;
 }
 
-async function updateItem<Payload, Response>(
-    endpoint: string,
-    id: number,
-    data: Payload,
-    schema: z.ZodType<Payload>,
-    path: string
-): Promise<Response> {
-    const validatedData = schema.parse(data);
-    const formattedEndpoint = ensureTrailingSlash(endpoint); // Ensure trailing slash
+export const updateDamagedProduct = async (id: number, data: Partial<T.DamagedProductPayload>): Promise<T.DamagedProduct> => {
+    const validatedData = T.damagedProductPayloadSchema.partial().parse(data);
+    const formattedEndpoint = ensureTrailingSlash(DAMAGED_PRODUCT_ENDPOINT);
     const response = await apiFetch(`${formattedEndpoint}${id}/`, { method: 'PATCH', body: JSON.stringify(validatedData) });
-    revalidatePath(path);
-    revalidatePath(`${path}/${id}`);
-    return response.json();
+    const jsonData = await response.json();
+    const updatedRecord = T.damagedProductApiSchema.parse(jsonData);
+
+    revalidatePath(DAMAGED_PRODUCT_PATH);
+    revalidatePath(`${DAMAGED_PRODUCT_PATH}/${id}`);
+    if (updatedRecord.product) {
+        revalidatePath(`/inventory/products/${updatedRecord.product}`);
+    }
+    return updatedRecord;
 }
 
-async function deleteItem(endpoint: string, id: number, path: string): Promise<void> {
-    const formattedEndpoint = ensureTrailingSlash(endpoint); // Ensure trailing slash
+export const deleteDamagedProduct = async (id: number): Promise<void> => {
+    // Fetch the record first to know which product page to revalidate
+    const recordToDelete = await getDamagedProductById(id);
+    const formattedEndpoint = ensureTrailingSlash(DAMAGED_PRODUCT_ENDPOINT);
     await apiFetch(`${formattedEndpoint}${id}/`, { method: 'DELETE' });
-    revalidatePath(path);
+    
+    revalidatePath(DAMAGED_PRODUCT_PATH);
+    if (recordToDelete.product) {
+        revalidatePath(`/inventory/products/${recordToDelete.product}`);
+    }
 }
 
-const DAMAGED_PRODUCT_ENDPOINT = 'inventory/damaged-products/'; // Adjust if your URL structure is different
-const DAMAGED_PRODUCT_PATH = '/inventory/damaged-products'; // Adjust as needed
+export const createMultipleDamagedProducts = async (data: T.CreateMultipleDamagedProductsPayload): Promise<T.DamagedProduct[]> => {
+    const validatedData = T.createMultipleDamagedProductsPayloadSchema.parse(data);
+    
+    // Note the new endpoint path
+    const response = await apiFetch(`${DAMAGED_PRODUCT_ENDPOINT}bulk-create/`, { 
+        method: 'POST', 
+        body: JSON.stringify(validatedData) 
+    });
+    
+    const jsonData = await response.json();
+    const newRecords = z.array(T.damagedProductApiSchema).parse(jsonData);
 
-export const getDamagedProducts = async (params?: URLSearchParams) =>
-    fetchPaginatedData<T.DamagedProduct>(DAMAGED_PRODUCT_ENDPOINT, params);
+    // Revalidate the main list page
+    revalidatePath(DAMAGED_PRODUCT_PATH);
 
-export const getAllDamagedProducts = async (params?: URLSearchParams) =>
-    fetchAllData<T.DamagedProduct>(DAMAGED_PRODUCT_ENDPOINT, params);
+    // Revalidate each affected product's page
+    if (newRecords.length > 0) {
+        const productIds = new Set(newRecords.map(record => record.product));
+        productIds.forEach(id => {
+            revalidatePath(`/inventory/products/${id}`);
+        });
+    }
 
-export const getDamagedProductById = async (id: number) =>
-    fetchItemById<T.DamagedProduct>(DAMAGED_PRODUCT_ENDPOINT, id);
+    return newRecords;
+}
 
-export const createDamagedProduct = async (data: T.DamagedProductPayload) =>
-    createItem<T.DamagedProductPayload, T.DamagedProduct>(
-        DAMAGED_PRODUCT_ENDPOINT,
-        data,
-        T.damagedProductSchema.omit({ id: true, date_occurred: true }), // Use the schema, omitting auto-generated fields
-        DAMAGED_PRODUCT_PATH
-    );
-
-export const updateDamagedProduct = async (id: number, data: Partial<T.DamagedProductPayload>) =>
-    updateItem<Partial<T.DamagedProductPayload>, T.DamagedProduct>(
-        DAMAGED_PRODUCT_ENDPOINT,
-        id,
-        data,
-        T.damagedProductSchema.partial(),
-        DAMAGED_PRODUCT_PATH
-    );
-
-export const deleteDamagedProduct = async (id: number) =>
-    deleteItem(DAMAGED_PRODUCT_ENDPOINT, id, DAMAGED_PRODUCT_PATH);

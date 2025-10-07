@@ -5,24 +5,18 @@ import { useForm, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Loader2, X, PlusCircle, MinusCircle } from "lucide-react";
-
+import { Loader2, X, MinusCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
-
 import { PurchaseOrder, CreatePurchasePaymentPayload } from './types/POtype';
 import { PaymentType, AvailableAccount } from '@/app/transactions/account-transfers/types/AllAccounts.types';
-
 import { createPurchasePayment, getPurchaseOrder } from './actions/POactions';
 import { getAvailableAccounts, getPaymentTypes } from '@/app/transactions/account-transfers/actions/AllAccounts';
 import { formatCurrency } from '@/lib/utils/utils';
 
-// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-// UPDATED POSummary Component to be "Supplier-Aware"
-// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 interface POSummaryProps {
     orderTotal: number;
     paidOnThisOrder: number;
@@ -60,17 +54,18 @@ const POSummary: React.FC<POSummaryProps> = ({ orderTotal, paidOnThisOrder, dueO
     </div>
 );
 
-
+// FIX: Use z.number() instead of z.coerce.number() and provide proper default values
 const paymentFormSchema = z.object({
-    amount: z.coerce.number().positive("Amount must be positive."),
+    amount: z.number().min(0.01, "Amount must be at least 0.01"),
     paymentTypeId: z.string().min(1, "Payment type is required."),
     accountId: z.string().min(1, "An account is required."),
 });
+
 type PaymentFormData = z.infer<typeof paymentFormSchema>;
 
 interface POPaymentSectionProps {
     purchaseOrder: PurchaseOrder;
-    totalPayable: number; // Changed from dueAmount to totalPayable
+    totalPayable: number;
     paymentTypes: PaymentType[];
     onPaymentSuccess: () => void;
 }
@@ -79,22 +74,23 @@ const POPaymentSection: React.FC<POPaymentSectionProps> = ({ purchaseOrder, tota
     const [availableAccounts, setAvailableAccounts] = useState<AvailableAccount[]>([]);
     const [isAccountsLoading, setIsAccountsLoading] = useState(false);
 
+    // FIX: Provide explicit type for useForm and proper default values
     const form = useForm<PaymentFormData>({
         resolver: zodResolver(paymentFormSchema),
         defaultValues: {
-            amount: totalPayable > 0 ? totalPayable : undefined,
+            amount: totalPayable > 0 ? totalPayable : 0,
             paymentTypeId: '',
             accountId: ''
         }
     });
 
-    // Update default amount when totalPayable changes
     useEffect(() => {
         if (totalPayable > 0) {
             form.setValue('amount', totalPayable);
+        } else {
+            form.setValue('amount', 0);
         }
     }, [totalPayable, form]);
-
 
     const selectedPaymentTypeId = form.watch('paymentTypeId');
 
@@ -134,7 +130,6 @@ const POPaymentSection: React.FC<POPaymentSectionProps> = ({ purchaseOrder, tota
     }, [selectedPaymentTypeId, paymentTypes, form]);
 
     const handleAddPayment: SubmitHandler<PaymentFormData> = async (data) => {
-        // Allow a small tolerance for floating point issues
         if (data.amount > totalPayable + 0.01) {
             toast.error("Payment cannot exceed the total payable amount.");
             return;
@@ -153,7 +148,11 @@ const POPaymentSection: React.FC<POPaymentSectionProps> = ({ purchaseOrder, tota
         try {
             await createPurchasePayment(payload);
             toast.success("Payment added successfully!", { id: toastId });
-            form.reset({ amount: 0, paymentTypeId: '', accountId: '' });
+            form.reset({ 
+                amount: totalPayable > 0 ? totalPayable : 0, 
+                paymentTypeId: '', 
+                accountId: '' 
+            });
             onPaymentSuccess();
         } catch (error: any) {
             toast.error("Failed to add payment", {
@@ -170,17 +169,79 @@ const POPaymentSection: React.FC<POPaymentSectionProps> = ({ purchaseOrder, tota
         <Form {...form}>
             <form onSubmit={form.handleSubmit(handleAddPayment)} className="border bg-background rounded-lg p-6 space-y-4">
                 <h3 className="text-xl font-semibold tracking-tight">Add Payment</h3>
-                <FormField control={form.control} name="amount" render={({ field }) => (<FormItem><Label>Amount to Pay</Label><FormControl><Input type="number" placeholder={`Max: ${totalPayable.toFixed(2)}`} {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
-                <FormField control={form.control} name="paymentTypeId" render={({ field }) => (<FormItem><Label>Payment Type</Label><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select type..." /></SelectTrigger></FormControl><SelectContent>{paymentTypes.map(pt => (<SelectItem key={pt.id} value={pt.id.toString()}>{pt.name}</SelectItem>))}</SelectContent></Select><FormMessage /></FormItem>)} />
-                <FormField control={form.control} name="accountId" render={({ field }) => (
-                    <FormItem>
-                        <Label>From Account</Label>
-                        <Select onValueChange={field.onChange} value={field.value} disabled={isAccountsLoading || !selectedPaymentTypeId}>
-                            <FormControl><SelectTrigger><SelectValue placeholder={isAccountsLoading ? "Loading..." : "Select account..."} /></SelectTrigger></FormControl>
-                            <SelectContent>{availableAccounts.map(acc => (<SelectItem key={acc.id} value={String(acc.id)}>{(acc as any).account_name || (acc as any).provider_name || (acc as any).name} - Bal: {acc.balance}</SelectItem>))}</SelectContent>
-                        </Select><FormMessage />
-                    </FormItem>
-                )} />
+                
+                {/* FIX: Ensure the field value is properly handled */}
+                <FormField 
+                    control={form.control} 
+                    name="amount" 
+                    render={({ field }) => (
+                        <FormItem>
+                            <Label>Amount to Pay</Label>
+                            <FormControl>
+                                <Input 
+                                    type="number" 
+                                    step="0.01"
+                                    placeholder={`Max: ${totalPayable.toFixed(2)}`} 
+                                    {...field}
+                                    onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                                    value={field.value}
+                                />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} 
+                />
+                
+                <FormField 
+                    control={form.control} 
+                    name="paymentTypeId" 
+                    render={({ field }) => (
+                        <FormItem>
+                            <Label>Payment Type</Label>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select type..." />
+                                    </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                    {paymentTypes.map(pt => (
+                                        <SelectItem key={pt.id} value={pt.id.toString()}>
+                                            {pt.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                        </FormItem>
+                    )} 
+                />
+                
+                <FormField 
+                    control={form.control} 
+                    name="accountId" 
+                    render={({ field }) => (
+                        <FormItem>
+                            <Label>From Account</Label>
+                            <Select onValueChange={field.onChange} value={field.value} disabled={isAccountsLoading || !selectedPaymentTypeId}>
+                                <FormControl>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder={isAccountsLoading ? "Loading..." : "Select account..."} />
+                                    </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                    {availableAccounts.map(acc => (
+                                        <SelectItem key={acc.id} value={String(acc.id)}>
+                                            {(acc as any).account_name || (acc as any).provider_name || (acc as any).name} - Bal: {acc.balance}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                        </FormItem>
+                    )} 
+                />
+                
                 <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
                     {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Confirm Payment
@@ -190,9 +251,6 @@ const POPaymentSection: React.FC<POPaymentSectionProps> = ({ purchaseOrder, tota
     );
 };
 
-// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-// Main Component: The Payment Form Modal
-// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 interface PurchasePaymentFormProps {
     onPaymentSuccess: () => void;
     onClose: () => void;
@@ -226,21 +284,13 @@ const PurchasePaymentForm: React.FC<PurchasePaymentFormProps> = ({ onPaymentSucc
         fetchInitialData();
     }, [fetchInitialData]);
 
-    // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    // UPDATED useMemo to include supplier balance
-    // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     const { orderTotal, paidOnThisOrder, dueOnThisOrder, supplierCredit, totalPayable } = useMemo(() => {
         if (!purchaseOrder) return { orderTotal: 0, paidOnThisOrder: 0, dueOnThisOrder: 0, supplierCredit: 0, totalPayable: 0 };
         
         const poTotal = (purchaseOrder.details || []).reduce((sum, item) => sum + parseFloat(item.total_price || '0'), 0);
         const poPaid = parseFloat(purchaseOrder.paid_amount || '0');
         const poDue = poTotal - poPaid;
-        
-        // This is the overall due amount to the supplier, including other orders and credits.
         const supplierTotalDue = parseFloat(purchaseOrder.supplier_total_due || '0');
-        
-        // The credit is the difference between the total due and the due on this specific order.
-        // If supplierTotalDue is negative, it represents a credit.
         const credit = Math.max(0, poDue - supplierTotalDue);
 
         return {
@@ -253,8 +303,8 @@ const PurchasePaymentForm: React.FC<PurchasePaymentFormProps> = ({ onPaymentSucc
     }, [purchaseOrder]);
 
     const handleSuccess = () => {
-        fetchInitialData(); // Refetch data to update summary after a payment
-        onPaymentSuccess(); // Refresh the main list in the parent component
+        fetchInitialData();
+        onPaymentSuccess();
     };
 
     if (!isOpen) return null;

@@ -74,7 +74,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setLoading(false);
     }
-  }, []); // Removed getUser from dependency array
+  }, []);
 
 
   useEffect(() => {
@@ -85,11 +85,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setLoading(true);
     try {
       const response = await authLogin(email, password);
-      // Adapt the user data from the response to match the User interface
       if (response.user){
         const adaptedUser: User = {
             ...response.user,
-            id: String(response.user.id), // Example, cast to string if necessary
+            id: String(response.user.id),
         };
         setUser(adaptedUser);
         setIsAuthenticated(true);

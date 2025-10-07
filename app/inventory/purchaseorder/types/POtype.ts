@@ -47,6 +47,7 @@ export interface PurchaseOrderDetail {
 }
 
 export interface PurchaseOrder {
+  created_by_email: string;
   id: number;
   order_number: string;
   supplier: SimpleSupplier;
@@ -78,10 +79,6 @@ export interface PurchasePayment {
   central_cash_account: number | null;
 }
 
-// ============================================================================
-// API PAYLOADS & RESPONSES
-// ============================================================================
-
 export interface PurchaseOrderDetailPayload {
   id?: number;
   product: number;
@@ -100,9 +97,18 @@ export interface CreatePurchaseOrderPayload {
 }
 
 export interface UpdatePurchaseOrderPayload {
-  status?: PurchaseOrderStatus;
-  estimated_delivery_date?: string | null;
-  details?: PurchaseOrderDetailPayload[];
+    status?: PurchaseOrderStatus;
+    supplier_id: number;
+    warehouse_id: number;
+    estimated_delivery_date?: string | null;
+    details: Array<{
+        id?: number;
+        product: number;
+        quantity: number;
+        discount: number;
+        tax: number;
+        vat: number;
+    }>;
 }
 
 export interface CreatePurchasePaymentPayload {
@@ -114,10 +120,6 @@ export interface CreatePurchasePaymentPayload {
   central_cash_account?: number | null;
 }
 
-/**
- * NEW: Payload for processing a direct refund on a purchase return.
- * This matches the DirectRefundSerializer on the backend.
- */
 export interface DirectRefundPayload {
   amount: number;
   payment_type: number;

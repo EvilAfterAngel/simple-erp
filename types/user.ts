@@ -1,7 +1,7 @@
 // src/types/user.ts
-import { Branch } from "./inventory"; // Assuming you have these
-import { Department } from "./inventory"; // Assuming you have these
-import { Group } from "./groupsAndpermissions"; // Assuming you have this
+import { Branch } from "./inventory";
+import { Department } from "./inventory";
+import { Group } from "./groupsAndpermissions";
 
 export interface User {
   basic_salary: number;
@@ -38,10 +38,8 @@ export interface User {
   mother_name?: string;
   originalBranchId?: number;
   originalDepartmentId?: number;
-  password?: string; // Note:  You might *not* want this in your main User type used throughout the app.  See note below.
+  password?: string;
 }
-
-// Types for specific use-cases, re-using parts of the User interface:
 
 export interface ChangePasswordData {
   old_password: string;
@@ -49,11 +47,10 @@ export interface ChangePasswordData {
 }
 
 export interface UserProfile extends User {
-  phone_number?: string; // Renamed for consistency (already in User)
-  address?: string;     // (already in User)
+  phone_number?: string;
+  address?: string;
 }
 
-// Example of a response type from an API endpoint:
 export interface UserProfileResponse {
   is_manager: string;
   is_staff: string;
@@ -80,13 +77,9 @@ export interface UserListResponse {
   users: User[];
   total: number;
 }
-
-// You *might* use this for creating users, where the password is required:
 export interface UserWithPassword extends User {
   password: string;
 }
-
-// ... other related interfaces (UserUpdateFormProps, UpdatedUser, NavUserProps) ...
 
 export enum Gender {
   Male = "male",

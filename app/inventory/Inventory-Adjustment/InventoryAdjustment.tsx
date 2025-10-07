@@ -14,8 +14,8 @@ import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { useDebounce } from "use-debounce";
-
 import { InventoryAdjustment, ProductForSelect, WarehouseForSelect, CreateInventoryAdjustmentPayload, ADJUSTMENT_TYPE_CHOICES } from "./types/audit-adjustmentTypes";
 import { getInventoryAdjustments, createInventoryAdjustment, searchProducts, getAllWarehouses } from "./actions/audits-adjustment";
 import { CommandLoading } from "cmdk";
@@ -31,42 +31,36 @@ export default function InventoryAdjustmentPage() {
   const [pageLoading, setPageLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearchTerm] = useDebounce(searchTerm, 300); // ✅ Fixed: array destructuring
-
+  const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
   const [newAdjustment, setNewAdjustment] = useState<CreateInventoryAdjustmentPayload>(initialFormState);
-  
-  // State for managing on-demand product search
   const [productSearchOpen, setProductSearchOpen] = useState(false);
   const [productSearchInput, setProductSearchInput] = useState("");
   const [isSearchingProducts, setIsSearchingProducts] = useState(false);
-  const [debouncedProductSearch] = useDebounce(productSearchInput, 300); // ✅ Fixed: array destructuring
+  const [debouncedProductSearch] = useDebounce(productSearchInput, 300);
 
-const fetchAdjustments = useCallback(async (page: number, search: string) => {
-  setPageLoading(true);
-  try {
-    // Create URLSearchParams instead of plain object
-    const params = new URLSearchParams();
-    params.append('page', page.toString());
-    params.append('page_size', ITEMS_PER_PAGE.toString());
-    if (search) params.append('search', search);
+  const fetchAdjustments = useCallback(async (page: number, search: string) => {
+    setPageLoading(true);
+    try {
+      const params = new URLSearchParams();
+      params.append('page', page.toString());
+      params.append('page_size', ITEMS_PER_PAGE.toString());
+      if (search) params.append('search', search);
 
-    const { results, count } = await getInventoryAdjustments(params);
-    setAdjustments(results);
-    setTotalCount(count);
-    setTotalPages(Math.ceil(count / ITEMS_PER_PAGE));
-  } catch (error) { 
-    toast.error("Failed to fetch inventory adjustments"); 
-  } finally { 
-    setPageLoading(false); 
-  }
-}, []);
-  
-  // Fetch warehouses on mount
+      const { results, count } = await getInventoryAdjustments(params);
+      setAdjustments(results);
+      setTotalCount(count);
+      setTotalPages(Math.ceil(count / ITEMS_PER_PAGE));
+    } catch (error) {
+      toast.error("Failed to fetch inventory adjustments");
+    } finally {
+      setPageLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     async function loadWarehouses() {
       try {
@@ -79,7 +73,6 @@ const fetchAdjustments = useCallback(async (page: number, search: string) => {
     loadWarehouses();
   }, []);
 
-  // Effect for handling debounced product search
   useEffect(() => {
     async function performSearch() {
       if (debouncedProductSearch) {
@@ -99,30 +92,28 @@ const fetchAdjustments = useCallback(async (page: number, search: string) => {
     performSearch();
   }, [debouncedProductSearch]);
 
-  // Fetch adjustments when page or search term changes
-  useEffect(() => { 
-    fetchAdjustments(currentPage, debouncedSearchTerm); 
+  useEffect(() => {
+    fetchAdjustments(currentPage, debouncedSearchTerm);
   }, [currentPage, debouncedSearchTerm, fetchAdjustments]);
 
-  // Reset to page 1 when search term changes
-  useEffect(() => { 
-    if (debouncedSearchTerm) { 
-      setCurrentPage(1); 
-    } 
+  useEffect(() => {
+    if (debouncedSearchTerm && currentPage !== 1) {
+      setCurrentPage(1);
+    }
   }, [debouncedSearchTerm]);
 
   const handleFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    setNewAdjustment(prev => ({ 
-      ...prev, 
-      [name]: name === 'quantity' ? parseInt(value) || 0 : value 
+    setNewAdjustment(prev => ({
+      ...prev,
+      [name]: name === 'quantity' ? parseInt(value) || 0 : value
     }));
   };
 
   const handleSelectChange = (name: keyof CreateInventoryAdjustmentPayload, value: string) => {
-    setNewAdjustment(prev => ({ 
-      ...prev, 
-      [name]: name === 'warehouse' || name === 'product' ? parseInt(value) : value 
+    setNewAdjustment(prev => ({
+      ...prev,
+      [name]: name === 'warehouse' || name === 'product' ? parseInt(value) : value
     }));
   };
 
@@ -154,26 +145,60 @@ const fetchAdjustments = useCallback(async (page: number, search: string) => {
   };
 
   const formatDate = (dateString: string) => new Date(dateString).toLocaleString();
-  
-  const getPageNumbers = () => {
+
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(prev => prev - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(prev => prev + 1);
+    }
+  };
+
+  const handlePageClick = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  const generatePageNumbers = () => {
     const pages = [];
     const maxVisiblePages = 5;
-    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
-    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
-    
-    if (endPage - startPage + 1 < maxVisiblePages) {
-      startPage = Math.max(1, endPage - maxVisiblePages + 1);
-    }
-    
-    for (let i = startPage; i <= endPage; i++) {
-      pages.push(i);
+
+    if (totalPages <= maxVisiblePages) {
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      pages.push(1);
+      let start = Math.max(2, currentPage - 1);
+      let end = Math.min(totalPages - 1, currentPage + 1);
+      if (currentPage <= 2) {
+        end = 4;
+      }
+      if (currentPage >= totalPages - 1) {
+        start = totalPages - 3;
+      }
+      if (start > 2) {
+        pages.push('...');
+      }
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+      if (end < totalPages - 1) {
+        pages.push('...');
+      }
+      if (totalPages > 1) {
+        pages.push(totalPages);
+      }
     }
     return pages;
   };
 
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-  const selectedProductName = newAdjustment.product 
-    ? products.find(p => p.id === newAdjustment.product)?.product_name || productSearchInput 
+  const selectedProductName = newAdjustment.product
+    ? products.find(p => p.id === newAdjustment.product)?.product_name || productSearchInput
     : "Select product...";
 
   return (
@@ -183,7 +208,7 @@ const fetchAdjustments = useCallback(async (page: number, search: string) => {
       <Card>
         <CardHeader>
           <div className="flex justify-between items-center">
-            <CardTitle>Adjustment History</CardTitle>
+            <CardTitle>Adjustment History ({totalCount})</CardTitle>
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
               <DialogTrigger asChild>
                 <Button>
@@ -206,10 +231,10 @@ const fetchAdjustments = useCallback(async (page: number, search: string) => {
                       </PopoverTrigger>
                       <PopoverContent className="w-[300px] p-0">
                         <Command>
-                          <CommandInput 
-                            placeholder="Search product by name/SKU..." 
-                            value={productSearchInput} 
-                            onValueChange={setProductSearchInput} 
+                          <CommandInput
+                            placeholder="Search product by name/SKU..."
+                            value={productSearchInput}
+                            onValueChange={setProductSearchInput}
                           />
                           {isSearchingProducts ? (
                             <CommandLoading>Searching...</CommandLoading>
@@ -218,12 +243,12 @@ const fetchAdjustments = useCallback(async (page: number, search: string) => {
                               <CommandEmpty>No product found.</CommandEmpty>
                               <CommandGroup>
                                 {products.map((p) => (
-                                  <CommandItem 
-                                    key={p.id} 
+                                  <CommandItem
+                                    key={p.id}
                                     value={p.product_name}
                                     onSelect={() => handleProductSelect(p.id)}
                                   >
-                                    {p.product_name} 
+                                    {p.product_name}
                                     <span className="text-xs text-muted-foreground ml-2">
                                       ({p.product_sku})
                                     </span>
@@ -239,9 +264,9 @@ const fetchAdjustments = useCallback(async (page: number, search: string) => {
 
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="warehouse" className="text-right">Warehouse</Label>
-                    <Select 
+                    <Select
                       onValueChange={(value) => handleSelectChange('warehouse', value)}
-                      value={String(newAdjustment.warehouse)}
+                      value={newAdjustment.warehouse ? String(newAdjustment.warehouse) : undefined}
                     >
                       <SelectTrigger className="col-span-3">
                         <SelectValue placeholder="Select a warehouse" />
@@ -258,20 +283,20 @@ const fetchAdjustments = useCallback(async (page: number, search: string) => {
 
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="quantity" className="text-right">Quantity</Label>
-                    <Input 
-                      id="quantity" 
-                      name="quantity" 
-                      type="number" 
-                      value={newAdjustment.quantity} 
-                      onChange={handleFormChange} 
-                      className="col-span-3" 
+                    <Input
+                      id="quantity"
+                      name="quantity"
+                      type="number"
+                      value={newAdjustment.quantity === 0 ? '' : newAdjustment.quantity}
+                      onChange={handleFormChange}
+                      className="col-span-3"
                       placeholder="e.g., -1 for loss, 1 for found"
                     />
                   </div>
 
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="adjustment_type" className="text-right">Type</Label>
-                    <Select 
+                    <Select
                       onValueChange={(value) => handleSelectChange('adjustment_type', value)}
                       value={newAdjustment.adjustment_type}
                     >
@@ -290,12 +315,12 @@ const fetchAdjustments = useCallback(async (page: number, search: string) => {
 
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="reason" className="text-right">Reason</Label>
-                    <Textarea 
-                      id="reason" 
-                      name="reason" 
-                      value={newAdjustment.reason} 
-                      onChange={handleFormChange} 
-                      className="col-span-3" 
+                    <Textarea
+                      id="reason"
+                      name="reason"
+                      value={newAdjustment.reason}
+                      onChange={handleFormChange}
+                      className="col-span-3"
                       placeholder="Explain the reason for this adjustment"
                     />
                   </div>
@@ -316,11 +341,11 @@ const fetchAdjustments = useCallback(async (page: number, search: string) => {
         <div className="px-6 pb-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-            <Input 
-              type="text" 
-              placeholder="Search by product, reason, type..." 
-              className="pl-10" 
-              value={searchTerm} 
+            <Input
+              type="text"
+              placeholder="Search by product, reason, type..."
+              className="pl-10"
+              value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
@@ -406,7 +431,25 @@ const fetchAdjustments = useCallback(async (page: number, search: string) => {
               </strong>{" "}
               of <strong>{totalCount}</strong> adjustments
             </div>
-            {/* Add pagination controls here using getPageNumbers() */}
+            <Pagination>
+                <PaginationContent>
+                    <PaginationItem>
+                        <PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); handlePreviousPage(); }} aria-disabled={currentPage === 1} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} />
+                    </PaginationItem>
+                    {generatePageNumbers().map((page, index) => (
+                        <PaginationItem key={index}>
+                            {page === '...' ? (
+                                <span className="px-4 py-2">...</span>
+                            ) : (
+                                <PaginationLink href="#" isActive={currentPage === page} onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}>{page}</PaginationLink>
+                            )}
+                        </PaginationItem>
+                    ))}
+                    <PaginationItem>
+                        <PaginationNext href="#" onClick={(e) => { e.preventDefault(); handleNextPage(); }} aria-disabled={currentPage === totalPages} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} />
+                    </PaginationItem>
+                </PaginationContent>
+            </Pagination>
           </CardFooter>
         )}
       </Card>

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow,} from "@/components/ui/table";
 import { ArrowLeft,FileText,Truck,Warehouse,Calendar,User,Building,Phone,CreditCard,Package,Box,AlertCircle,Check,} from "lucide-react";
-import { formatCurrency, formatDate } from '@/lib/utils/utils';
+import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
 import type { Metadata } from "next";
 
 
@@ -188,14 +188,14 @@ export default async function PurchaseOrderDetailPage({
                   <p className="text-sm text-muted-foreground">Order Date</p>
                   <div className="flex items-center gap-2 mt-1">
                     <Calendar className="h-4 w-4 text-muted-foreground" />
-                    <span>{formatDate(order.order_date)}</span>
+                    <span>{formatDateTime(order.order_date)}</span>
                   </div>
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Est. Delivery</p>
                   <div className="flex items-center gap-2 mt-1">
                     <Truck className="h-4 w-4 text-muted-foreground" />
-                    <span>{formatDate(order.estimated_delivery_date)}</span>
+                    <span>{formatDateTime(order.estimated_delivery_date)}</span>
                   </div>
                 </div>
                 <div>

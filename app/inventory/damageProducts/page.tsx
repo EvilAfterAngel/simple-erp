@@ -3,7 +3,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import BreadCrumb from "@/components/BreadCrumb";
 import { AppSidebar } from "@/components/app-sidebar";
 import type { Metadata } from 'next';
-import DamagedProductsPage from "./damageProducts";
+import DamagedProductsListPage from "./DamageProductsList";
 
 
 export const metadata: Metadata = {
@@ -28,7 +28,9 @@ export default function Page() {
       <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
         <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 md:min-h-min">
           {/* Embed Department List Here */}
-          <DamagedProductsPage/>
+          <DamagedProductsListPage params={{
+              slug: []
+            }}/>
         </div>
       </div>
     </SidebarInset>

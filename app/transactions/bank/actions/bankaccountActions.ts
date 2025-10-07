@@ -6,12 +6,10 @@ import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import { Bank, BankAccount , PaginatedResponse, MFSAccount, CashAccount, PettyCashAccount, PaymentType, CentralCash, Transaction } from '../types/bankaccountTypes';
-
-// CORRECTED IMPORTS: We need all the schemas and payloads we're going to use
-import { bankSchema,bankAccountSchema,bankAccountCreateSchema,bankAccountUpdateSchema,mfsAccountSchema,cashAccountSchema,pettyCashAccountSchema,paymentTypeSchema, centralCashSchema, centralCashUpdateSchema, bankAdjustmentSchema} from './schemas';
+import { bankSchema,bankAccountSchema,bankAccountCreateSchema,bankAccountUpdateSchema,mfsAccountSchema,cashAccountSchema,paymentTypeSchema, centralCashSchema, centralCashUpdateSchema, bankAdjustmentSchema} from './schemas';
 import type { BankPayload,BankAccountPayload,BankAccountCreatePayload,BankAccountUpdatePayload,MFSAccountPayload,CashAccountPayload,PettyCashAccountPayload,PaymentTypePayload, BankAdjustmentPayload, CentralCashPayload, CentralCashUpdatePayload} from './schemas';
 
-const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url.endsWith('/') ? '' : '/'}`;
+const ensureTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
 
 async function handleApiError(response: Response): Promise<never> {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
@@ -25,6 +23,7 @@ async function handleApiError(response: Response): Promise<never> {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
         }
     } catch (e) {}
+    console.error("API Error details:", errorMessage);
     throw new Error(errorMessage);
 }
 
@@ -47,7 +46,7 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
         cache: 'no-store',
     });
 
-    if (!response.ok) return handleApiError(response);
+    if (!response.ok) await handleApiError(response);
     if (response.status === 204) return response;
     return response;
 }
@@ -62,14 +61,6 @@ async function fetchAllData<T>(endpoint:string, params?: URLSearchParams): Promi
     const data = await response.json();
     if (data && 'results' in data) return data.results as T[];
     return data as T[];
-}
-
-async function fetchListData<T>(endpoint: string, params?: URLSearchParams): Promise<T[]> {
-    const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
-    const data = await response.json();
-    if (Array.isArray(data)) return data;
-    if (data && Array.isArray(data.results)) return data.results;
-    return [];
 }
 
 async function fetchItemById<T>(endpoint: string, id: number): Promise<T> {
@@ -100,53 +91,31 @@ async function deleteItem(endpoint: string, id: number, path: string): Promise<v
     revalidatePath(path);
 }
 
+const BANK_ENDPOINT = 'transactions/banks/';
+const BANK_REVALIDATION_PATH = '/transactions/banks';
+
 // Bank
-export const getBanks = async (): Promise<{ count: number; next: string | null; previous: string | null; results: BankPayload[] }> => {
-  const response = await apiFetch('transactions/banks/');
-  const data = await response.json();
-  const ApiResponseSchema = z.object({
-      count: z.number(),
-      next: z.string().nullable(),
-      previous: z.string().nullable(),
-      results: z.array(bankSchema),
-  });
-  return ApiResponseSchema.parse(data);
+export const getBanks = async (params?: URLSearchParams): Promise<PaginatedResponse<Bank>> => {
+    return fetchPaginatedData<Bank>(BANK_ENDPOINT, params);
 };
 
-export const getBank = async (id: number): Promise<Bank> => fetchItemById<Bank>('transactions/banks/', id);
+export const getAllBanks = async (): Promise<Bank[]> => {
+    return fetchAllData<Bank>(BANK_ENDPOINT);
+}
+
+export const getBank = async (id: number): Promise<Bank> => fetchItemById<Bank>(BANK_ENDPOINT, id);
 
 export const createBank = async (data: { name: string }): Promise<Bank> => {
     const schema = z.object({ name: z.string().min(1) });
-    return createItem<{ name: string }, Bank>('transactions/banks/', data, schema, '/transactions/banks');
+    return createItem<{ name: string }, Bank>(BANK_ENDPOINT, data, schema, BANK_REVALIDATION_PATH);
 };
 
 export const updateBank = async (id: number, data: { name: string }): Promise<Bank> => {
     const schema = z.object({ name: z.string().min(1, "Bank name is required") });
-    try {
-        const validatedData = schema.parse(data);
-        const response = await apiFetch(`transactions/banks/${id}/`, { 
-            method: 'PATCH', 
-            body: JSON.stringify(validatedData) ,
-        });
-        if (!response.ok) {
-            try {
-                const errorBody = await response.json();
-                console.error("Error response body:", errorBody);
-                throw new Error(`HTTP error! status: ${response.status}, details: ${JSON.stringify(errorBody)}`);
-            } catch (jsonError) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-        }
-        return await response.json();
-    } catch (error) {
-        console.error("Error in updateBank:", error);
-        throw error;
-    } finally {
-      revalidatePath('/transactions/banks');
-    }
+    return updateItem<{ name: string }, Bank>(BANK_ENDPOINT, id, data, schema, BANK_REVALIDATION_PATH);
 };
 
-export const deleteBank = async (id: number): Promise<void> => deleteItem('transactions/banks/', id, '/transactions/banks');
+export const deleteBank = async (id: number): Promise<void> => deleteItem(BANK_ENDPOINT, id, BANK_REVALIDATION_PATH);
 
 // BankAccount
 export const getBankAccounts = async (p?: URLSearchParams): Promise<PaginatedResponse<BankAccount>> => fetchPaginatedData<BankAccount>('transactions/bank-accounts/', p);
@@ -323,26 +292,17 @@ export const deleteCentralCash = async (id: number): Promise<void> => {
 
 export const createBankAdjustment = async (data: BankAdjustmentPayload): Promise<Transaction> => {
     try {
-        // Validate the input data against our Zod schema
         const validatedData = bankAdjustmentSchema.parse(data);
-
-        // Use the generic apiFetch helper to make the POST request
         const response = await apiFetch('transactions/bank-adjustments/', {
             method: 'POST',
             body: JSON.stringify(validatedData),
         });
-
-        // After a successful adjustment, the balance of an account has changed.
-        // We must revalidate the paths for both bank accounts and MFS accounts
-        // to ensure the UI updates with the new balance.
         revalidatePath('/transactions/bank-accounts');
         revalidatePath('/transactions/mfs-accounts');
 
         return response.json();
     } catch (error) {
         console.error("Error creating bank adjustment:", error);
-        // The error will be re-thrown by handleApiError, but we log it here for server-side visibility.
-        // If it's a Zod validation error, it will be thrown from the .parse() line.
         throw error;
     }
 };

@@ -2,7 +2,6 @@
 
 'use server';
 
-import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
@@ -15,12 +14,11 @@ export interface PaginatedResponse<T> {
     results: T[];
 }
 
-// New API Response Format to include data.
 export interface APIResponse<T> {
     success: boolean;
     message?: string;
-    data?: T;  // Optional: If you want to include the newly generated report in the response.
-    errors?: any; // Optional: For including backend errors
+    data?: T;
+    errors?: any;
 }
 
 const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
@@ -36,7 +34,7 @@ async function handleApiError(response: Response): Promise<never> {
         } else {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
         }
-    } catch (e) { /* Fallback if the error response is not JSON */ }
+    } catch (e) {}
     throw new Error(errorMessage);
 }
 
@@ -60,7 +58,7 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
     });
 
     if (!response.ok) return handleApiError(response);
-    if (response.status === 204) return response; // Handle no content for DELETE
+    if (response.status === 204) return response;
     return response;
 }
 
@@ -74,10 +72,6 @@ async function fetchItemById<T>(endpoint: string, id: number): Promise<T> {
     const response = await apiFetch(`${formattedEndpoint}${id}/`);
     return response.json();
 }
-
-// ==============================================================================
-// Report Actions (Fetch Only - No Update/Delete)
-// ==============================================================================
 
 export const getInventoryReports = async (p?: URLSearchParams) =>
     fetchPaginatedData<T.InventoryReport>('reports/inventory/', p);
@@ -183,12 +177,11 @@ export const getStockReports = async (p?: URLSearchParams) =>
 export const getStockReport = async (id: number) =>
     fetchItemById<T.StockReport>('reports/stock/', id);
 
-// Updated function with correct parameter and response structure
 export const generateStockReport = async (reportDate: string): Promise<APIResponse<T.StockReport>> => {
     try {
         const response = await apiFetch('stock/generate/', {
             method: 'POST',
-            body: JSON.stringify({ report_date: reportDate }), // Use 'report_date'
+            body: JSON.stringify({ report_date: reportDate }),
         });
 
         if (!response.ok) {
@@ -205,7 +198,7 @@ export const generateStockReport = async (reportDate: string): Promise<APIRespon
         return {
             success: true,
             message: 'Stock report generated successfully.',
-            data: data as T.StockReport // Include the data in the response
+            data: data as T.StockReport
         };
     } catch (error: any) {
         return {
@@ -215,8 +208,8 @@ export const generateStockReport = async (reportDate: string): Promise<APIRespon
     }
 };
 
-export const getInventoryAudits = async (p?: URLSearchParams) =>
-    fetchPaginatedData<T.InventoryAuditsResponse>('inventory/inventory-audits/', p);
+export const getInventoryAudits = async (p?: URLSearchParams): Promise<PaginatedResponse<T.InventoryAudit>> =>
+    fetchPaginatedData<T.InventoryAudit>('inventory/inventory-audits/', p);
 
 export const generateInventoryAudits = async (): Promise<APIResponse<T.InventoryAuditsResponse>> => {
     try {

@@ -26,16 +26,11 @@ async function handleApiError(response: Response): Promise<never> {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
         }
     } catch (e) {
-        // Fallback if parsing error response fails
         errorMessage = `API Error: ${response.status} ${response.statusText}`;
     }
     console.error("API Error:", { url: response.url, status: response.status, errorMessage, errorData });
     throw new Error(errorMessage);
 }
-
-
-
-// --- Generic API Logic ---
 
 async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promise<Response> {
     const accessToken = await getValidAccessToken();
@@ -53,21 +48,14 @@ async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promi
     const response = await fetch(url, { ...options, headers, cache: 'no-store' });
 
     if (!response.ok) {
-        // Use a centralized error handler for consistency
         await handleApiError(response);
     }
     return response;
 }
 
-// --- Specific API Functions ---
-
 const INVENTORY_AUDIT_ENDPOINT = 'inventory/inventory-audits/';
-const INVENTORY_AUDIT_LIST_PATH = '/inventory/audits'; // Your Next.js page path
+const INVENTORY_AUDIT_LIST_PATH = '/inventory/audits';
 
-/**
- * Fetches a paginated list of inventory audit records.
- * @param queryParams - Optional query parameters for filtering, searching, and pagination.
- */
 export const getInventoryAudits = async (queryParams?: { [key: string]: string | number }): Promise<{ results: InventoryAudit[]; count: number }> => {
     const params = new URLSearchParams();
     if (queryParams) {
@@ -81,10 +69,6 @@ export const getInventoryAudits = async (queryParams?: { [key: string]: string |
     return { results: parsedData.results, count: parsedData.count };
 };
 
-/**
- * Fetches a single inventory audit record by its ID.
- * @param id - The ID of the inventory audit record.
- */
 export const getInventoryAuditById = async (id: number): Promise<InventoryAudit> => {
     const response = await apiFetch(`${ensureTrailingSlash(INVENTORY_AUDIT_ENDPOINT)}${id}/`);
     const jsonData = await response.json();

@@ -2,7 +2,6 @@
 
 import { z } from 'zod';
 
-// ... (PaginatedResponse interface is fine) ...
 export interface PaginatedResponse<T> {
     count: number;
     next: string | null;
@@ -10,52 +9,33 @@ export interface PaginatedResponse<T> {
     results: T[];
 }
 
-// =========================================================================
-// ========================== START OF CORRECTION ==========================
-// =========================================================================
-
-// Schema for the nested branch object as returned by the API
 export const userBranchSchema = z.object({
     id: z.number(),
-    name: z.string(), // Assuming name is always present
-    // Add other fields if the API sends them and you need them
+    name: z.string(),
 });
 export type UserBranch = z.infer<typeof userBranchSchema>;
 
-// Schema for the nested department object as returned by the API
 export const userDepartmentSchema = z.object({
     id: z.number(),
-    department_name: z.string(), // Assuming department_name is always present
-    // Add other fields if the API sends them and you need them
+    department_name: z.string(),
 });
 export type UserDepartment = z.infer<typeof userDepartmentSchema>;
 
-// ... (Group interfaces and schemas are fine) ...
-export interface Group {
-    id: number;
-    name: string;
-}
 export const groupSchema = z.object({
     id: z.number(),
     name: z.string(),
 });
+export interface Group extends z.infer<typeof groupSchema> {}
 
-/**
- * Zod schema for validating a User object received from the API.
- * This is the SOURCE OF TRUTH for our User type.
- */
 export const userApiSchema = z.object({
     id: z.number(),
     email: z.string().email(),
     first_name: z.string(),
     last_name: z.string(),
-    full_name: z.string(),
     emp_id: z.string(),
-    
-    // --- CORRECTED: Expecting a nested object or null ---
-    branch: userBranchSchema.nullable(),
-    department: userDepartmentSchema.nullable(),
-    
+    full_name: z.string().optional(),
+    branch: z.union([userBranchSchema, z.number()]).nullable(),
+    department: z.union([userDepartmentSchema, z.number()]).nullable(),
     date_of_birth: z.string().nullable(),
     gender: z.string().nullable(),
     phone_number: z.string().nullable(),
@@ -76,31 +56,20 @@ export const userApiSchema = z.object({
     is_active: z.boolean(),
     is_staff: z.boolean(),
     is_superuser: z.boolean(),
-    groups: z.array(groupSchema),
-    last_login: z.string().nullable(),
+    groups: z.array(z.union([groupSchema, z.number()])),
+    last_login: z.string().nullable().optional(),
+    
     created_at: z.string(),
     updated_at: z.string(),
 });
 
-/**
- * BEST PRACTICE: Derive the User type directly from the Zod schema.
- * This ensures your TypeScript type and your runtime validation are ALWAYS in sync.
- * You can now delete your old manual `User` interface.
- */
 export type User = z.infer<typeof userApiSchema>;
 
-// =========================================================================
-// =========================== END OF CORRECTION ===========================
-// =========================================================================
-
-// ... (The rest of your file is fine, no changes needed below this line) ...
-
-// Your SimpleUser type for the frontend component
 export interface SimpleUser {
   id: string;
   fullName: string;
   email: string;
-  branch: string; // This will hold the branch name or 'N/A'
+  branch: string;
   status: 'active' | 'inactive';
 }
 
@@ -152,7 +121,7 @@ export const userUpdatePayloadSchema = z.object({
     skills: z.string().nullable().optional(),
     father_name: z.string().nullable().optional(),
     mother_name: z.string().nullable().optional(),
-    password: z.string().min(8, "Password must be at least 8 characters").optional(),
+    password: z.string().min(8, "Password must be at least 8 characters").optional().or(z.literal('')),
 });
 
 export const userChangePasswordPayloadSchema = z.object({
@@ -163,3 +132,17 @@ export const userChangePasswordPayloadSchema = z.object({
 export type UserCreatePayload = z.infer<typeof userCreatePayloadSchema>;
 export type UserUpdatePayload = z.infer<typeof userUpdatePayloadSchema>;
 export type UserChangePasswordPayload = z.infer<typeof userChangePasswordPayloadSchema>;
+
+export const extractBranchId = (branch: User['branch']): number | undefined => {
+  if (!branch) return undefined;
+  return typeof branch === 'number' ? branch : branch.id;
+};
+
+export const extractDepartmentId = (department: User['department']): number | undefined => {
+  if (!department) return undefined;
+  return typeof department === 'number' ? department : department.id;
+};
+
+export const extractGroupIds = (groups: User['groups']): number[] => {
+  return groups.map(group => typeof group === 'number' ? group : group.id);
+};

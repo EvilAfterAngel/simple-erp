@@ -6,48 +6,30 @@ import { Loader2, Search } from 'lucide-react';
 import { Stock } from '@/app/inventory/stock/types/stock';
 import { getStocks } from './actions/stock';
 import { Toaster, toast } from 'sonner';
-
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
-import {
-    Pagination,
-    PaginationContent,
-    PaginationItem,
-    PaginationPrevious,
-    PaginationNext,
-} from '@/components/ui/pagination';
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from "@/components/ui/button";
+import { useDebounce } from 'use-debounce';
 
-function StockStatusBadge({ quantity, minQuantity, available }: { quantity: number; minQuantity: number; available: number }) {
-    let status: string = '';
+const ITEMS_PER_PAGE = 10;
+
+function StockStatusBadge({ quantity, minQuantity }: { quantity: number; minQuantity: number; }) {
+    let status: string;
     let variant: "default" | "secondary" | "destructive" | "outline" | null | undefined = 'default';
 
-    if (available < minQuantity) {
-        status = 'Low Available';
-        variant = 'destructive';
-    }
-    else if (quantity <= 0) {
+    if (quantity <= 0) {
         status = 'Out of Stock';
         variant = 'destructive';
     } else if (quantity < minQuantity) {
         status = 'Low Stock';
         variant = 'secondary';
-    } else if (available >= minQuantity + 5) {
-        status = 'In Stock';
-        variant = 'outline';
     } else {
         status = 'In Stock';
-        variant = 'default';
+        variant = 'outline';
     }
 
     return (
@@ -61,38 +43,38 @@ export default function StockList() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const [stocks, setStocks] = useState<Stock[]>([]);
-    const [filteredStocks, setFilteredStocks] = useState<Stock[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [searchTerm, setSearchTerm] = useState('');
+    
     const [pagination, setPagination] = useState({
         count: 0,
         next: null as string | null,
         previous: null as string | null,
     });
+    const [totalPages, setTotalPages] = useState(1);
 
     const currentPage = useMemo(() => Number(searchParams.get('page')) || 1, [searchParams]);
-    const currentSearchTerm = useMemo(() => searchParams.get('search') || '', [searchParams]);
+    const initialSearch = useMemo(() => searchParams.get('search') || '', [searchParams]);
+    const [searchTerm, setSearchTerm] = useState(initialSearch);
+    const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
-    const fetchStocks = useCallback(async (
-        page: number = 1,
-        search: string = ''
-    ) => {
+    const fetchStocks = useCallback(async (page: number, search: string) => {
         setIsLoading(true);
         setError(null);
         try {
             const params = new URLSearchParams();
+            params.set('page_size', String(ITEMS_PER_PAGE));
             if (search) params.set('search', search);
-            if (page && page > 1) params.set('page', page.toString());
+            if (page > 1) params.set('page', page.toString());
 
             const data = await getStocks(params);
             setStocks(data.results);
-            setFilteredStocks(data.results);
             setPagination({
                 count: data.count,
                 next: data.next,
                 previous: data.previous,
             });
+            setTotalPages(Math.ceil(data.count / ITEMS_PER_PAGE));
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Failed to fetch stocks';
             setError(errorMessage);
@@ -103,60 +85,69 @@ export default function StockList() {
     }, []);
 
     useEffect(() => {
-        setSearchTerm(currentSearchTerm);
-        fetchStocks(currentPage, currentSearchTerm);
-    }, [currentPage, currentSearchTerm, fetchStocks]);
-
-
-    useEffect(() => {
-        if (searchTerm.trim() === "") {
-            setFilteredStocks(stocks);
-            return;
-        }
-
-        const lowerCaseSearchTerm = searchTerm.toLowerCase();
-        const filtered = stocks.filter((stock) => {
-            return (
-                stock.product.product_name.toLowerCase().includes(lowerCaseSearchTerm) ||
-                stock.product.product_sku.toLowerCase().includes(lowerCaseSearchTerm) ||
-                stock.warehouse.warehouse_name.toLowerCase().includes(lowerCaseSearchTerm)
-            );
-        });
-
-        setFilteredStocks(filtered);
-    }, [searchTerm, stocks]);
-
-    const handleSearchSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
         const newSearchParams = new URLSearchParams(searchParams.toString());
-        if (searchTerm) {
-            newSearchParams.set('search', searchTerm);
-        } else {
-            newSearchParams.delete('search');
+        newSearchParams.set('search', debouncedSearchTerm);
+        newSearchParams.set('page', '1'); // Reset to page 1 on new search
+        if(initialSearch !== debouncedSearchTerm){
+             router.push(`?${newSearchParams.toString()}`);
         }
-        newSearchParams.delete('page');
-        router.push(`?${newSearchParams.toString()}`);
+    }, [debouncedSearchTerm, initialSearch, router, searchParams]);
+    
+    useEffect(() => {
+        fetchStocks(currentPage, initialSearch);
+    }, [currentPage, initialSearch, fetchStocks]);
+    
+
+    const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setSearchTerm(e.target.value);
     };
 
-    const updatePageInUrl = useCallback((pageUrl: string | null) => {
-        if (pageUrl) {
-            const url = new URL(pageUrl);
-            const pageParam = url.searchParams.get('page');
-            const currentParams = new URLSearchParams(searchParams.toString());
-            if (pageParam) {
-                currentParams.set('page', pageParam);
-            } else {
-                currentParams.delete('page');
-            }
-            router.push(`?${currentParams.toString()}`);
-        }
+    const updatePageInUrl = useCallback((page: number) => {
+        const currentParams = new URLSearchParams(searchParams.toString());
+        currentParams.set('page', String(page));
+        router.push(`?${currentParams.toString()}`);
     }, [searchParams, router]);
 
-    const handleNextPage = () => updatePageInUrl(pagination.next);
-    const handlePrevPage = () => updatePageInUrl(pagination.previous);
+    const handleNextPage = () => {
+        if (currentPage < totalPages) {
+            updatePageInUrl(currentPage + 1);
+        }
+    };
+    const handlePrevPage = () => {
+        if (currentPage > 1) {
+            updatePageInUrl(currentPage - 1);
+        }
+    };
+    const handlePageClick = (page: number) => {
+        updatePageInUrl(page);
+    };
 
     const handleStockTransferClick = () => {
         router.push('/inventory/StockTransfer');
+    };
+    
+    const generatePageNumbers = () => {
+        const pages = [];
+        const maxVisiblePages = 5;
+
+        if (totalPages <= maxVisiblePages) {
+            for (let i = 1; i <= totalPages; i++) {
+                pages.push(i);
+            }
+        } else {
+            pages.push(1);
+            let start = Math.max(2, currentPage - 1);
+            let end = Math.min(totalPages - 1, currentPage + 1);
+            if (currentPage <= 2) end = 4;
+            if (currentPage >= totalPages - 1) start = totalPages - 3;
+            if (start > 2) pages.push('...');
+            for (let i = start; i <= end; i++) {
+                pages.push(i);
+            }
+            if (end < totalPages - 1) pages.push('...');
+            pages.push(totalPages);
+        }
+        return pages;
     };
 
 
@@ -166,31 +157,28 @@ export default function StockList() {
 
             <div className="flex items-center justify-between mb-6 gap-4">
                 <div>
-                    <div className="flex items-center justify-between">
                     <h1 className="text-3xl font-bold text-foreground">
                         Inventory Stock
                     </h1>
-                </div>
                     <p className="text-muted-foreground">
                         View and manage current stock levels across warehouses.
                     </p>
-                    <Button onClick={handleStockTransferClick}>Stock Transfer</Button>
                 </div>
+                <Button onClick={handleStockTransferClick}>Create Stock Transfer</Button>
             </div>
 
             <Card className="bg-card text-card-foreground shadow-sm">
                 <CardHeader>
                     <div className="flex flex-col md:flex-row gap-2">
-                        <form onSubmit={handleSearchSubmit} className="relative flex-1">
+                        <div className="relative flex-1">
                             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input
-                                placeholder="Search products or warehouses..."
+                                placeholder="Search by Product Name, SKU, or Warehouse..."
                                 className="pl-8"
                                 value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
+                                onChange={handleSearchChange}
                             />
-                            <button type="submit" className="sr-only">Search</button>
-                        </form>
+                        </div>
                     </div>
                 </CardHeader>
                 <CardContent>
@@ -224,8 +212,8 @@ export default function StockList() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {isLoading && stocks.length > 0 ? (
-                                    Array.from({ length: stocks.length }).map((_, i) => (
+                                {isLoading ? (
+                                    Array.from({ length: ITEMS_PER_PAGE }).map((_, i) => (
                                         <TableRow key={`skeleton-${i}`}>
                                             <TableCell><Skeleton className="h-4 w-[120px]" /></TableCell>
                                             <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
@@ -236,17 +224,15 @@ export default function StockList() {
                                             <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
                                         </TableRow>
                                     ))
-                                ) : filteredStocks.length === 0 ? (
+                                ) : stocks.length === 0 ? (
                                     <TableRow>
                                         <TableCell colSpan={7} className="h-24 text-center">
                                             No stock items found.
                                         </TableCell>
                                     </TableRow>
                                 ) : (
-                                    filteredStocks.map((stock) => (
-                                        <TableRow
-                                            key={stock.id}
-                                        >
+                                    stocks.map((stock) => (
+                                        <TableRow key={stock.id}>
                                             <TableCell>{stock.product.product_name}</TableCell>
                                             <TableCell>{stock.product.product_sku}</TableCell>
                                             <TableCell>{stock.warehouse.warehouse_name}</TableCell>
@@ -257,7 +243,6 @@ export default function StockList() {
                                                 <StockStatusBadge
                                                     quantity={stock.quantity}
                                                     minQuantity={stock.minimum_quantity}
-                                                    available={stock.available_for_sale}
                                                 />
                                             </TableCell>
                                         </TableRow>
@@ -266,31 +251,54 @@ export default function StockList() {
                             </TableBody>
                         </Table>
                     )}
-
-                    {!isLoading && stocks.length > 0 && (
-                        <div className="mt-4 flex justify-between items-center">
-                            <div className="text-sm text-gray-600">
-                                Showing {filteredStocks.length} of {pagination.count} items
-                            </div>
-                            <Pagination>
-                                <PaginationContent>
-                                    <PaginationItem>
-                                        <PaginationPrevious
-                                            onClick={handlePrevPage}
-                                            className={!pagination.previous ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}
-                                        />
-                                    </PaginationItem>
-                                    <PaginationItem>
-                                        <PaginationNext
-                                            onClick={handleNextPage}
-                                            className={!pagination.next ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}
-                                        />
-                                    </PaginationItem>
-                                </PaginationContent>
-                            </Pagination>
-                        </div>
-                    )}
                 </CardContent>
+                {totalPages > 1 && (
+                    <CardFooter className="flex items-center justify-between border-t py-4">
+                        <div className="text-xs text-muted-foreground">
+                             Showing{" "}
+                            <strong>
+                                {pagination.count > 0 ? (currentPage - 1) * ITEMS_PER_PAGE + 1 : 0}-
+                                {Math.min(currentPage * ITEMS_PER_PAGE, pagination.count)}
+                            </strong>{" "}
+                            of <strong>{pagination.count}</strong> items
+                        </div>
+                        <Pagination>
+                            <PaginationContent>
+                                <PaginationItem>
+                                    <PaginationPrevious
+                                        href="#"
+                                        onClick={(e) => { e.preventDefault(); handlePrevPage(); }}
+                                        aria-disabled={currentPage === 1}
+                                        className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
+                                    />
+                                </PaginationItem>
+                                {generatePageNumbers().map((page, index) => (
+                                    <PaginationItem key={index}>
+                                        {page === '...' ? (
+                                            <span className="px-4 py-2">...</span>
+                                        ) : (
+                                            <PaginationLink
+                                                href="#"
+                                                isActive={currentPage === page}
+                                                onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}
+                                            >
+                                                {page}
+                                            </PaginationLink>
+                                        )}
+                                    </PaginationItem>
+                                ))}
+                                <PaginationItem>
+                                    <PaginationNext
+                                        href="#"
+                                        onClick={(e) => { e.preventDefault(); handleNextPage(); }}
+                                        aria-disabled={currentPage === totalPages}
+                                        className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
+                                    />
+                                </PaginationItem>
+                            </PaginationContent>
+                        </Pagination>
+                    </CardFooter>
+                )}
             </Card>
         </div>
     );

@@ -1,24 +1,22 @@
-// C:\Users\ivo_i\Desktop\LANIA KEA ERP\laniakea_erp\app\inventory\stock\types\stock.ts
+// app\inventory\stock\types\stock.ts
 
 export interface Product {
   id: number;
   product_name: string;
-  product_sku: string;
-  // ... other product fields (add these based on your actual Product model)
+  product_sku: string | null;
   description?: string;
   category?: string;
   unit_price?: number;
-  [key: string]: any; // Allow other dynamic fields
+  [key: string]: any;
 }
 
 export interface Warehouse {
   id: number;
   warehouse_name: string;
-  // ... other warehouse fields (add these based on your actual Warehouse model)
-  address?: string;
-  city?: string;
-  country?: string;
-  [key: string]: any; // Allow other dynamic fields
+  address?: string | null;
+  city?: string | null;
+  country?: string | null;
+  [key: string]: any;
 }
 
 export interface Stock {
@@ -31,7 +29,7 @@ export interface Stock {
   incoming_stock: number;
   pre_sold_stock: number;
   available_for_sale: number;
-  [key: string]: any; // Allow other dynamic fields
+  [key: string]: any;
 }
 
 export interface StockCreateDto {
@@ -61,8 +59,6 @@ export interface PaginatedResponse<T> {
   results: T[];
 }
 
-// Stock Transfer Types
-
 export interface StockTransfer {
     id?: number;
     transfer_date: string;
@@ -74,10 +70,10 @@ export interface StockTransfer {
 }
 
 export interface StockTransferCreateDto {
-    product_id: number;
-    from_warehouse_id: number;
-    to_warehouse_id: number;
-    quantity: number;
+  product: number;
+  from_warehouse: number;
+  to_warehouse: number;
+  quantity: number;
 }
 
 export interface StockTransferUpdateDto {
@@ -85,4 +81,9 @@ export interface StockTransferUpdateDto {
     to_warehouse_id?: number;
     product_id?: number;
     quantity?: number;
+}
+
+interface StockTransferListProps {
+  openForm: () => void;
+  refreshKey?: number;
 }

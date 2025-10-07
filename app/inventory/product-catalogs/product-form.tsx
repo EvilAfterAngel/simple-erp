@@ -12,14 +12,12 @@ import { ImageManager } from '@/components/inventory/image-manager';
 import { AttributeManager, Attribute } from '@/components/inventory/attribute-manager';
 import { formatCurrency } from "@/lib/utils/utils";
 
-// Type definitions
 type ProductFormData = {
     product_name: string;
     product_sku: string;
     product_description: string;
-    product_brand_id: string; // Keep as string for form inputs
-    product_category_id: string; // Keep as string for form inputs
-    // These are only for creation form, and stored as strings from input
+    product_brand_id: string;
+    product_category_id: string;
     unit_cost?: string;
     product_price?: string;
     effective_date?: string;
@@ -31,15 +29,12 @@ export interface ImageActions {
     toDelete: number[];
 }
 
-// Extend ProductFormData with attributes and imageActions,
-// and make unit_cost, product_price, effective_date conditionally required
 export interface FormSubmitPayload extends ProductFormData {
     attributes: Attribute[];
     imageActions: ImageActions;
-    // When creating, these fields must be present. When updating, they are not expected directly by product update action.
-    unit_cost?: string; // Still optional here, handled by submission logic
-    product_price?: string; // Still optional here, handled by submission logic
-    effective_date?: string; // Still optional here, handled by submission logic
+    unit_cost?: string;
+    product_price?: string;
+    effective_date?: string;
 }
 
 interface ProductFormProps {
@@ -48,7 +43,6 @@ interface ProductFormProps {
     categories: any[];
     isSubmitting: boolean;
     onCancel: () => void;
-    // The onSubmit handler now receives FormSubmitPayload
     onSubmit: (payload: FormSubmitPayload) => void;
 }
 
@@ -68,23 +62,20 @@ const getInitialFormData = (product?: Product): ProductFormData => {
         product_description: '',
         product_brand_id: '',
         product_category_id: '',
-        unit_cost: '', // Default empty string for new product
-        product_price: '', // Default empty string for new product
-        effective_date: new Date().toISOString().split('T')[0], // Default today for new product
+        unit_cost: '',
+        product_price: '',
+        effective_date: new Date().toISOString().split('T')[0],
     };
 };
 
 export function ProductForm({ initialData, brands, categories, isSubmitting, onCancel, onSubmit }: ProductFormProps) {
     const isEditMode = !!initialData;
-
-    // Form State
     const [formData, setFormData] = useState<ProductFormData>(() => getInitialFormData(initialData));
     const [imageActions, setImageActions] = useState<ImageActions>({ newFiles: [], mainImageIdentifier: null, toDelete: [] });
     const [specifications, setSpecifications] = useState<Attribute[]>([]);
     const [accordionItems, setAccordionItems] = useState<Attribute[]>([]);
 
     useEffect(() => {
-        // Reset and populate form when initialData changes (e.g., when switching between products to edit)
         setFormData(getInitialFormData(initialData));
 
         if (initialData) {
@@ -97,7 +88,6 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
             setSpecifications(initialData.attributes.filter(attr => attr.is_specification));
             setAccordionItems(initialData.attributes.filter(attr => !attr.is_specification));
         } else {
-            // Reset for create form
             setImageActions({ newFiles: [], mainImageIdentifier: null, toDelete: [] });
             setSpecifications([]);
             setAccordionItems([]);
@@ -116,17 +106,14 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
 
-        // Construct the payload with all necessary data
         const payload: FormSubmitPayload = {
             ...formData,
             attributes: [...specifications, ...accordionItems],
             imageActions,
         };
 
-        // Ensure creation-specific fields are present if not in edit mode
         if (!isEditMode) {
             if (!payload.unit_cost || payload.unit_cost === '') {
-                // You might want to show a validation error here instead of throwing
                 console.error("Unit cost is required for new products.");
                 return;
             }
@@ -142,29 +129,20 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
         onSubmit(payload);
     };
     
-    // --- START: FIX for Image Deletion Logic ---
     const handleImageDeletion = (idToDelete: number) => {
         setImageActions(currentActions => {
-            // Add the ID to the deletion list, preventing duplicates.
             const newToDelete = Array.from(new Set([...currentActions.toDelete, idToDelete]));
             let newMainIdentifier = currentActions.mainImageIdentifier;
-
-            // If the deleted image was the main one, we must select a new main image.
             if (currentActions.mainImageIdentifier === idToDelete) {
-                // Get all existing images that are NOT marked for deletion.
                 const remainingImages = initialData?.images?.filter(
                     (img) => !newToDelete.includes(img.id)
                 ) || [];
-
-                // If any existing images remain, make the first one the new main image.
                 if (remainingImages.length > 0) {
                     newMainIdentifier = remainingImages[0].id;
                 } 
-                // Otherwise, check if there are any new files to be the main image.
                 else if (currentActions.newFiles.length > 0) {
-                    newMainIdentifier = currentActions.newFiles[0].name; // Assuming name is the identifier for new files
-                } 
-                // If no images are left, there is no main image.
+                    newMainIdentifier = currentActions.newFiles[0].name;
+                }
                 else {
                     newMainIdentifier = null;
                 }
@@ -177,10 +155,6 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
             };
         });
     };
-    // --- END: FIX for Image Deletion Logic ---
-
-    // Keep handleUnitCostChange and handleProductPriceChange as they are,
-    // they just update formData which holds strings.
 
     return (
       <form onSubmit={handleSubmit} className="space-y-8">
@@ -213,7 +187,7 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
                 <Select
                   name="product_brand_id"
                   value={formData.product_brand_id}
-                  onValueChange={(v) => handleSelectChange('product_brand_id', v)} // Use handleSelectChange
+                  onValueChange={(v) => handleSelectChange('product_brand_id', v)}
                   required
                 >
                   <SelectTrigger>
@@ -233,7 +207,7 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
                 <Select
                   name="product_category_id"
                   value={formData.product_category_id}
-                  onValueChange={(v) => handleSelectChange('product_category_id', v)} // Use handleSelectChange
+                  onValueChange={(v) => handleSelectChange('product_category_id', v)}
                   required
                 >
                   <SelectTrigger>
@@ -269,7 +243,7 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
                     type="number"
                     step="0.01"
                     name="unit_cost"
-                    value={formData.unit_cost || ''} // Ensure it's never undefined for controlled input
+                    value={formData.unit_cost || ''}
                     onChange={handleInputChange}
                     required
                   />
@@ -280,7 +254,7 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
                     type="number"
                     step="0.01"
                     name="product_price"
-                    value={formData.product_price || ''} // Ensure it's never undefined for controlled input
+                    value={formData.product_price || ''}
                     onChange={handleInputChange}
                     required
                   />
@@ -318,7 +292,7 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
                 toDeleteIds={imageActions.toDelete}
                 onNewFiles={(f) => setImageActions(p => ({ ...p, newFiles: f }))}
                 onSetMain={(id) => setImageActions(p => ({ ...p, mainImageIdentifier: id }))}
-                onDeleteExisting={handleImageDeletion} // FIX: Use the new robust handler
+                onDeleteExisting={handleImageDeletion}
                 mainImageIdentifier={imageActions.mainImageIdentifier}
             />
 

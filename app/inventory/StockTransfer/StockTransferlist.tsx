@@ -1,5 +1,8 @@
-import { Table,TableBody,TableCaption,TableCell,TableHead,TableHeader,TableRow,} from "@/components/ui/table";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+// FILE: app/inventory/StockTransfer/StockTransferlist.tsx
+"use client";
+
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Plus, Search } from "lucide-react";
@@ -8,21 +11,23 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import { getStockTransfers } from "@/app/inventory/stock/actions/stock";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Pagination,PaginationContent,PaginationItem,PaginationPrevious,PaginationNext,} from "@/components/ui/pagination";
+import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext, PaginationLink } from "@/components/ui/pagination";
 
 interface StockTransferListProps {
-    openForm: () => void;
+  openForm: () => void;
 }
+
+const ITEMS_PER_PAGE = 10;
 
 export default function StockTransferList({ openForm }: StockTransferListProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const [stockTransfers, setStockTransfers] = useState<StockTransfer[]>([]);
-  const [filteredTransfers, setFilteredTransfers] = useState<StockTransfer[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
+  const [totalPages, setTotalPages] = useState(1);
   const [pagination, setPagination] = useState({
     count: 0,
     next: null as string | null,
@@ -30,101 +35,93 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
   });
 
   const currentPage = useMemo(() => Number(searchParams.get('page')) || 1, [searchParams]);
-  const currentSearchTerm = useMemo(() => searchParams.get('search') || '', [searchParams]);
 
+  const fetchStockTransfers = useCallback(async (page: number = 1, search: string = '') => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams();
+      params.set('page_size', String(ITEMS_PER_PAGE));
+      if (search) params.set('search', search);
+      if (page && page > 1) params.set('page', page.toString());
 
-
-  const fetchStockTransfers = useCallback(async (
-        page: number = 1,
-        search: string = ''
-    ) => {
-        setIsLoading(true);
-        setError(null);
-
-        try {
-          const params = new URLSearchParams();
-          if (search) params.set('search', search);
-          if (page && page > 1) params.set('page', page.toString());
-
-          const data: PaginatedResponse<StockTransfer> = await getStockTransfers(params);
-          setStockTransfers(data.results);
-          setFilteredTransfers(data.results);
-          setPagination({
-              count: data.count,
-              next: data.next,
-              previous: data.previous,
-          });
-        } catch (e: any) {
-            console.error("Error fetching stock transfers:", e);
-            setError(e.message || "Failed to load stock transfers.");
-        } finally {
-            setIsLoading(false);
-        }
-    }, []);
-
+      const data: PaginatedResponse<StockTransfer> = await getStockTransfers(params);
+      setStockTransfers(data.results);
+      setPagination({
+        count: data.count,
+        next: data.next,
+        previous: data.previous,
+      });
+      setTotalPages(Math.ceil(data.count / ITEMS_PER_PAGE));
+    } catch (e: any) {
+      console.error("Error fetching stock transfers:", e);
+      setError(e.message || "Failed to load stock transfers.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
+    const currentSearchTerm = searchParams.get('search') || '';
     setSearchTerm(currentSearchTerm);
     fetchStockTransfers(currentPage, currentSearchTerm);
-  }, [currentPage, currentSearchTerm, fetchStockTransfers]);
-
-
-  useEffect(() => {
-    if (searchTerm.trim() === "") {
-      setFilteredTransfers(stockTransfers);
-      return;
-    }
-
-    const lowerCaseSearchTerm = searchTerm.toLowerCase();
-    const filtered = stockTransfers.filter((transfer) => {
-      return (
-        transfer.product.product_name.toLowerCase().includes(lowerCaseSearchTerm) ||
-        transfer.product.product_sku.toLowerCase().includes(lowerCaseSearchTerm) ||
-        transfer.from_warehouse.warehouse_name.toLowerCase().includes(lowerCaseSearchTerm) ||
-        transfer.to_warehouse.warehouse_name.toLowerCase().includes(lowerCaseSearchTerm) ||
-        new Date(transfer.transfer_date)
-          .toLocaleDateString()
-          .toLowerCase()
-          .includes(lowerCaseSearchTerm) ||
-        (transfer.created_by_email ?? '').toLowerCase().includes(lowerCaseSearchTerm)
-      );
-    });
-
-    setFilteredTransfers(filtered);
-  }, [searchTerm, stockTransfers]);
+  }, [currentPage, searchParams, fetchStockTransfers]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const newSearchParams = new URLSearchParams(searchParams.toString());
     if (searchTerm) {
-        newSearchParams.set('search', searchTerm);
+      newSearchParams.set('search', searchTerm);
     } else {
-        newSearchParams.delete('search');
+      newSearchParams.delete('search');
     }
     newSearchParams.delete('page');
     router.push(`?${newSearchParams.toString()}`);
   };
 
+  const handlePageClick = (page: number) => {
+    const currentParams = new URLSearchParams(searchParams.toString());
+    currentParams.set('page', String(page));
+    router.push(`?${currentParams.toString()}`);
+  };
 
-  const updatePageInUrl = useCallback((pageUrl: string | null) => {
-    if (pageUrl) {
-        const url = new URL(pageUrl);
-        const pageParam = url.searchParams.get('page');
-        const currentParams = new URLSearchParams(searchParams.toString());
-        if (pageParam) {
-            currentParams.set('page', pageParam);
-        } else {
-            currentParams.delete('page');
-        }
-        router.push(`?${currentParams.toString()}`);
+  const handlePrevPage = () => {
+    if (currentPage > 1) {
+      handlePageClick(currentPage - 1);
     }
-  }, [searchParams, router]);
+  };
 
-  const handleNextPage = () => updatePageInUrl(pagination.next);
-  const handlePrevPage = () => updatePageInUrl(pagination.previous);
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      handlePageClick(currentPage + 1);
+    }
+  };
 
+  const generatePageNumbers = () => {
+    const pages = [];
+    const maxVisiblePages = 5;
 
-  if (isLoading) {
+    if (totalPages <= maxVisiblePages) {
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      pages.push(1);
+      let start = Math.max(2, currentPage - 1);
+      let end = Math.min(totalPages - 1, currentPage + 1);
+      if (currentPage <= 2) end = 4;
+      if (currentPage >= totalPages - 1) start = totalPages - 3;
+      if (start > 2) pages.push('...');
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+      if (end < totalPages - 1) pages.push('...');
+      if (totalPages > 1) pages.push(totalPages);
+    }
+    return pages;
+  };
+
+  if (isLoading && stockTransfers.length === 0) {
     return (
       <Card className="border rounded-lg overflow-hidden">
         <CardHeader className="bg-muted/50">
@@ -132,43 +129,11 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
             <Skeleton className="h-6 w-1/2" />
           </CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableCaption>
-                 <Skeleton className="h-4 w-1/4" />
-              </TableCaption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[100px]"><Skeleton /></TableHead>
-                  <TableHead><Skeleton /></TableHead>
-                  <TableHead><Skeleton /></TableHead>
-                  <TableHead><Skeleton /></TableHead>
-                  <TableHead><Skeleton /></TableHead>
-                  <TableHead><Skeleton /></TableHead>
-                  <TableHead><Skeleton /></TableHead>
-                  <TableHead><Skeleton /></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <TableRow key={index}>
-                    <TableCell className="font-medium"><Skeleton className="h-4 w-16" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-12" /></TableCell>
-                    <TableCell>
-                      <Skeleton className="h-4 w-24" />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="h-4 w-24" />
-                    </TableCell>
-                    <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+        <CardContent className="p-6">
+          <div className="space-y-4">
+            {Array.from({ length: 5 }).map((_, index) => (
+              <Skeleton key={index} className="h-8 w-full" />
+            ))}
           </div>
         </CardContent>
       </Card>
@@ -198,7 +163,7 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
             Stock Transfers ({pagination.count})
           </CardTitle>
           <div className="flex flex-col sm:flex-row gap-2">
-            <div className="relative">
+            <form onSubmit={handleSearchSubmit} className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search transfers..."
@@ -207,7 +172,7 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
               <button type="submit" className="sr-only">Search</button>
-            </div>
+            </form>
             <Button
               className="whitespace-nowrap"
               onClick={openForm}
@@ -218,21 +183,16 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
           </div>
         </div>
       </CardHeader>
-      <CardContent>
-        {filteredTransfers.length === 0 ? (
-          <div className="py-8 text-center text-muted-foreground">
-            {searchTerm
+      <CardContent className="p-0">
+        {stockTransfers.length === 0 ? (
+          <div className="py-16 text-center text-muted-foreground">
+            {searchParams.get('search')
               ? "No matching stock transfers found"
-              : "No stock transfers found"}
+              : "No stock transfers have been recorded yet"}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <Table>
-              <TableCaption>
-                {searchTerm
-                  ? `Showing ${filteredTransfers.length} of ${pagination.count} stock transfers`
-                  : "list of recent stock transfers"}
-              </TableCaption>
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[100px]">ID</TableHead>
@@ -246,7 +206,7 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredTransfers.map((transfer) => (
+                {stockTransfers.map((transfer) => (
                   <TableRow key={transfer.id}>
                     <TableCell className="font-medium">#{transfer.id}</TableCell>
                     <TableCell>{transfer.product.product_name}</TableCell>
@@ -256,26 +216,14 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
                       <div className="font-medium">
                         {transfer.from_warehouse.warehouse_name}
                       </div>
-                      <div className="text-sm text-muted-foreground">
-                        {transfer.from_warehouse.warehouse_address || "N/A"}
-                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="font-medium">
                         {transfer.to_warehouse.warehouse_name}
                       </div>
-                      <div className="text-sm text-muted-foreground">
-                        {transfer.to_warehouse.warehouse_address || "N/A"}
-                      </div>
                     </TableCell>
                     <TableCell>
-                      {new Date(transfer.transfer_date).toLocaleDateString("en-US", {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {new Date(transfer.transfer_date).toLocaleDateString()}
                     </TableCell>
                     <TableCell>{transfer.created_by_email}</TableCell>
                   </TableRow>
@@ -284,30 +232,54 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
             </Table>
           </div>
         )}
-         {!isLoading && filteredTransfers.length > 0 && (
-            <div className="mt-4 flex justify-between items-center">
-                <div className="text-sm text-gray-600">
-                    Showing {filteredTransfers.length} of {pagination.count} items
-                </div>
-                <Pagination>
-                    <PaginationContent>
-                        <PaginationItem>
-                            <PaginationPrevious
-                                onClick={handlePrevPage}
-                                className={!pagination.previous ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}
-                            />
-                        </PaginationItem>
-                        <PaginationItem>
-                            <PaginationNext
-                                onClick={handleNextPage}
-                                className={!pagination.next ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}
-                            />
-                        </PaginationItem>
-                    </PaginationContent>
-                </Pagination>
-            </div>
-        )}
       </CardContent>
+      {totalPages > 1 && (
+        <CardFooter className="flex items-center justify-between border-t py-4">
+          <div className="text-xs text-muted-foreground">
+            Showing{" "}
+            <strong>
+              {(currentPage - 1) * ITEMS_PER_PAGE + 1}-
+              {Math.min(currentPage * ITEMS_PER_PAGE, pagination.count)}
+            </strong>{" "}
+            of <strong>{pagination.count}</strong> transfers
+          </div>
+          <Pagination>
+            <PaginationContent>
+              <PaginationItem>
+                <PaginationPrevious
+                  href="#"
+                  onClick={(e) => { e.preventDefault(); handlePrevPage(); }}
+                  aria-disabled={currentPage === 1}
+                  className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
+                />
+              </PaginationItem>
+              {generatePageNumbers().map((page, index) => (
+                <PaginationItem key={index}>
+                  {page === '...' ? (
+                    <span className="px-4 py-2">...</span>
+                  ) : (
+                    <PaginationLink
+                      href="#"
+                      isActive={currentPage === page}
+                      onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}
+                    >
+                      {page}
+                    </PaginationLink>
+                  )}
+                </PaginationItem>
+              ))}
+              <PaginationItem>
+                <PaginationNext
+                  href="#"
+                  onClick={(e) => { e.preventDefault(); handleNextPage(); }}
+                  aria-disabled={currentPage === totalPages}
+                  className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
+                />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        </CardFooter>
+      )}
     </Card>
   );
 }

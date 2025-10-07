@@ -1,4 +1,4 @@
-//app/pos/branch/actions/Branchactions.ts
+// app/pos/branch/actions/Branchactions.ts
 'use server';
 
 import { z } from 'zod';
@@ -14,6 +14,7 @@ export interface PaginatedResponse<T> {
     previous: string | null;
     results: T[];
 }
+
 const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url.endsWith('/') ? "" : "/"}`;
 
 async function handleApiError(response: Response): Promise<never> {
@@ -62,12 +63,13 @@ async function fetchPaginatedData<T>(endpoint: string, params?: URLSearchParams)
     return response.json();
 }
 
-async function fetchAllData<T>(endpoint:string, params?: URLSearchParams): Promise<T[]> {
-    const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
-    const data = await response.json();
-    if (data && 'results' in data) return data.results as T[];
-    return data as T[];
-}
+// Remove the old fetchAllData function since we're replacing it with the new implementation
+// async function fetchAllData<T>(endpoint:string, params?: URLSearchParams): Promise<T[]> {
+//     const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
+//     const data = await response.json();
+//     if (data && 'results' in data) return data.results as T[];
+//     return data as T[];
+// }
 
 async function fetchItemById<T>(endpoint: string, id: number): Promise<T> {
     const formattedEndpoint = ensureTrailingSlash(endpoint);
@@ -97,17 +99,36 @@ async function deleteItem(endpoint: string, id: number, path: string): Promise<v
     revalidatePath(path);
 }
 
-
 // This is a good type definition based on the schema
 export type BranchFormData = z.infer<typeof branchSchema>;
 
 const BRANCH_API_ENDPOINT = 'branch/branches/';
-
 const BRANCH_PAGE_PATH = '/inventory/branches';
 
 export const getBranches = async (p?: URLSearchParams) => fetchPaginatedData<T.Branch>(BRANCH_API_ENDPOINT, p);
 
-export const getAllBranches = async (p?: URLSearchParams) => fetchAllData<T.Branch>(BRANCH_API_ENDPOINT, p);
+// Updated getAllBranches function with proper error handling and array safety
+export const getAllBranches = async (): Promise<T.Branch[]> => {
+    try {
+        const response = await apiFetch(BRANCH_API_ENDPOINT);
+        const jsonData = await response.json();
+        
+        // Handle different possible response formats
+        if (Array.isArray(jsonData)) {
+            // If it's directly an array, return it
+            return jsonData;
+        } else if (jsonData.results && Array.isArray(jsonData.results)) {
+            // If it's a paginated response with results array
+            return jsonData.results;
+        } else {
+            console.warn('Unexpected branches response format:', jsonData);
+            return [];
+        }
+    } catch (error) {
+        console.error('Error fetching branches:', error);
+        return [];
+    }
+};
 
 export const createBranch = async (data: BranchFormData): Promise<T.Branch> =>
   createItem<BranchFormData, T.Branch>(BRANCH_API_ENDPOINT, data, branchSchema, BRANCH_PAGE_PATH);

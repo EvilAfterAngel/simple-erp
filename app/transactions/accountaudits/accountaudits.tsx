@@ -10,20 +10,18 @@ import { Badge } from "@/components/ui/badge";
 import { History, Eye } from "lucide-react";
 import { AccountAudit } from '@/app/transactions/accountaudits/types/auditTypes';
 import { getAccountAudits } from '@/app/transactions/accountaudits/actions/accountauditsactions';
-// CHANGED: Import formatDateTime instead of formatDate
 import { formatDateTime } from '@/lib/utils/utils';
 
-// Helper to give actions a color
 const getActionVariant = (action: AccountAudit['action']): "default" | "secondary" | "destructive" | "outline" => {
   switch (action) {
     case 'created':
-      return 'default'; // Greenish in shadcn
+      return 'default';
     case 'updated':
-      return 'secondary'; // Bluish/Grayish
+      return 'secondary';
     case 'deleted':
-      return 'destructive'; // Red
+      return 'destructive';
     case 'status_changed':
-      return 'outline'; // Yellowish/Orange
+      return 'outline';
     default:
       return 'secondary';
   }
@@ -37,7 +35,7 @@ export default function AccountAuditList() {
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
-  const itemsPerPage = 10; // Audits can have more items per page
+  const itemsPerPage = 10;
 
 useEffect(() => {
   const fetchData = async () => {
@@ -50,7 +48,6 @@ useEffect(() => {
       });
       const response = await getAccountAudits(params);
       if (response && response.results) {
-        // Reverse the array to show oldest first
         setAudits([...response.results].reverse());
         setTotalCount(response.count);
         setTotalPages(Math.ceil(response.count / itemsPerPage));
@@ -125,9 +122,7 @@ useEffect(() => {
             <Table>
               <TableHeader>
                 <TableRow>
-                  {/* START: Added SL# column */}
                   <TableHead className="w-[50px]">SL#</TableHead>
-                  {/* END: Added SL# column */}
                   <TableHead>Date & Time</TableHead>
                   <TableHead>User</TableHead>
                   <TableHead>Action</TableHead>
@@ -139,12 +134,9 @@ useEffect(() => {
                 {audits.length > 0 ? (
                   audits.map((audit, index) => (
                     <TableRow key={audit.id}>
-                      {/* START: SL# Cell */}
                       <TableCell className="font-medium">
                         {(currentPage - 1) * itemsPerPage + index + 1}
                       </TableCell>
-                      {/* END: SL# Cell */}
-                      {/* CHANGED: Use formatDateTime here */}
                       <TableCell>{formatDateTime(audit.timestamp)}</TableCell>
                       <TableCell>{audit.user || 'System'}</TableCell>
                       <TableCell>
@@ -166,7 +158,6 @@ useEffect(() => {
                   ))
                 ) : (
                   <TableRow>
-                    {/* ColSpan updated to 6 (5 original columns + 1 SL# column) */}
                     <TableCell colSpan={6} className="text-center">No audit records found.</TableCell>
                   </TableRow>
                 )}

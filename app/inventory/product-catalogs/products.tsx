@@ -124,7 +124,7 @@ export default function Products() {
         fetchData(currentPage);
     }, [currentPage, fetchData]);
 
-    const observer = useRef<IntersectionObserver>();
+    const observer = useRef<IntersectionObserver | null>(null);
     const lastProductElementRef = useCallback(
         (node: HTMLDivElement) => {
             if (loading) return;

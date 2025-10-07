@@ -1,7 +1,6 @@
 // app/inventory/grn/types/GRNTypes.ts
 
 import { User } from "@/types/user";
-// Remove the PurchaseOrder import as we'll define a minimal version
 import { Supplier } from "../../supplier/types/SupplierTypes";
 import { Warehouse } from "../../warehouse/types/WarehouseTypes";
 
@@ -12,7 +11,9 @@ export interface PaginatedResponse<T> {
     results: T[];
 }
 
-// THIS IS THE CORRECT REPRESENTATION OF THE NESTED OBJECT
+// --- ADD THIS EXPORTED TYPE ---
+export type GRNStatus = "pending" | "reviewed" | "approved";
+
 export interface MinimalPurchaseOrder {
   id: number;
   order_number: string;
@@ -25,7 +26,8 @@ export interface GoodsReceiptNote {
   purchase_order: MinimalPurchaseOrder;
   supplier: Supplier;
   warehouse: Warehouse;
-  status: "pending" | "reviewed" | "approved";
+  // --- UPDATE THIS LINE TO USE THE NEW TYPE ---
+  status: GRNStatus; 
   notes: string | null;
   received_at: string;
   reviewed_by: User | null;

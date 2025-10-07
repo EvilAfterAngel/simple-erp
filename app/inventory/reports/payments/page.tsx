@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import * as Actions from '@/app/inventory/reports/actions/reports';
-import * as T from '@/app/inventory/reports/types/ReportTypes'; // Make sure T includes PaymentReport
+import * as T from '@/app/inventory/reports/types/ReportTypes';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,8 +13,8 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import { toast } from "sonner"; // Import toast from sonner
-import { Loader2 } from "lucide-react"; // Import Loader2 for loading spinner
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
 import {
     Card,
     CardContent,

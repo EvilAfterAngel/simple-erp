@@ -13,23 +13,15 @@ import { API_MEDIA_URL } from "@/config/defaults";
 import { Skeleton } from "@/components/ui/skeleton";
 import ModeToggle from "@/components/ui/toggle-theme";
 import { Checkbox } from "@/components/ui/checkbox";
-// Assuming this is the new function from the previous step
 import { getPublicOrganization } from "../Settings/organization/actions/organization"; 
 
-// Define your default logo path here
-const DEFAULT_LOGIN_LOGO = "/images/default-company-logo.png"; // Adjust path as needed
-
-// Helper to construct the full URL from the backend path
+const DEFAULT_LOGIN_LOGO = "/images/default-company-logo.png";
 const getFullLogoUrl = (logoPath: string | undefined): string | null => {
     if (!logoPath) return null;
     
-    // Check if the path is already a full URL (e.g., from Django dev server)
     if (logoPath.startsWith('http://') || logoPath.startsWith('https://')) {
         return logoPath;
     }
-    
-    // If it's a relative path, prepend the media URL.
-    // Ensure API_MEDIA_URL ends with a slash if logoPath doesn't start with one.
     const baseUrl = API_MEDIA_URL.endsWith('/') ? API_MEDIA_URL : `${API_MEDIA_URL}/`;
     const cleanPath = logoPath.startsWith('/') ? logoPath.slice(1) : logoPath;
     
@@ -42,24 +34,21 @@ export function LoginForm() {
     const router = useRouter();
     const [email, setEmail] = useState<string>("");
     const [password, setPassword] = useState<string>("");
-    const [loginLoading, setLoginLoading] = useState<boolean>(false); // Renamed from 'loading'
+    const [loginLoading, setLoginLoading] = useState<boolean>(false);
     const [formError, setFormError] = useState<string | null>(null);
     const [showPassword, setShowPassword] = useState<boolean>(false);
-    
-    // Combined and simplified logo states
     const [logoUrl, setLogoUrl] = useState<string | null>(null);
-    const [logoLoading, setLogoLoading] = useState<boolean>(true); // Combined 'isFetchingLogo' and 'isLoading'
+    const [logoLoading, setLogoLoading] = useState<boolean>(true);
     const [rememberMe, setRememberMe] = useState<boolean>(false);
 
 
     useEffect(() => {
         if (isAuthenticated) {
-            router.replace("/clockIn");
+            router.replace("/");
         }
     }, [isAuthenticated, router]);
 
     useEffect(() => {
-        // --- Remember Me Logic ---
         const savedEmail = localStorage.getItem("rememberedEmail");
         const savedPassword = localStorage.getItem("rememberedPassword");
 
@@ -68,23 +57,19 @@ export function LoginForm() {
             setPassword(savedPassword);
             setRememberMe(true);
         }
-
-        // --- Logo Fetch Logic ---
         const fetchLogo = async () => {
             setLogoLoading(true);
             try {
                 const organization = await getPublicOrganization();
                 if (organization?.logo) {
-                    // Correctly process the logo URL from the backend
                     const fullUrl = getFullLogoUrl(organization.logo);
                     setLogoUrl(fullUrl);
                 } else {
                     console.warn("Public organization or its logo not found.");
-                    setLogoUrl(DEFAULT_LOGIN_LOGO); // Use the local default if not found
+                    setLogoUrl(DEFAULT_LOGIN_LOGO);
                 }
             } catch (error) {
                 console.error("Failed to fetch public organization logo:", error);
-                // On any fetch error, fall back to the local default logo
                 setLogoUrl(DEFAULT_LOGIN_LOGO); 
             } finally {
                 setLogoLoading(false);
@@ -107,13 +92,10 @@ export function LoginForm() {
 
         try {
             await login(email, password);
-
-            // Save to localStorage if "Remember Me" is checked
             if (rememberMe) {
                 localStorage.setItem("rememberedEmail", email);
                 localStorage.setItem("rememberedPassword", password);
             } else {
-                // Clear saved credentials if "Remember Me" is not checked
                 localStorage.removeItem("rememberedEmail");
                 localStorage.removeItem("rememberedPassword");
             }
@@ -128,34 +110,22 @@ export function LoginForm() {
             setLoginLoading(false);
         }
     };
-
-    // Determine the final source for the Image component
     const finalLogoSrc = logoUrl || DEFAULT_LOGIN_LOGO;
-
-    // Check if the logo source is the default local one, 
-    // which also acts as the fallback for failed fetches.
     const isLocalDefaultLogo = finalLogoSrc === DEFAULT_LOGIN_LOGO;
-
-    // If logo fetch failed and we're falling back to the local default, 
-    // check if we want to show the 'ImageOffIcon' instead of the local default image.
     const shouldShowImageOffIcon = !logoLoading && isLocalDefaultLogo && logoUrl === DEFAULT_LOGIN_LOGO;
 
     return (
         <Card className="mx-auto max-w-sm relative bg-card text-card-foreground">
             <CardHeader className="text-center">
                 {logoLoading ? (
-                    // 1. Skeleton while loading
                     <Skeleton className="mx-auto mb-4 h-26 w-36 rounded-md bg-muted" />
                 ) : (
-                    // 2. Display fetched logo or default
                     <div className="mx-auto mb-4 h-26 w-36">
                         {shouldShowImageOffIcon ? (
-                             // Display ImageOffIcon if logo fetch failed and we're falling back
                             <div className="flex items-center justify-center h-full w-full rounded-md bg-muted text-muted-foreground">
                                 <ImageOffIcon className="h-12 w-12" />
                             </div>
                         ) : (
-                            // Display fetched logo or the local default logo
                             <Image
                                 src={finalLogoSrc} 
                                 alt="Organization Logo"
@@ -163,7 +133,6 @@ export function LoginForm() {
                                 height={104}
                                 className="object-contain h-full w-full dark:invert dark:brightness-0 dark:hue-rotate-180"
                                 unoptimized
-                                // Use priority for the login page main logo
                                 priority
                             />
                         )}

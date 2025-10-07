@@ -4,25 +4,15 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import {
-    Category,
-    categoryApiSchema,
-    paginatedCategorySchema,
-} from '../types/CategoryTypes';
+import { Category,categoryApiSchema,paginatedCategorySchema,} from '../types/CategoryTypes';
 
-// This file is well-structured, only minor changes needed below.
 
 const ensureTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
 
 const categoryPayloadSchema = z.object({
     category_name: z.string().min(1, "Category name is required")
 });
-
-// The plural schema is needed for bulk creation
 const bulkCategoryPayloadSchema = z.array(categoryPayloadSchema);
-
-
-// handleApiError and apiFetch are excellent, no changes needed.
 async function handleApiError(response: Response): Promise<never> {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
     let errorData;
@@ -77,14 +67,11 @@ async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promi
     });
 
     if (!response.ok) {
-        await handleApiError(response); // Use await here
+        await handleApiError(response);
     }
 
     return response.status === 204 ? response : response;
 }
-
-
-// --- Generic CRUD functions are great, just need one for bulk creation ---
 
 async function fetchItemById<T>(endpoint: string, id: number, schema: z.ZodType<T>): Promise<T> {
     const formattedEndpoint = ensureTrailingSlash(endpoint);
@@ -99,8 +86,6 @@ async function createItem<Payload, Response>(endpoint: string, data: Payload, sc
     const jsonData = await response.json();
     return responseSchema.parse(jsonData);
 }
-
-// --- IMPROVEMENT 1: Add a generic function for bulk creation ---
 async function createBulkItems<Payload, Response>(endpoint: string, data: Payload[], schema: z.ZodType<Payload[]>, responseSchema: z.ZodType<Response[]>) : Promise<Response[]> {
     const validatedData = schema.parse(data);
     const response = await apiFetch(ensureTrailingSlash(endpoint), { method: 'POST', body: JSON.stringify(validatedData) });
@@ -121,14 +106,10 @@ async function deleteItem(endpoint: string, id: number): Promise<void> {
     await apiFetch(`${formattedEndpoint}${id}/`, { method: 'DELETE' });
 }
 
-
-// --- Category-Specific Actions ---
 const CATEGORY_ENDPOINT = 'inventory/categories/';
 const CATEGORY_REVALIDATION_PATHS = ['/inventory/categories', '/inventory/products'];
 
 export type CategoryPayload = z.infer<typeof categoryPayloadSchema>;
-
-// --- IMPROVEMENT 2: Update getCategories to explicitly handle search and ordering ---
 export type CategoryListQueryParams = {
     page?: number;
     page_size?: number;
@@ -140,7 +121,7 @@ export const getCategories = async (queryParams?: CategoryListQueryParams): Prom
     const params = new URLSearchParams();
     if (queryParams) {
         Object.entries(queryParams).forEach(([key, value]) => {
-            if (value !== undefined && value !== null) { // Ensure not to append undefined values
+            if (value !== undefined && value !== null) {
                 params.append(key, String(value));
             }
         });
@@ -159,14 +140,7 @@ export const getCategories = async (queryParams?: CategoryListQueryParams): Prom
     }
 };
 
-// fetchAllPaginatedData is great, but ensure it can pass initial search/ordering params.
-// The existing implementation already supports this via initialParams. No change needed.
 export const getAllCategories = async (initialParams?: URLSearchParams): Promise<Category[]> => {
-    // This existing function is already flexible enough to handle this.
-    // Example usage:
-    // const params = new URLSearchParams();
-    // params.append('ordering', 'category_name');
-    // const sortedCategories = await getAllCategories(params);
     let allResults: Category[] = [];
     let nextUrl: string | null = CATEGORY_ENDPOINT + (initialParams ? `?${initialParams.toString()}` : '');
 
@@ -208,7 +182,6 @@ export const createCategory = async (data: CategoryPayload) => {
     return result;
 };
 
-// --- IMPROVEMENT 1 (cont.): Implement the specific bulk creation action ---
 export const createCategories = async (data: CategoryPayload[]) => {
     const results = await createBulkItems(
         CATEGORY_ENDPOINT, 

@@ -9,21 +9,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
 
 function StockReportDetailPage() {
-    const params = useParams(); // Get the 'id' from the URL
-    const { id } = params; // Extract the ID
+    const params = useParams();
+    const { id } = params;
     const [report, setReport] = useState<T.StockReport | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         async function loadReport() {
-            if (!id || typeof id !== 'string') return; // Wait for id to be valid
-
+            if (!id || typeof id !== 'string') return;
             setLoading(true);
             setError(null);
-
             try {
-                const reportId = parseInt(id, 10); // Parse id to number
+                const reportId = parseInt(id, 10);
                 const data = await Actions.getStockReport(reportId);
                 setReport(data);
             } catch (e: any) {
@@ -34,8 +32,7 @@ function StockReportDetailPage() {
         }
 
         loadReport();
-    }, [id]); // Re-run effect when 'id' changes
-
+    }, [id]);
     if (loading) {
         return (
             <div className="flex items-center justify-center h-48">
@@ -44,16 +41,13 @@ function StockReportDetailPage() {
             </div>
         );
     }
-
     if (error) {
         return <div className="text-red-500">Error: {error}</div>;
     }
-
     if (!report) {
         return <div className="text-red-500">Report not found.</div>;
     }
-
-    const reportDate = report.report_date; // Get the report date
+    const reportDate = report.report_date;
     const formattedDate = reportDate ? new Date(reportDate).toLocaleDateString() : 'Invalid Date';
 
     return (
@@ -103,5 +97,4 @@ function StockReportDetailPage() {
     </div>
   )
 }
-
 export default StockReportDetailPage;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,12 +22,22 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
-  getAllCentralCashes,
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
+import {
+  getCentralCashes, // <-- Use the paginated function
   createCentralCash,
   updateCentralCash,
   deleteCentralCash,
 } from "../actions/bankaccountActions";
 import { CentralCash } from "../types/bankaccountTypes";
+
+const ITEMS_PER_PAGE = 10;
 
 export default function CentralCashAccounts() {
   const [accounts, setAccounts] = useState<CentralCash[]>([]);
@@ -37,21 +47,137 @@ export default function CentralCashAccounts() {
   const [editValues, setEditValues] = useState({ name: "", location: "" });
   const [formData, setFormData] = useState({ name: "", location: "" });
 
-  const fetchAccounts = async () => {
+  // --- Start: Pagination State ---
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  // --- End: Pagination State ---
+
+  const fetchAccounts = useCallback(async (page: number) => {
+    setLoading(true);
     try {
-      const data = await getAllCentralCashes();
-      setAccounts(data);
+      const params = new URLSearchParams({
+          page: String(page),
+          page_size: String(ITEMS_PER_PAGE),
+      });
+      const data = await getCentralCashes(params); // <-- Use the paginated function
+      setAccounts(data.results);
+      setTotalCount(data.count);
+      setTotalPages(Math.ceil(data.count / ITEMS_PER_PAGE));
     } catch (error) {
       toast.error("Failed to fetch central cash accounts");
       console.error(error);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchAccounts();
-  }, []);
+    fetchAccounts(currentPage);
+  }, [currentPage, fetchAccounts]);
+
+  const refetchCurrentPage = () => {
+    fetchAccounts(currentPage);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.name.trim() || !formData.location.trim()) {
+      toast.error("Please fill all required fields");
+      return;
+    }
+    try {
+      await createCentralCash(formData);
+      toast.success("Central cash account added successfully!");
+      setShowForm(false);
+      refetchCurrentPage(); // Refetch current page after adding
+    } catch (error) {
+      toast.error(`Failed to add account: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  };
+
+  const handleUpdate = async (id: number) => {
+    if (!editValues.name.trim() || !editValues.location.trim()) {
+      toast.error("Please fill all required fields");
+      return;
+    }
+    try {
+      await updateCentralCash(id, editValues);
+      setEditingId(null);
+      toast.success("Account updated successfully!");
+      refetchCurrentPage();
+    } catch (error) {
+      toast.error(`Failed to update account: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    try {
+      await deleteCentralCash(id);
+      toast.success("Account deleted successfully!");
+      // Logic to handle page change if last item on a page is deleted
+      if (accounts.length === 1 && currentPage > 1) {
+          setCurrentPage(prev => prev - 1);
+      } else {
+          refetchCurrentPage();
+      }
+    } catch (error) {
+      toast.error(`Failed to delete account: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  };
+  
+  // --- Start: Pagination Logic ---
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+        setCurrentPage(prev => prev - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+      if (currentPage < totalPages) {
+          setCurrentPage(prev => prev + 1);
+      }
+  };
+
+  const handlePageClick = (page: number) => {
+      setCurrentPage(page);
+  };
+  
+  const generatePageNumbers = () => {
+    const pages = [];
+    const maxVisiblePages = 5;
+
+    if (totalPages <= maxVisiblePages) {
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      pages.push(1);
+      let start = Math.max(2, currentPage - 1);
+      let end = Math.min(totalPages - 1, currentPage + 1);
+      if (currentPage <= 2) {
+        end = 4;
+      }
+      if (currentPage >= totalPages - 1) {
+        start = totalPages - 3;
+      }
+      if (start > 2) {
+        pages.push('...');
+      }
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+      if (end < totalPages - 1) {
+        pages.push('...');
+      }
+      if (totalPages > 1) {
+        pages.push(totalPages);
+      }
+    }
+    return pages;
+  };
+  // --- End: Pagination Logic ---
+
 
   const handleAddClick = () => {
     setShowForm(true);
@@ -61,6 +187,7 @@ export default function CentralCashAccounts() {
   const startEditing = (account: CentralCash) => {
     setEditingId(account.id);
     setEditValues({ name: account.name, location: account.location });
+    setShowForm(false);
   };
 
   const cancelEditing = () => {
@@ -81,101 +208,62 @@ export default function CentralCashAccounts() {
     setEditValues(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.name.trim() || !formData.location.trim()) {
-      toast.error("Please fill all required fields");
-      return;
-    }
-    try {
-      await createCentralCash(formData);
-      toast.success("Central cash account added successfully!");
-      setShowForm(false);
-      await fetchAccounts();
-    } catch (error) {
-      toast.error(`Failed to add account: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-  };
-
-  const handleUpdate = async (id: number) => {
-    if (!editValues.name.trim() || !editValues.location.trim()) {
-      toast.error("Please fill all required fields");
-      return;
-    }
-    try {
-      const updatedAccount = await updateCentralCash(id, editValues);
-      setAccounts(accounts.map(acc => (acc.id === id ? updatedAccount : acc)));
-      setEditingId(null);
-      toast.success("Account updated successfully!");
-    } catch (error) {
-      toast.error(`Failed to update account: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-  };
-
-  const handleDelete = async (id: number) => {
-    try {
-      await deleteCentralCash(id);
-      setAccounts(accounts.filter(acc => acc.id !== id));
-      toast.success("Account deleted successfully!");
-    } catch (error) {
-      toast.error(`Failed to delete account: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-  };
-
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background p-4 md:p-8">
-        <div className="max-w-7xl mx-auto"><h1 className="text-3xl font-bold mb-8">Central Cash Accounts</h1><p>Loading accounts...</p></div>
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-background p-4 md:p-8">
+    <div className="w-full max-w-7xl mx-auto mt-8">
       <Toaster />
-      <div className="max-w-7xl mx-auto">
-        <h1 className="text-3xl font-bold mb-8">Central Cash Accounts</h1>
-        <div className="space-y-4">
+      <h1 className="text-3xl font-bold mb-8">Central Cash Accounts</h1>
+      <Card>
+        <CardHeader>
           <div className="flex justify-between items-center">
-            <h2 className="text-xl font-semibold">Accounts</h2>
+            <CardTitle>Accounts ({totalCount})</CardTitle>
             <Button size="sm" onClick={handleAddClick}><Plus className="mr-2 h-4 w-4" /> Add New</Button>
           </div>
+        </CardHeader>
+        
+        {showForm && (
+          <form onSubmit={handleSubmit}>
+            <CardContent className="border-t pt-4 space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="name">Account Name *</Label>
+                <Input id="name" name="name" value={formData.name} onChange={handleInputChange} placeholder="e.g., Head Office Safe" required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="location">Location *</Label>
+                <Input id="location" name="location" value={formData.location} onChange={handleInputChange} placeholder="e.g., Main Building, 2nd Floor" required />
+              </div>
+            </CardContent>
+            <CardFooter className="flex justify-end gap-2 py-2">
+              <Button type="button" variant="outline" onClick={handleCancelAdd}>Cancel</Button>
+              <Button type="submit">Save Account</Button>
+            </CardFooter>
+          </form>
+        )}
 
-          {showForm && (
-            <Card>
-              <CardHeader><CardTitle>Add New Central Cash Account</CardTitle></CardHeader>
-              <form onSubmit={handleSubmit}>
-                <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="name">Account Name *</Label>
-                    <Input id="name" name="name" value={formData.name} onChange={handleInputChange} placeholder="e.g., Head Office Safe" required />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="location">Location *</Label>
-                    <Input id="location" name="location" value={formData.location} onChange={handleInputChange} placeholder="e.g., Main Building, 2nd Floor" required />
-                  </div>
-                </CardContent>
-                <CardFooter className="flex justify-end gap-2 py-2">
-                  <Button type="button" variant="outline" onClick={handleCancelAdd}>Cancel</Button>
-                  <Button type="submit">Save Account</Button>
-                </CardFooter>
-              </form>
-            </Card>
-          )}
-
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Location</TableHead>
-                  <TableHead className="text-right">Balance</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {accounts.map((account) => (
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Location</TableHead>
+                <TableHead className="text-right">Balance (TK)</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                  <TableRow>
+                      <TableCell colSpan={4} className="text-center py-8">
+                          Loading accounts...
+                      </TableCell>
+                  </TableRow>
+              ) : accounts.length === 0 ? (
+                  <TableRow>
+                      <TableCell colSpan={4} className="text-center py-8">
+                          No central cash accounts found.
+                      </TableCell>
+                  </TableRow>
+              ) : (
+                accounts.map((account) => (
                   <TableRow key={account.id}>
                     <TableCell className="font-medium">
                       {editingId === account.id ? (
@@ -191,7 +279,7 @@ export default function CentralCashAccounts() {
                         account.location
                       )}
                     </TableCell>
-                    <TableCell className="text-right">{account.balance}</TableCell>
+                    <TableCell className="text-right">{parseFloat(account.balance).toFixed(2)}</TableCell>
                     <TableCell className="text-right">
                       {editingId === account.id ? (
                         <div className="flex justify-end gap-2">
@@ -212,7 +300,7 @@ export default function CentralCashAccounts() {
                               <AlertDialogContent>
                                 <AlertDialogHeader>
                                   <AlertDialogTitle>Delete {account.name}?</AlertDialogTitle>
-                                  <AlertDialogDescription>This action cannot be undone. This will permanently delete the account and its transaction history.</AlertDialogDescription>
+                                  <AlertDialogDescription>This action cannot be undone. This will permanently delete the account.</AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
                                   <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -225,12 +313,59 @@ export default function CentralCashAccounts() {
                       )}
                     </TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-      </div>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+        {totalPages > 1 && (
+          <CardFooter className="flex items-center justify-between border-t py-4">
+              <div className="text-xs text-muted-foreground">
+                  Showing{" "}
+                  <strong>
+                      {totalCount > 0 ? (currentPage - 1) * ITEMS_PER_PAGE + 1 : 0}-
+                      {Math.min(currentPage * ITEMS_PER_PAGE, totalCount)}
+                  </strong>{" "}
+                  of <strong>{totalCount}</strong> accounts
+              </div>
+              <Pagination>
+                  <PaginationContent>
+                      <PaginationItem>
+                          <PaginationPrevious
+                              href="#"
+                              onClick={(e) => { e.preventDefault(); handlePreviousPage(); }}
+                              aria-disabled={currentPage === 1}
+                              className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
+                          />
+                      </PaginationItem>
+                      {generatePageNumbers().map((page, index) => (
+                          <PaginationItem key={index}>
+                              {page === '...' ? (
+                                  <span className="px-4 py-2">...</span>
+                              ) : (
+                                  <PaginationLink
+                                      href="#"
+                                      isActive={currentPage === page}
+                                      onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}
+                                  >
+                                      {page}
+                                  </PaginationLink>
+                              )}
+                          </PaginationItem>
+                      ))}
+                      <PaginationItem>
+                          <PaginationNext
+                              href="#"
+                              onClick={(e) => { e.preventDefault(); handleNextPage(); }}
+                              aria-disabled={currentPage === totalPages}
+                              className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
+                          />
+                      </PaginationItem>
+                  </PaginationContent>
+              </Pagination>
+          </CardFooter>
+        )}
+      </Card>
     </div>
   );
 }

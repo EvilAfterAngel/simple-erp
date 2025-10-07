@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { useDebounce } from "use-debounce";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
-import { z } from 'zod';
+import { z, ZodIssue } from 'zod';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,19 +18,14 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { MoreHorizontal, Trash2, Plus, X, Search, UploadCloud, Star, CheckCircle } from "lucide-react"; // Added CheckCircle for visual feedback
-import {
-    getProducts, updateProduct, deleteProduct, createProduct,
-    uploadProductImage, deleteProductImage, updateProductImage,
-    createProductPrice, updateProductPrice, getProductPriceById
-} from "../product-catalogs/actions/products";
+import { MoreHorizontal, Trash2, Plus, X, Search, UploadCloud, Star, CheckCircle } from "lucide-react";
+import { getProducts, updateProduct, deleteProduct, createProduct, uploadProductImage, deleteProductImage, updateProductImage, createProductPrice, updateProductPrice, getProductPriceById } from "../product-catalogs/actions/products";
 import { getAllBrands } from '../brand/actions/Brandsactions';
 import { getAllCategories } from '../category/actions/Categoryactions';
 import * as T from "../product-catalogs/ProductTypes/ProductType";
 
 const ITEMS_PER_PAGE = 10;
 
-// Initial state for the Add Product form
 const initialFormData: T.ProductCreatePayload & { attributes: T.ProductAttributePayload[] } = {
     product_sku: "",
     product_name: "",
@@ -56,47 +51,37 @@ interface EditFormState {
     attributes: T.ProductAttributePayload[];
 }
 
+// Type guard to check if an item is a File
+const isFile = (item: File | T.ProductImage): item is File => {
+    return item instanceof File;
+};
+
 export default function ProductsPage() {
-    // Data State
     const [products, setProducts] = useState<T.Product[]>([]);
     const [brands, setBrands] = useState<T.SimpleBrand[]>([]);
     const [categories, setCategories] = useState<T.SimpleCategory[]>([]);
-
-    // UI State
     const [pageLoading, setPageLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [showAddDialog, setShowAddDialog] = useState(false);
     const [showEditDialog, setShowEditDialog] = useState(false);
-
-    // Add Form State
     const [addFormData, setAddFormData] = useState(initialFormData);
     const [addImages, setAddImages] = useState<File[]>([]);
     const [addImagePreviews, setAddImagePreviews] = useState<string[]>([]);
-    const [addMainImageFileName, setAddMainImageFileName] = useState<string | null>(null); // For new product: filename of main image
-
-    // Edit Form State
-    const [editFormData, setEditFormData] = useState<EditFormState>({
-        id: 0, product_sku: "", product_name: "", product_brand_id: 0, product_category_id: 0,
-        product_description: "", unit_cost: "", product_price: "", product_price_id: null, attributes: []
-    });
+    const [addMainImageFileName, setAddMainImageFileName] = useState<string | null>(null);
+    const [editFormData, setEditFormData] = useState<EditFormState>({ id: 0, product_sku: "", product_name: "", product_brand_id: 0, product_category_id: 0, product_description: "", unit_cost: "", product_price: "", product_price_id: null, attributes: [] });
     const [editNewImages, setEditNewImages] = useState<File[]>([]);
     const [editNewImagePreviews, setEditNewImagePreviews] = useState<string[]>([]);
     const [editExistingImages, setEditExistingImages] = useState<T.ProductImage[]>([]);
     const [deletedImageIds, setDeletedImageIds] = useState<number[]>([]);
-    const [editMainImageIdentifier, setEditMainImageIdentifier] = useState<number | string | null>(null); // For existing product: image ID (number) or filename (string)
-
-    // Pagination & Filtering State
+    const [editMainImageIdentifier, setEditMainImageIdentifier] = useState<number | string | null>(null);
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [totalCount, setTotalCount] = useState(0);
     const [ordering, setOrdering] = useState<string>('');
     const [searchTerm, setSearchTerm] = useState('');
     const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
-
-    // Calculate serial number starting point
     const startSerialNumber = (currentPage - 1) * ITEMS_PER_PAGE + 1;
 
-    // Fetch brands and categories for dropdowns
     useEffect(() => {
         const fetchDropdownData = async () => {
             try {
@@ -137,13 +122,12 @@ export default function ProductsPage() {
 
     const refetchCurrentPage = () => fetchProducts(currentPage, ordering, debouncedSearchTerm);
 
-    // --- ADD PRODUCT FORM HANDLERS ---
     const resetAddForm = () => {
         setAddFormData(initialFormData);
         setAddImages([]);
         addImagePreviews.forEach(URL.revokeObjectURL);
         setAddImagePreviews([]);
-        setAddMainImageFileName(null); // Reset main image identifier
+        setAddMainImageFileName(null);
     };
 
     const handleAddInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -177,7 +161,6 @@ export default function ProductsPage() {
             setAddImages(prev => [...prev, ...files]);
             setAddImagePreviews(prev => {
                 const newPreviews = [...prev, ...files.map(file => URL.createObjectURL(file))];
-                // If this is the very first image being added, set it as main by default
                 if (addMainImageFileName === null && newPreviews.length === files.length) {
                     setAddMainImageFileName(files[0].name);
                 }
@@ -195,14 +178,11 @@ export default function ProductsPage() {
 
         setAddImages(updatedImages);
         setAddImagePreviews(updatedPreviews);
-
-        // If the removed image was the main one, set a new main image or clear the identifier
         if (addMainImageFileName === removedFileName) {
             setAddMainImageFileName(updatedImages[0]?.name || null);
         }
     };
 
-    // Callback for setting main image in Add Product form
     const handleSetAddMainImage = (fileName: string) => {
         setAddMainImageFileName(fileName);
     };
@@ -240,7 +220,7 @@ export default function ProductsPage() {
 
         } catch (error) {
             if (error instanceof z.ZodError) {
-                const formattedErrors = error.errors.map(err => `${err.path.join('.')}: ${err.message}`).join('; ');
+                const formattedErrors = error.issues.map((err: ZodIssue) => `${err.path.join('.')}: ${err.message}`).join('; ');
                 toast.error(`Validation failed: ${formattedErrors}`);
             } else {
                 toast.error(`Creation failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -250,7 +230,6 @@ export default function ProductsPage() {
         }
     };
 
-    // --- EDIT PRODUCT FORM HANDLERS ---
     const resetEditForm = () => {
         setEditFormData({
             id: 0, product_sku: "", product_name: "", product_brand_id: 0, product_category_id: 0,
@@ -261,7 +240,7 @@ export default function ProductsPage() {
         setEditNewImagePreviews([]);
         setEditExistingImages([]);
         setDeletedImageIds([]);
-        setEditMainImageIdentifier(null); // Reset main image identifier
+        setEditMainImageIdentifier(null);
     };
 
     const startEditing = (product: T.Product) => {
@@ -284,7 +263,7 @@ export default function ProductsPage() {
         setEditNewImagePreviews([]);
 
         const currentMain = product.images.find(img => img.is_main);
-        setEditMainImageIdentifier(currentMain?.id || null); // Initialize with current main image ID
+        setEditMainImageIdentifier(currentMain?.id || null);
         setShowEditDialog(true);
     };
 
@@ -332,9 +311,17 @@ export default function ProductsPage() {
         setEditNewImagePreviews(updatedNewImagePreviews);
 
         if (editMainImageIdentifier === removedFileName) {
-            // If the removed new image was the main one, try to set another as main
             const remainingImages = [...editExistingImages, ...updatedNewImages];
-            setEditMainImageIdentifier(remainingImages[0]?.id || remainingImages[0]?.name || null);
+            const firstRemainingImage = remainingImages[0];
+            if (firstRemainingImage) {
+                if (isFile(firstRemainingImage)) {
+                    setEditMainImageIdentifier(firstRemainingImage.name);
+                } else {
+                    setEditMainImageIdentifier(firstRemainingImage.id);
+                }
+            } else {
+                setEditMainImageIdentifier(null);
+            }
         }
     };
 
@@ -344,13 +331,20 @@ export default function ProductsPage() {
         setEditExistingImages(updatedExistingImages);
 
         if (editMainImageIdentifier === imageId) {
-            // If the removed existing image was the main one, try to set another as main
             const remainingImages = [...updatedExistingImages, ...editNewImages];
-            setEditMainImageIdentifier(remainingImages[0]?.id || remainingImages[0]?.name || null);
+            const firstRemainingImage = remainingImages[0];
+            if (firstRemainingImage) {
+                if (isFile(firstRemainingImage)) {
+                    setEditMainImageIdentifier(firstRemainingImage.name);
+                } else {
+                    setEditMainImageIdentifier(firstRemainingImage.id);
+                }
+            } else {
+                setEditMainImageIdentifier(null);
+            }
         }
     };
 
-    // Callback for setting main image in Edit Product form
     const handleSetEditMainImage = (identifier: number | string) => {
         setEditMainImageIdentifier(identifier);
     };
@@ -365,7 +359,6 @@ export default function ProductsPage() {
             const productId = editFormData.id;
             const originalProduct = products.find(p => p.id === productId);
 
-            // 1. Validate and prepare product update payload
             const productUpdatePayload: T.ProductUpdatePayload = T.productUpdatePayloadSchema.parse({
                 product_sku: editFormData.product_sku,
                 product_name: editFormData.product_name,
@@ -377,8 +370,6 @@ export default function ProductsPage() {
 
             toast.info("Updating product details...");
             await updateProduct(productId, productUpdatePayload);
-
-            // 2. Handle Price Update
             const currentBuyingPrice = parseFloat(originalProduct?.current_buying_price || "0.00").toFixed(2);
             const currentSellingPrice = parseFloat(originalProduct?.current_selling_price || "0.00").toFixed(2);
 
@@ -394,11 +385,10 @@ export default function ProductsPage() {
                     product: productId,
                     unit_cost: editFormData.unit_cost,
                     product_price: editFormData.product_price,
-                    effective_date: new Date().toISOString().split('T')[0], // Always for today
+                    effective_date: new Date().toISOString().split('T')[0],
                 };
 
                 try {
-                    // Check if an existing price record for today needs updating, otherwise create new
                     if (editFormData.product_price_id) {
                         const latestPriceRecord = await getProductPriceById(editFormData.product_price_id);
                         if (latestPriceRecord && latestPriceRecord.effective_date === pricePayload.effective_date) {
@@ -418,36 +408,27 @@ export default function ProductsPage() {
                 }
             }
 
-
-            // 3. Handle image operations (deletions, main image updates, new uploads)
             const imagePromises: Promise<any>[] = [];
             const allImagesBeforeDeletion = [...originalProduct?.images || []];
             const originalMainImageId = allImagesBeforeDeletion.find(img => img.is_main)?.id || null;
 
-            // Delete existing images
             if (deletedImageIds.length > 0) {
                 toast.info(`Deleting ${deletedImageIds.length} image(s)...`);
                 imagePromises.push(...deletedImageIds.map(imgId => deleteProductImage(productId, imgId)));
             }
 
-            // Handle main image changes for existing images
             if (editMainImageIdentifier !== originalMainImageId) {
-                // If the original main image is not among deleted, and it's different from the new main, demote it.
                 if (originalMainImageId && typeof originalMainImageId === 'number' && !deletedImageIds.includes(originalMainImageId) && originalMainImageId !== editMainImageIdentifier) {
                     toast.info(`Demoting old main image (ID: ${originalMainImageId})...`);
                     imagePromises.push(updateProductImage(productId, originalMainImageId, { is_main: false }));
                 }
 
-                // If the new main is an existing image (by ID) and it's not deleted, promote it.
                 if (typeof editMainImageIdentifier === 'number' && !deletedImageIds.includes(editMainImageIdentifier)) {
                     toast.info(`Promoting existing image (ID: ${editMainImageIdentifier}) as main...`);
                     imagePromises.push(updateProductImage(productId, editMainImageIdentifier, { is_main: true }));
                 }
-                // If editMainImageIdentifier is a string (new file name), it will be handled in the new image upload loop below
             }
 
-
-            // Upload new images
             if (editNewImages.length > 0) {
                 toast.info(`Uploading ${editNewImages.length} new image(s)...`);
                 imagePromises.push(...editNewImages.map((file) => {
@@ -461,8 +442,7 @@ export default function ProductsPage() {
                 }));
             }
 
-            await Promise.all(imagePromises); // Execute all image-related promises
-
+            await Promise.all(imagePromises);
             toast.success("Product updated successfully!");
             setShowEditDialog(false);
             resetEditForm();
@@ -470,7 +450,7 @@ export default function ProductsPage() {
 
         } catch (error) {
             if (error instanceof z.ZodError) {
-                const formattedErrors = error.errors.map(err => `${err.path.join('.')}: ${err.message}`).join('; ');
+                const formattedErrors = error.issues.map((err: ZodIssue) => `${err.path.join('.')}: ${err.message}`).join('; ');
                 toast.error(`Validation failed: ${formattedErrors}`);
             } else {
                 toast.error(`Update failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -480,8 +460,6 @@ export default function ProductsPage() {
         }
     };
 
-
-    // --- DELETE HANDLER ---
     const handleDelete = async (id: number) => {
         setIsSubmitting(true);
         try {
@@ -499,7 +477,6 @@ export default function ProductsPage() {
         }
     };
 
-    // --- PAGINATION HANDLERS ---
     const handlePreviousPage = () => {
         if (currentPage > 1) {
             setCurrentPage(prev => prev - 1);
@@ -516,7 +493,6 @@ export default function ProductsPage() {
         setCurrentPage(page);
     };
 
-    // Generate page numbers for pagination with ellipsis
     const generatePageNumbers = () => {
         const pages = [];
         const maxVisiblePages = 5;
@@ -559,8 +535,6 @@ export default function ProductsPage() {
         return pages;
     };
 
-    // --- RENDER ---
-
     return (
         <div className="w-full max-w-7xl mx-auto mt-8">
             <Toaster />
@@ -569,22 +543,18 @@ export default function ProductsPage() {
                 <CardHeader>
                     <div className="flex justify-between items-center">
                         <CardTitle>Products ({totalCount})</CardTitle>
-
-                        {/* --- ADD PRODUCT DIALOG --- */}
                         <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
                             <DialogTrigger asChild>
                                 <Button size="sm" onClick={() => resetAddForm()}>
                                     <Plus className="mr-2 h-4 w-4" /> Add New Product
                                 </Button>
                             </DialogTrigger>
-
                             <DialogContent className="sm:max-w-full md:max-w-full lg:max-w-5xl xl:max-w-7xl w-[95vw] h-[95vh] flex flex-col">
                                 <DialogHeader>
                                     <DialogTitle>Add a New Product</DialogTitle>
                                 </DialogHeader>
                                 <form onSubmit={handleAddSubmit} className="flex-1 flex flex-col min-h-0">
                                     <div className="flex-1 overflow-y-auto p-1 grid grid-cols-1 lg:grid-cols-2 gap-8">
-                                        {/* Left Column */}
                                         <div className="space-y-6">
                                             <div>
                                                 <Label htmlFor="product_name">Product Name *</Label>
@@ -625,8 +595,6 @@ export default function ProductsPage() {
                                                 <Textarea id="product_description" name="product_description" value={addFormData.product_description || ''} onChange={handleAddInputChange} className="mt-1 h-32" />
                                             </div>
                                         </div>
-
-                                        {/* Right Column */}
                                         <div className="space-y-6">
                                             <div>
                                                 <Label>Images</Label>
@@ -697,8 +665,6 @@ export default function ProductsPage() {
                         </Dialog>
                     </div>
                 </CardHeader>
-
-                {/* --- SEARCH BAR --- */}
                 <div className="px-6 pb-4 border-t">
                     <div className="relative mt-4">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -707,8 +673,6 @@ export default function ProductsPage() {
                         <Input type="text" placeholder="Search products by name, SKU, brand..." className="pl-10" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
                     </div>
                 </div>
-
-                {/* --- PRODUCTS TABLE --- */}
                 <CardContent className="p-0">
                     <Table>
                         <TableHeader>
@@ -776,8 +740,6 @@ export default function ProductsPage() {
                         </TableBody>
                     </Table>
                 </CardContent>
-
-                {/* --- PAGINATION --- */}
                 {totalPages > 1 && (
                     <CardFooter className="flex items-center justify-between border-t py-4">
                         <div className="text-xs text-muted-foreground">
@@ -805,11 +767,8 @@ export default function ProductsPage() {
                     </CardFooter>
                 )}
             </Card>
-
-            {/* --- EDIT PRODUCT DIALOG --- */}
             <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
                 <DialogTrigger asChild>
-                    {/* This trigger is hidden, as the dialog is opened programmatically */}
                     <Button className="hidden"></Button>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-full md:max-w-full lg:max-w-5xl xl:max-w-7xl w-[95vw] h-[95vh] flex flex-col">
@@ -818,7 +777,6 @@ export default function ProductsPage() {
                     </DialogHeader>
                     <form onSubmit={handleUpdateSubmit} className="flex-1 flex flex-col min-h-0">
                         <div className="flex-1 overflow-y-auto p-1 grid grid-cols-1 lg:grid-cols-2 gap-8">
-                            {/* Left Column (Product Details) */}
                             <div className="space-y-6">
                                 <div>
                                     <Label htmlFor="edit_product_name">Product Name *</Label>
@@ -859,13 +817,10 @@ export default function ProductsPage() {
                                     <Textarea id="edit_product_description" name="product_description" value={editFormData.product_description || ''} onChange={handleEditInputChange} className="mt-1 h-32" />
                                 </div>
                             </div>
-
-                            {/* Right Column (Images & Attributes) */}
                             <div className="space-y-6">
                                 <div>
                                     <Label>Images</Label>
                                     <div className="mt-1 flex flex-wrap gap-2">
-                                        {/* Existing Images */}
                                         {editExistingImages.map((img) => (
                                             <div key={img.id} className="relative group w-24 h-24">
                                                 <Image src={img.image} alt={img.alt_text || 'Product image'} width={96} height={96} className="w-full h-full object-cover rounded-md border" />
@@ -887,7 +842,6 @@ export default function ProductsPage() {
                                                 )}
                                             </div>
                                         ))}
-                                        {/* New Images for Edit */}
                                         {editNewImagePreviews.map((preview, index) => (
                                             <div key={`new-${editNewImages[index].name}`} className="relative group w-24 h-24">
                                                 <Image src={preview} alt="" width={96} height={96} className="w-full h-full object-cover rounded-md border" unoptimized />
@@ -909,7 +863,6 @@ export default function ProductsPage() {
                                                 )}
                                             </div>
                                         ))}
-                                        {/* Add New Image Button */}
                                         <Label htmlFor="edit-file-upload" className="w-24 h-24 flex flex-col items-center justify-center border-2 border-dashed rounded-md cursor-pointer hover:bg-gray-50 transition-colors text-gray-400">
                                             <Plus className="h-6 w-6" />
                                             <span className="text-xs">Add Image</span>
@@ -920,7 +873,6 @@ export default function ProductsPage() {
                                         <p className="mt-2 text-sm text-gray-500 text-center">No images currently uploaded.</p>
                                     )}
                                 </div>
-
                                 <div>
                                     <div className="flex justify-between items-center mb-2">
                                         <Label>Attributes</Label>

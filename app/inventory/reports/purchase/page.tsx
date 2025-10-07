@@ -5,30 +5,17 @@ import * as Actions from '@/app/inventory/reports/actions/reports';
 import * as T from '@/app/inventory/reports/types/ReportTypes';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
+import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow,} from "@/components/ui/table";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-    CardDescription,
-} from "@/components/ui/card";
+import { Card,CardContent,CardHeader,CardTitle,CardDescription,} from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar"
 import { CalendarIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { format } from "date-fns"
 import { DateRange } from "react-day-picker"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils/utils';
+import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
 
 function PurchaseReportPage() {
     const [reports, setReports] = useState<T.PurchaseReport[]>([]);
@@ -46,18 +33,16 @@ function PurchaseReportPage() {
     {
         key: 'start_date',
         label: 'Start Date',
-        // Use your custom function for display
-        render: (report: T.PurchaseReport) => formatDate(report.start_date),
+        render: (report: T.PurchaseReport) => formatDateTime(report.start_date),
     },
     {
         key: 'end_date',
         label: 'End Date',
-        render: (report: T.PurchaseReport) => formatDate(report.end_date),
+        render: (report: T.PurchaseReport) => formatDateTime(report.end_date),
     },
     {
         key: 'total_purchases_amount',
         label: 'Total Purchases Amount',
-        // Use your currency formatter too!
         render: (report: T.PurchaseReport) => formatCurrency(report.total_purchases_amount),
     },
     {
@@ -70,20 +55,16 @@ function PurchaseReportPage() {
         label: 'Total Amount Due',
         render: (report: T.PurchaseReport) => formatCurrency(report.total_amount_due),
     },
-    // ... other columns ...
     {
         key: 'generated_at',
         label: 'Generated At',
-        // Use the datetime formatter for a timestamp
         render: (report: T.PurchaseReport) => formatDateTime(report.generated_at),
     },
 ];
-
     useEffect(() => {
         async function loadReports() {
             setLoading(true);
             setError(null);
-
             try {
                 const data = await Actions.getPurchaseReports(params);
                 console.log("API Data:", data);
@@ -94,7 +75,6 @@ function PurchaseReportPage() {
                 setLoading(false);
             }
         }
-
         loadReports();
     }, [params]);
 
@@ -106,11 +86,9 @@ function PurchaseReportPage() {
             setParams(new URLSearchParams(''));
         }
     };
-
     const handleGenerateReport = async () => {
         setLoading(true);
         setError(null);
-
         if (!dateRange?.from || !dateRange?.to) {
             toast.error("Please select a date range.", {
                 description: 'You must choose a start and end date to generate the report.',
@@ -118,10 +96,8 @@ function PurchaseReportPage() {
             setLoading(false);
             return;
         }
-
         const startDate = format(dateRange.from, 'yyyy-MM-dd');
         const endDate = format(dateRange.to, 'yyyy-MM-dd');
-
         try {
             const result = await Actions.generatePurchaseReport(startDate, endDate);
             if (result.success) {
@@ -245,5 +221,4 @@ function PurchaseReportPage() {
         </div>
     );
 }
-
 export default PurchaseReportPage;

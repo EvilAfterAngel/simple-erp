@@ -28,16 +28,15 @@ const formSchema = z.object({
     customer_id: z.number().min(1, "Customer is required."),
     details: z.array(z.object({
         product: z.number().min(1, "Product is required."),
-        quantity: z.coerce.number().int().positive("Quantity must be positive."),
-        discount: z.coerce.number().min(0, "Discount cannot be negative."),
-        tax: z.coerce.number().min(0, "Tax cannot be negative."),
-        vat: z.coerce.number().min(0, "VAT cannot be negative."),
+        quantity: z.number().int().positive("Quantity must be positive."),
+        discount: z.number().min(0, "Discount cannot be negative."),
+        tax: z.number().min(0, "Tax cannot be negative."),
+        vat: z.number().min(0, "VAT cannot be negative."),
     })).min(1, "You must add at least one product."),
-    note: z.string().optional().default(""),
+    note: z.string(),
 });
 
-// FIX: This type is what we will use to ensure type safety everywhere.
-type FormOutputData = z.output<typeof formSchema>;
+type FormData = z.infer<typeof formSchema>;
 
 type NewlyCreatedInvoice = {
     id: number;
@@ -62,11 +61,14 @@ const InvoiceCreatePage: React.FC = () => {
     const [isProductLoading, setIsProductLoading] = useState(false);
     const [allProducts, setAllProducts] = useState<Product[]>([]);
 
-    // FIX: Explicitly type useForm with the Zod output schema. This is the main fix.
-    const form = useForm<FormOutputData>({
+    const form = useForm<FormData>({
         resolver: zodResolver(formSchema),
         mode: 'onChange',
-        defaultValues: { customer_id: undefined, details: [], note: "" },
+        defaultValues: {
+            customer_id: 0,
+            details: [],
+            note: "",
+        }
     });
     
     const { fields, append, remove } = useFieldArray({ control: form.control, name: "details" });
@@ -141,7 +143,6 @@ const InvoiceCreatePage: React.FC = () => {
         const product = allProducts.find(p => p.id === productId);
         return parseFloat(product?.current_selling_price || '0');
     };
-
     const finalTotals = watchedDetails.reduce((acc, detail) => {
         if (!detail || !detail.product) return acc;
         const price = getProductPrice(detail.product);
@@ -165,7 +166,11 @@ const InvoiceCreatePage: React.FC = () => {
     }, { subtotal: 0, discount: 0, tax: 0, vat: 0, grandTotal: 0 });
 
     const resetForm = () => {
-        form.reset({ customer_id: undefined, details: [], note: "" });
+        form.reset({ 
+            customer_id: 0,
+            details: [], 
+            note: "" 
+        });
         setCustomerSearch('');
         setCustomerResults([]);
         setSelectedCustomer(null);
@@ -216,8 +221,7 @@ const InvoiceCreatePage: React.FC = () => {
         setSelectedProduct(null);
     };
     
-    // FIX: The `data` parameter is now correctly typed as `FormOutputData`.
-    const onSubmit: SubmitHandler<FormOutputData> = async (data) => {
+    const onSubmit: SubmitHandler<FormData> = async (data) => {
         if (!user?.branch?.id) {
             toast.error("Action Prohibited", { description: "Your account is not assigned to a branch." });
             return;
@@ -236,10 +240,10 @@ const InvoiceCreatePage: React.FC = () => {
 
             for (const detail of data.details) {
                 const unitPrice = getProductPrice(detail.product);
-                const quantity = detail.quantity; // This is now guaranteed to be a number
-                const discountPercent = detail.discount || 0; // This is now guaranteed to be a number
-                const taxPercent = detail.tax || 0; // This is now guaranteed to be a number
-                const vatPercent = detail.vat || 0; // This is now guaranteed to be a number
+                const quantity = detail.quantity;
+                const discountPercent = detail.discount || 0;
+                const taxPercent = detail.tax || 0;
+                const vatPercent = detail.vat || 0;
                 const lineSubtotal = unitPrice * quantity;
                 const totalDiscountAmount = lineSubtotal * (discountPercent / 100);
                 const priceAfterDiscount = lineSubtotal - totalDiscountAmount;
@@ -268,13 +272,10 @@ const InvoiceCreatePage: React.FC = () => {
         setIsPaymentModalOpen(false);
         setNewlyCreatedInvoice(null);
         resetForm();
-        // Optionally redirect to invoices list or show success message
-        // router.push('/pos/invoice');
     };
 
     return (
         <div className="container mx-auto p-6 space-y-6">
-            {/* Header */}
             <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-4">
                     <Link href="/pos/invoice">
@@ -302,14 +303,10 @@ const InvoiceCreatePage: React.FC = () => {
                     Reset Form
                 </Button>
             </div>
-
-            {/* Main Form */}
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                        {/* Left Column - Invoice Items */}
                         <div className="lg:col-span-2 space-y-6">
-                            {/* Invoice Items Section */}
                             <div className="border rounded-lg p-6 bg-background">
                                 <div className="flex items-center gap-2 mb-4">
                                     <ShoppingCart className="h-5 w-5 text-primary" />
@@ -359,7 +356,13 @@ const InvoiceCreatePage: React.FC = () => {
                                                                 control={form.control}
                                                                 name={`details.${index}.quantity`}
                                                                 render={({ field }) => (
-                                                                    <Input type="number" {...field} className="w-20" min="1"/>
+                                                                    <Input 
+                                                                        type="number" 
+                                                                        {...field} 
+                                                                        onChange={(e) => field.onChange(Number(e.target.value))}
+                                                                        className="w-20" 
+                                                                        min="1"
+                                                                    />
                                                                 )}
                                                             />
                                                         </TableCell>
@@ -393,10 +396,7 @@ const InvoiceCreatePage: React.FC = () => {
                                 </div>
                             </div>
                         </div>
-
-                        {/* Right Column - Sidebar Sections */}
                         <div className="space-y-6">
-                            {/* Customer Information Section */}
                             <div className="border rounded-lg p-6 bg-background">
                                 <div className="flex items-center gap-2 mb-4">
                                     <User className="h-5 w-5 text-primary" />
@@ -406,7 +406,7 @@ const InvoiceCreatePage: React.FC = () => {
                                     <FormField
                                         control={form.control}
                                         name="customer_id"
-                                        render={() => (
+                                        render={({ field }) => (
                                             <FormItem>
                                                 <FormLabel>Customer *</FormLabel>
                                                 <div className="relative">
@@ -458,8 +458,6 @@ const InvoiceCreatePage: React.FC = () => {
                                     )}
                                 </div>
                             </div>
-
-                            {/* Add Products Section */}
                             <div className="border rounded-lg p-6 bg-background">
                                 <div className="flex items-center gap-2 mb-4">
                                     <Package className="h-5 w-5 text-primary" />
@@ -505,7 +503,6 @@ const InvoiceCreatePage: React.FC = () => {
                                             </div>
                                         )}
                                     </div>
-
                                     {selectedProduct && (
                                         <div className="p-4 rounded-lg bg-muted/50 space-y-4">
                                             <div className="flex justify-between items-start">
@@ -576,8 +573,6 @@ const InvoiceCreatePage: React.FC = () => {
                                     )}
                                 </div>
                             </div>
-
-                            {/* Invoice Note Section */}
                             <div className="border rounded-lg p-6 bg-background">
                                 <h3 className="text-lg font-semibold mb-4">Invoice Note</h3>
                                 <FormField 
@@ -597,8 +592,6 @@ const InvoiceCreatePage: React.FC = () => {
                                     )}
                                 />
                             </div>
-
-                            {/* Invoice Summary Section */}
                             <div className="border rounded-lg p-6 bg-background">
                                 <h3 className="text-lg font-semibold mb-4">Invoice Summary</h3>
                                 <p className="text-sm text-muted-foreground mb-4">
@@ -629,8 +622,6 @@ const InvoiceCreatePage: React.FC = () => {
                             </div>
                         </div>
                     </div>
-
-                    {/* Form Actions */}
                     <div className="flex gap-4 justify-end">
                         <Link href="/pos/invoice">
                             <Button type="button" variant="outline" disabled={form.formState.isSubmitting}>
@@ -648,8 +639,6 @@ const InvoiceCreatePage: React.FC = () => {
                     </div>
                 </form>
             </Form>
-
-            {/* Payment Modal */}
             {newlyCreatedInvoice && (
                 <InvoicePaymentForm 
                     key={`payment-modal-${newlyCreatedInvoice.id}`}

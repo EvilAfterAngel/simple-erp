@@ -5,28 +5,14 @@ import * as Actions from '@/app/inventory/reports/actions/reports';
 import * as T from '@/app/inventory/reports/types/ReportTypes';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
+import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow,} from "@/components/ui/table";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-    CardDescription,
-} from "@/components/ui/card";
+import { Card,CardContent,CardHeader,CardTitle,CardDescription,} from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar"
 import { CalendarIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { format } from "date-fns"
-import { DateRange } from "react-day-picker"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 function WarehouseReportPage() {
@@ -71,7 +57,7 @@ function WarehouseReportPage() {
         {
             key: 'report_date',
             label: 'Report Date',
-            render: (report: T.WarehouseReport) => format(new Date(report.report_date), 'MMMM dd, yyyy'), // Changed date format here
+            render: (report: T.WarehouseReport) => format(new Date(report.report_date), 'MMMM dd, yyyy'),
         },
     ];
 
