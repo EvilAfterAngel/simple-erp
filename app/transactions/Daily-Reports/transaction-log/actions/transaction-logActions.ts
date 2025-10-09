@@ -2,7 +2,7 @@
 
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import { PaginatedTransactions, paginatedTransactionsSchema, PaymentType, paymentTypeApiSchema, Transaction, transactionSchema } from '../types/transaction-logTypes';
+import { PaginatedTransactions, paginatedTransactionsSchema, PaymentType, paymentTypeApiSchema, Transaction, transactionApiSchema } from '../types/transaction-logTypes';
 
 async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promise<Response> {
     const accessToken = await getValidAccessToken();
@@ -36,8 +36,7 @@ export const getTransactionById = async (id: string): Promise<Transaction> => {
         const response = await apiFetch(`transactions/transactions/${id}/`);
         const jsonData = await response.json();
         
-        // You'll need to define and import a transactionSchema for validation
-        const parsedData = transactionSchema.parse(jsonData);
+        const parsedData = transactionApiSchema.parse(jsonData);
         return parsedData;
     } catch (error) {
         console.error(`Error fetching transaction ${id}:`, error);

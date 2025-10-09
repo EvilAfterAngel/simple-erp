@@ -1,4 +1,3 @@
-// app/transactions/account-transfers/account-transfer-form.tsx
 "use client";
 
 import * as React from "react";
@@ -8,12 +7,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-
 import { Branch } from "@/app/pos/branch/types/branchtypes";
 import { User } from "@/lib/auth";
 import { createAccountTransfer, getBankAccounts, getCashAccounts, getCentralCashes, getMFSAccounts, getPettyCashAccounts } from "./actions/AllAccounts";
-import { CreateAccountTransferPayload, ValidAccountType } from "./types/AllAccounts.types"; 
-
+import { CreateAccountTransferPayload, ValidAccountType } from "./types/AllAccounts.types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -27,23 +24,36 @@ interface FormAccount {
     type: ValidAccountType;
     details: {
         name?: string;
-        account_number?: string;
-        branch_name?: string;
+        number?: string;
+        provider?: string;
+        branchName?: string;
     };
+}
+
+const ACCOUNT_TYPES = [ "Cash", "Petty Cash", "Central Cash", "Bank Transfer", "Mobile Payment" ] as const;
+
+interface AccountTransferFormData {
+    branchId: string;
+    amount: number;
+    fromAccountType: string;
+    fromAccountId: string;
+    toAccountType: string;
+    toAccountId: string;
+    notes?: string;
 }
 
 const formSchema = z.object({
     branchId: z.string().min(1, "You must select an initiating branch."),
     amount: z.coerce.number().min(0.01, "Amount must be greater than 0."),
-    fromAccountValue: z.string().min(1, "Source account is required."),
-    toAccountValue: z.string().min(1, "Destination account is required."),
+    fromAccountType: z.string().min(1, "You must select a source account type."),
+    fromAccountId: z.string().min(1, "You must select a specific source account."),
+    toAccountType: z.string().min(1, "You must select a destination account type."),
+    toAccountId: z.string().min(1, "You must select a specific destination account."),
     notes: z.string().optional(),
-}).refine((data) => data.fromAccountValue !== data.toAccountValue, {
+}).refine((data: AccountTransferFormData) => data.fromAccountId !== data.toAccountId, {
     message: "Source and destination accounts cannot be the same.",
-    path: ["toAccountValue"],
+    path: ["toAccountId"],
 });
-
-type AccountTransferFormValues = z.infer<typeof formSchema>;
 
 interface AccountTransferFormProps {
     branches: Branch[];
@@ -53,275 +63,236 @@ interface AccountTransferFormProps {
 export function AccountTransferForm({ branches, userData }: AccountTransferFormProps) {
     const router = useRouter();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
-    
-    const [globalAccounts, setGlobalAccounts] = React.useState<FormAccount[]>([]);
-    const [branchAccounts, setBranchAccounts] = React.useState<FormAccount[]>([]);
-    const [isLoadingGlobal, setIsLoadingGlobal] = React.useState(true);
-    const [isLoadingBranch, setIsLoadingBranch] = React.useState(false);
+    const [allAccounts, setAllAccounts] = React.useState<FormAccount[]>([]);
+    const [isLoadingAccounts, setIsLoadingAccounts] = React.useState(true);
 
     const defaultBranchId = userData?.branch?.id?.toString();
-
-    // Fixed form initialization with proper types
-    const form = useForm<AccountTransferFormValues>({
-        resolver: zodResolver(formSchema),
+    const form = useForm<AccountTransferFormData>({
+        resolver: zodResolver(formSchema as any),
         defaultValues: {
             branchId: defaultBranchId || "",
             amount: 0,
-            fromAccountValue: "",
-            toAccountValue: "",
+            fromAccountType: "", 
+            fromAccountId: "",
+            toAccountType: "", 
+            toAccountId: "",
             notes: "",
         },
         mode: "onChange",
     });
 
     const selectedBranchId = form.watch("branchId");
-    const fromAccountValue = form.watch("fromAccountValue");
-    const toAccountValue = form.watch("toAccountValue");
+    const fromAccountType = form.watch("fromAccountType");
+    const toAccountType = form.watch("toAccountType");
 
-    // Fetch global accounts (Central Cash, Bank, MFS) - only once on mount
     React.useEffect(() => {
-        const fetchGlobalAccounts = async () => {
-            setIsLoadingGlobal(true);
+        const fetchAllAccounts = async () => {
+            if (!selectedBranchId) {
+                setAllAccounts([]);
+                form.reset({ 
+                    ...form.getValues(), 
+                    fromAccountType: "", 
+                    fromAccountId: "", 
+                    toAccountType: "", 
+                    toAccountId: "" 
+                });
+                return;
+            }
+            setIsLoadingAccounts(true);
             try {
-                const [centralCash, bankAccounts, mfsAccounts] = await Promise.all([
+                const [centralCash, bankAccounts, mfsAccounts, cashAccounts, pettyCashAccounts] = await Promise.all([
                     getCentralCashes(),
                     getBankAccounts(),
                     getMFSAccounts(),
-                ]);
-                
-                const allGlobal: FormAccount[] = [];
-                
-                // Central Cash accounts
-                (centralCash || []).forEach(acc => allGlobal.push({ 
-                    value: `centralcash-${acc.id}`, 
-                    label: `Central Cash: ${acc.name} (${acc.location})`, 
-                    type: 'Central Cash', 
-                    details: { name: acc.name } 
-                }));
-                
-                // Bank accounts
-                (bankAccounts || []).forEach(acc => allGlobal.push({ 
-                    value: `bankaccount-${acc.id}`, 
-                    label: `Bank: ${acc.account_name} (${acc.account_number})`, 
-                    type: 'Bank Transfer', 
-                    details: { name: acc.account_name, account_number: acc.account_number } 
-                }));
-                
-                // MFS accounts
-                (mfsAccounts || []).forEach(acc => allGlobal.push({ 
-                    value: `mfsaccount-${acc.id}`, 
-                    label: `MFS: ${acc.provider_name} (${acc.account_number})`, 
-                    type: 'Mobile Payment', 
-                    details: { name: acc.provider_name, account_number: acc.account_number } 
-                }));
-                
-                setGlobalAccounts(allGlobal);
-            } catch (error) {
-                console.error("Global Accounts Fetch Error:", error);
-                toast.error("Failed to load global accounts.");
-            } finally {
-                setIsLoadingGlobal(false);
-            }
-        };
-        fetchGlobalAccounts();
-    }, []);
-
-    // Fetch branch-specific accounts when branch changes
-    React.useEffect(() => {
-        if (!selectedBranchId) { 
-            setBranchAccounts([]);
-            form.resetField("fromAccountValue");
-            form.resetField("toAccountValue");
-            return; 
-        }
-        
-        const fetchBranchAccounts = async () => {
-            setIsLoadingBranch(true);
-            try {
-                const [cashAccounts, pettyCashAccounts] = await Promise.all([
                     getCashAccounts({ branch: selectedBranchId }),
                     getPettyCashAccounts({ branch: selectedBranchId }),
                 ]);
                 
+                const fetchedAccounts: FormAccount[] = [];
                 const selectedBranch = branches.find(b => b.id.toString() === selectedBranchId);
                 const branchName = selectedBranch?.name || "Branch";
+
+                (centralCash || []).forEach(acc => fetchedAccounts.push({ 
+                    value: `centralcash-${acc.id}`, 
+                    label: `${acc.name}`, 
+                    type: 'Central Cash', 
+                    details: { name: acc.name } 
+                }));
                 
-                const allBranch: FormAccount[] = [];
+                (bankAccounts || []).forEach(acc => fetchedAccounts.push({ 
+                    value: `bankaccount-${acc.id}`, 
+                    label: `${acc.account_name} (${acc.account_number})`, 
+                    type: 'Bank Transfer', 
+                    details: { name: acc.account_name, number: acc.account_number } 
+                }));
                 
-                // Cash accounts
-                (cashAccounts || []).forEach(acc => allBranch.push({ 
+                (mfsAccounts || []).forEach(acc => fetchedAccounts.push({ 
+                    value: `mfsaccount-${acc.id}`, 
+                    label: `${acc.provider_name} (${acc.account_number})`, 
+                    type: 'Mobile Payment', 
+                    details: { provider: acc.provider_name, number: acc.account_number } 
+                }));
+                
+                (cashAccounts || []).forEach(acc => fetchedAccounts.push({ 
                     value: `cashaccount-${acc.id}`, 
-                    label: `Cash Drawer: ${branchName}`,
+                    label: `Main Drawer`, 
                     type: 'Cash', 
-                    details: { name: branchName, branch_name: branchName }
+                    details: { branchName: branchName } 
                 }));
                 
-                // Petty cash accounts
-                (pettyCashAccounts || []).forEach(acc => allBranch.push({ 
+                (pettyCashAccounts || []).forEach(acc => fetchedAccounts.push({ 
                     value: `pettycashaccount-${acc.id}`, 
-                    label: `Petty Cash: ${branchName}`, 
+                    label: `Petty Cash Fund`, 
                     type: 'Petty Cash', 
-                    details: { name: branchName, branch_name: branchName } 
+                    details: { branchName: branchName } 
                 }));
                 
-                setBranchAccounts(allBranch);
+                setAllAccounts(fetchedAccounts);
+
             } catch (error) {
-                console.error("Branch Accounts Fetch Error:", error);
-                toast.error("Failed to load branch accounts.");
+                console.error("Accounts Fetch Error:", error);
+                toast.error("Failed to load accounts for the selected branch.");
             } finally {
-                setIsLoadingBranch(false);
+                setIsLoadingAccounts(false);
             }
         };
-        fetchBranchAccounts();
+        fetchAllAccounts();
     }, [selectedBranchId, branches, form]);
 
-    const allAvailableAccounts = React.useMemo(() => {
-        return [...globalAccounts, ...branchAccounts].sort((a, b) => a.label.localeCompare(b.label));
-    }, [globalAccounts, branchAccounts]);
+    const fromSpecificAccountOptions = React.useMemo(() => {
+        if (!fromAccountType) return [];
+        return allAccounts.filter(acc => acc.type === fromAccountType);
+    }, [allAccounts, fromAccountType]);
+
+    const toSpecificAccountOptions = React.useMemo(() => {
+        if (!toAccountType) return [];
+        return allAccounts.filter(acc => acc.type === toAccountType);
+    }, [allAccounts, toAccountType]);
     
-    const fromAccountOptions = React.useMemo(() => {
-        if (!toAccountValue) return allAvailableAccounts;
-        return allAvailableAccounts.filter(acc => acc.value !== toAccountValue);
-    }, [allAvailableAccounts, toAccountValue]);
+    const buildAccountPayload = (account: FormAccount) => {
+        switch (account.type) {
+            case 'Mobile Payment':
+                if (!account.details.provider || !account.details.number) {
+                    throw new Error("Mobile Payment accounts require both provider name and account number");
+                }
+                return {
+                    account_type: 'Mobile Payment' as const,
+                    provider_name: account.details.provider,
+                    account_number: account.details.number
+                };
+            case 'Bank Transfer':
+                if (!account.details.name) {
+                    throw new Error("Bank Transfer accounts require an account name");
+                }
+                return {
+                    account_type: 'Bank Transfer' as const,
+                    account_name: account.details.name
+                };
+            case 'Central Cash':
+                if (!account.details.name) {
+                    throw new Error("Central Cash accounts require an account name");
+                }
+                return {
+                    account_type: 'Central Cash' as const,
+                    account_name: account.details.name
+                };
+            case 'Cash':
+                return {
+                    account_type: 'Cash' as const
+                };
+            case 'Petty Cash':
+                return {
+                    account_type: 'Petty Cash' as const
+                };
+            default:
+                const exhaustiveCheck: never = account.type;
+                throw new Error(`Unhandled account type: ${exhaustiveCheck}`);
+        }
+    };
 
-    const toAccountOptions = React.useMemo(() => {
-        if (!fromAccountValue) return allAvailableAccounts;
-        
-        const fromAccount = allAvailableAccounts.find(acc => acc.value === fromAccountValue);
-        if (!fromAccount) return allAvailableAccounts.filter(acc => acc.value !== fromAccountValue);
-
-        // Filter based on transfer rules from Django backend
-        return allAvailableAccounts.filter(acc => {
-            // Never allow same account
-            if (acc.value === fromAccountValue) return false;
-
-            const fromType = fromAccount.type;
-            const toType = acc.type;
-
-            // If from account is branch cash
-            if (fromType === 'Cash') {
-                // Branch cash can transfer to:
-                // - Central Cash
-                // - Bank Accounts
-                // - MFS Accounts
-                // - Same branch's petty cash
-                return (
-                    toType === 'Central Cash' ||
-                    toType === 'Bank Transfer' ||
-                    toType === 'Mobile Payment' ||
-                    (toType === 'Petty Cash' && fromAccount.details.branch_name === acc.details.branch_name)
-                );
-            }
-
-            // If from account is branch petty cash
-            if (fromType === 'Petty Cash') {
-                // Petty cash can only receive from same branch cash, not transfer out
-                // (Adjust this based on your business rules)
-                return (
-                    toType === 'Central Cash' ||
-                    toType === 'Bank Transfer' ||
-                    toType === 'Mobile Payment'
-                );
-            }
-
-            // If from account is central cash
-            if (fromType === 'Central Cash') {
-                // Central cash can transfer to branch accounts
-                return toType === 'Cash' || toType === 'Petty Cash';
-            }
-
-            // If from account is bank or MFS
-            if (fromType === 'Bank Transfer' || fromType === 'Mobile Payment') {
-                // Can transfer to branch accounts
-                return toType === 'Cash' || toType === 'Petty Cash';
-            }
-
-            return true;
-        });
-    }, [allAvailableAccounts, fromAccountValue]);
-
-    const isLoadingAccounts = isLoadingGlobal || isLoadingBranch;
-
-    const onSubmit = async (data: AccountTransferFormValues) => {
+    const onSubmit = async (data: AccountTransferFormData) => {
         setIsSubmitting(true);
         const toastId = toast.loading("Creating transfer...");
         
         try {
-            const fromAccount = allAvailableAccounts.find(acc => acc.value === data.fromAccountValue);
-            const toAccount = allAvailableAccounts.find(acc => acc.value === data.toAccountValue);
+            const fromAccount = allAccounts.find(acc => acc.value === data.fromAccountId);
+            const toAccount = allAccounts.find(acc => acc.value === data.toAccountId);
             const selectedBranch = branches.find(b => b.id.toString() === data.branchId);
             
             if (!fromAccount || !toAccount || !selectedBranch || !userData) { 
-                throw new Error("Form data is invalid."); 
+                throw new Error("Form data is invalid. Please check your selections."); 
             }
 
-            // Prepare payload according to API expectations with proper typing
+            const fromAccountPayload = buildAccountPayload(fromAccount);
+            const toAccountPayload = buildAccountPayload(toAccount);
             const payload: CreateAccountTransferPayload = {
                 branch_name: selectedBranch.name,
                 user: Number(userData.id),
                 amount: data.amount,
-                from_account: {
-                    account_type: fromAccount.type,
-                    ...(fromAccount.details.name && { account_name: fromAccount.details.name }),
-                    ...(fromAccount.details.account_number && { account_number: fromAccount.details.account_number }),
-                },
-                to_account: {
-                    account_type: toAccount.type,
-                    ...(toAccount.details.name && { account_name: toAccount.details.name }),
-                    ...(toAccount.details.account_number && { account_number: toAccount.details.account_number }),
-                },
+                from_account: fromAccountPayload,
+                to_account: toAccountPayload,
                 notes: data.notes || undefined,
             };
-
+            
+            console.log("SENDING PAYLOAD TO BACKEND:", JSON.stringify(payload, null, 2));
+            
             await createAccountTransfer(payload);
             
-            toast.success("Transfer created successfully", { 
-                id: toastId, 
-                description: `Transferred $${data.amount.toFixed(2)} from ${fromAccount.label} to ${toAccount.label}.` 
-            });
+            toast.success("Transfer created successfully", { id: toastId });
             
-            // Reset form but keep the branch selection
             form.reset({ 
                 branchId: data.branchId, 
                 amount: 0, 
-                fromAccountValue: "", 
-                toAccountValue: "", 
+                fromAccountType: "", 
+                fromAccountId: "", 
+                toAccountType: "", 
+                toAccountId: "", 
                 notes: "" 
             });
-            
             router.refresh();
+
         } catch (error: any) {
             console.error("Transfer submission error:", error);
-            toast.error("Transfer failed", { 
-                id: toastId, 
-                description: error.message || "An unexpected error occurred. Please try again." 
-            });
+            const backendErrors = error.response?.data;
+            let errorMessage = "An unexpected error occurred. Please try again.";
+            if (backendErrors) {
+                errorMessage = Object.entries(backendErrors)
+                    .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`)
+                    .join('; ');
+            } else if (error.message) {
+                errorMessage = error.message;
+            }
+            toast.error("Transfer failed", { id: toastId, description: errorMessage });
         } finally {
             setIsSubmitting(false);
         }
     };
-
+    
     return (
         <Card>
             <CardHeader>
                 <CardTitle>Create Account Transfer</CardTitle>
-                <CardDescription>
-                    Move funds between your internal financial accounts.
-                </CardDescription>
+                <CardDescription>Move funds between your internal financial accounts.</CardDescription>
             </CardHeader>
             <CardContent>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <FormField
-                                control={form.control}
-                                name="branchId"
-                                render={({ field }) => (
+                            <FormField 
+                                control={form.control} 
+                                name="branchId" 
+                                render={({ field }) => ( 
                                     <FormItem>
                                         <FormLabel>Initiating Branch</FormLabel>
-                                        <Select
-                                            onValueChange={field.onChange}
-                                            value={field.value}
+                                        <Select 
+                                            onValueChange={(value) => { 
+                                                field.onChange(value); 
+                                                form.resetField("fromAccountType"); 
+                                                form.resetField("fromAccountId"); 
+                                                form.resetField("toAccountType"); 
+                                                form.resetField("toAccountId"); 
+                                            }} 
+                                            value={field.value} 
                                             defaultValue={field.value}
                                         >
                                             <FormControl>
@@ -331,154 +302,205 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                                             </FormControl>
                                             <SelectContent>
                                                 {branches.map((branch) => (
-                                                    <SelectItem
-                                                        key={branch.id}
-                                                        value={branch.id.toString()}
-                                                    >
+                                                    <SelectItem key={branch.id} value={branch.id.toString()}>
                                                         {branch.name}
                                                     </SelectItem>
                                                 ))}
                                             </SelectContent>
                                         </Select>
                                         <FormMessage />
-                                    </FormItem>
-                                )}
+                                    </FormItem> 
+                                )} 
                             />
-                            <FormField
-                                control={form.control}
-                                name="amount"
-                                render={({ field }) => (
+                            <FormField 
+                                control={form.control} 
+                                name="amount" 
+                                render={({ field }) => ( 
                                     <FormItem>
                                         <FormLabel>Amount</FormLabel>
                                         <FormControl>
-                                            <Input
-                                                type="number"
-                                                step="0.01"
-                                                min="0.01"
-                                                placeholder="0.00"
+                                            <Input 
+                                                type="number" 
+                                                step="0.01" 
+                                                min="0.01" 
+                                                placeholder="0.00" 
                                                 {...field}
                                                 onChange={(e) => {
-                                                    const value = e.target.value;
-                                                    field.onChange(value === "" ? "" : parseFloat(value));
+                                                    const value = parseFloat(e.target.value);
+                                                    field.onChange(isNaN(value) ? 0 : value);
                                                 }}
                                             />
                                         </FormControl>
                                         <FormMessage />
-                                    </FormItem>
-                                )}
+                                    </FormItem> 
+                                )} 
                             />
                         </div>
                         
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <FormField
-                                control={form.control}
-                                name="fromAccountValue"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>From Account</FormLabel>
-                                        <Select
-                                            onValueChange={field.onChange}
-                                            value={field.value}
-                                            disabled={!selectedBranchId || isLoadingAccounts}
-                                        >
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    {isLoadingAccounts ? (
-                                                        <div className="flex items-center">
-                                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                            <span>Loading accounts...</span>
-                                                        </div>
-                                                    ) : (
-                                                        <SelectValue placeholder="Select source account..." />
-                                                    )}
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {fromAccountOptions.map((account) => (
-                                                    <SelectItem
-                                                        key={account.value}
-                                                        value={account.value}
-                                                    >
-                                                        {account.label}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
+                        <div className="p-4 border rounded-md space-y-4">
+                            <h3 className="font-medium">From Account</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <FormField 
+                                    control={form.control} 
+                                    name="fromAccountType" 
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Account Type</FormLabel>
+                                            <Select 
+                                                onValueChange={(value) => { 
+                                                    field.onChange(value); 
+                                                    form.resetField("fromAccountId"); 
+                                                }} 
+                                                value={field.value} 
+                                                disabled={!selectedBranchId || isLoadingAccounts}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select type..." />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    {ACCOUNT_TYPES.map(type => (
+                                                        <SelectItem key={type} value={type}>
+                                                            {type}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )} 
+                                />
+                                {fromAccountType && (
+                                    <FormField 
+                                        control={form.control} 
+                                        name="fromAccountId" 
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Specific Account</FormLabel>
+                                                <Select 
+                                                    onValueChange={field.onChange} 
+                                                    value={field.value} 
+                                                    disabled={fromSpecificAccountOptions.length === 0}
+                                                >
+                                                    <FormControl>
+                                                        <SelectTrigger>
+                                                            <SelectValue placeholder="Select account..." />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        {fromSpecificAccountOptions.map(acc => (
+                                                            <SelectItem key={acc.value} value={acc.value}>
+                                                                {acc.label}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )} 
+                                    />
                                 )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="toAccountValue"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>To Account</FormLabel>
-                                        <Select
-                                            onValueChange={field.onChange}
-                                            value={field.value}
-                                            disabled={!selectedBranchId || isLoadingAccounts || !fromAccountValue}
-                                        >
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    {isLoadingAccounts ? (
-                                                        <div className="flex items-center">
-                                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                            <span>Loading accounts...</span>
-                                                        </div>
-                                                    ) : (
-                                                        <SelectValue placeholder="Select destination account..." />
-                                                    )}
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {toAccountOptions.map((account) => (
-                                                    <SelectItem
-                                                        key={account.value}
-                                                        value={account.value}
-                                                    >
-                                                        {account.label}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
+                            </div>
+                        </div>
+
+                        <div className="p-4 border rounded-md space-y-4">
+                            <h3 className="font-medium">To Account</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <FormField 
+                                    control={form.control} 
+                                    name="toAccountType" 
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Account Type</FormLabel>
+                                            <Select 
+                                                onValueChange={(value) => { 
+                                                    field.onChange(value); 
+                                                    form.resetField("toAccountId"); 
+                                                }} 
+                                                value={field.value} 
+                                                disabled={!selectedBranchId || isLoadingAccounts}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select type..." />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    {ACCOUNT_TYPES.map(type => (
+                                                        <SelectItem key={type} value={type}>
+                                                            {type}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )} 
+                                />
+                                {toAccountType && (
+                                    <FormField 
+                                        control={form.control} 
+                                        name="toAccountId" 
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Specific Account</FormLabel>
+                                                <Select 
+                                                    onValueChange={field.onChange} 
+                                                    value={field.value} 
+                                                    disabled={toSpecificAccountOptions.length === 0}
+                                                >
+                                                    <FormControl>
+                                                        <SelectTrigger>
+                                                            <SelectValue placeholder="Select account..." />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        {toSpecificAccountOptions.map(acc => (
+                                                            <SelectItem key={acc.value} value={acc.value}>
+                                                                {acc.label}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )} 
+                                    />
                                 )}
-                            />
+                            </div>
                         </div>
                         
-                        <FormField
-                            control={form.control}
-                            name="notes"
-                            render={({ field }) => (
+                        <FormField 
+                            control={form.control} 
+                            name="notes" 
+                            render={({ field }) => ( 
                                 <FormItem>
                                     <FormLabel>Notes (Optional)</FormLabel>
                                     <FormControl>
-                                        <Textarea
-                                            placeholder="Add any relevant notes for this transfer..."
-                                            className="resize-none"
-                                            {...field}
+                                        <Textarea 
+                                            placeholder="Add any relevant notes for this transfer..." 
+                                            className="resize-none" 
+                                            {...field} 
                                         />
                                     </FormControl>
                                     <FormMessage />
-                                </FormItem>
-                            )}
+                                </FormItem> 
+                            )} 
                         />
-                        
                         <div className="flex justify-end">
-                            <Button
-                                type="submit"
-                                disabled={isSubmitting || isLoadingAccounts || !form.formState.isValid}
+                            <Button 
+                                type="submit" 
+                                disabled={isSubmitting || isLoadingAccounts || !form.formState.isValid} 
                                 className="min-w-32"
                             >
-                                {isSubmitting ? (
+                                {isSubmitting ? ( 
                                     <>
                                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                         Creating...
-                                    </>
-                                ) : (
-                                    "Create Transfer"
+                                    </> 
+                                ) : ( 
+                                    "Create Transfer" 
                                 )}
                             </Button>
                         </div>

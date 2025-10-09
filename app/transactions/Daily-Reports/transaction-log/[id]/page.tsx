@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, ArrowLeft, Printer, FileText } from 'lucide-react';
+import { Loader2, ArrowLeft, FileText } from 'lucide-react';
 import { getTransactionById } from '../actions/transaction-logActions';
+import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
 
 
 interface Branch {
@@ -36,26 +37,54 @@ interface SourceObject {
   invoice: number;
 }
 
+interface BankDetails {
+  id: number;
+  name: string;
+}
+
+interface BankAccount {
+  id: number;
+  bank_details: BankDetails;
+  account_name: string;
+  account_number: string;
+  balance: string;
+  is_default_clearing_account: boolean;
+  bank: number;
+}
+
+interface CashAccount {
+  id: number;
+  balance: string;
+  branch_details: { id: number; name: string };
+  branch_name: string;
+}
+
+interface PettyCashAccount {
+  id: number;
+  branch_name: string;
+  balance: string;
+}
+
 interface Transaction {
   id: number;
   date: string;
   amount: string;
   transaction_type: string;
-  notes: string;
+  notes: string | null;
   has_balance_updated?: boolean;
-  content_type_model?: string;
-  source_object_id?: number;
-  source_object_display?: SourceObject;
+  content_type_model?: string | null;
+  source_object_id?: number | null;
+  source_object_display?: SourceObject | null;
   cheque_number?: string | null;
   cheque_status?: string | null;
   branch: Branch;
   user: User | null;
   payment_type: PaymentType;
   supplier_details?: any | null;
-  bank_account?: any | null;
+  bank_account?: BankAccount | null;
   mfs_account?: any | null;
-  cash_account?: number | null;
-  petty_cash_account?: any | null;
+  cash_account?: CashAccount | null;
+  petty_cash_account?: PettyCashAccount | null;
   supplier?: any | null;
 }
 
@@ -69,22 +98,29 @@ export default function TransactionDetailPage({ params }: PageProps) {
   const [transaction, setTransaction] = useState<Transaction | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [resolvedParams, setResolvedParams] = useState<{ id: string } | null>(null);
   const router = useRouter();
 
   useEffect(() => {
+    const resolveParams = async () => {
+      const resolved = await params;
+      setResolvedParams(resolved);
+    };
+
+    resolveParams();
+  }, [params]);
+
+  useEffect(() => {
     const fetchTransaction = async () => {
+      if (!resolvedParams?.id) return;
+
       try {
         setIsLoading(true);
         setError(null);
-        
-        console.log('Fetching transaction with ID:', params.id);
-        const data = await getTransactionById(params.id);
+        console.log('Fetching transaction with ID:', resolvedParams.id);
+        const data = await getTransactionById(resolvedParams.id);
         console.log('API Response:', data);
-        if (!data || typeof data !== 'object') {
-          throw new Error('Invalid transaction data received');
-        }
-        
-        setTransaction(data as unknown as Transaction);
+        setTransaction(data as Transaction);
       } catch (err) {
         console.error('Error fetching transaction:', err);
         setError(err instanceof Error ? err.message : 'Failed to load transaction details');
@@ -94,40 +130,10 @@ export default function TransactionDetailPage({ params }: PageProps) {
     };
 
     fetchTransaction();
-  }, [params.id]);
-
-  const formatDate = (dateString: string) => {
-    try {
-      return new Date(dateString).toLocaleDateString('en-BD', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
-    } catch {
-      return dateString;
-    }
-  };
-
-  const formatCurrency = (amount: string) => {
-    try {
-      const numericAmount = parseFloat(amount);
-      return `TK ${numericAmount.toLocaleString('en-BD', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })}`;
-    } catch {
-      return `TK ${amount}`;
-    }
-  };
+  }, [resolvedParams?.id]);
 
   const handleBack = () => {
     router.back();
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   const handleViewInvoice = () => {
@@ -176,22 +182,18 @@ export default function TransactionDetailPage({ params }: PageProps) {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center justify-between mb-6">
         <div className="flex items-center space-x-4">
           <Button variant="outline" size="icon" onClick={handleBack}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Transaction Details</h1>
+            <h1 className="text-3xl font-bold ">Transaction Details</h1>
             <p className="text-gray-600 mt-1">Transaction ID: {transaction.id}</p>
           </div>
         </div>
         
         <div className="flex space-x-2">
-          <Button variant="outline" onClick={handlePrint}>
-            <Printer className="h-4 w-4 mr-2" />
-            Print Receipt
-          </Button>
           <Button 
             onClick={handleViewInvoice} 
             disabled={!transaction.source_object_display?.invoice}
@@ -204,7 +206,7 @@ export default function TransactionDetailPage({ params }: PageProps) {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          <Card>
+           <Card>
             <CardHeader>
               <CardTitle>Transaction Information</CardTitle>
               <CardDescription>Details about this transaction</CardDescription>
@@ -213,13 +215,13 @@ export default function TransactionDetailPage({ params }: PageProps) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-4">
                   <div>
-                    <label className="text-sm font-medium text-gray-500">Amount</label>
-                    <p className="text-3xl font-bold text-green-600 mt-1">
+                    <label className="text-sm font-medium">Amount</label>
+                    <p className="text-3xl font-bold mt-1">
                       {formatCurrency(transaction.amount)}
                     </p>
                   </div>
                   <div>
-                    <label className="text-sm font-medium text-gray-500">Transaction Type</label>
+                    <label className="text-sm font-medium">Transaction Type</label>
                     <div className="flex items-center mt-1">
                       <Badge 
                         variant="outline" 
@@ -230,20 +232,20 @@ export default function TransactionDetailPage({ params }: PageProps) {
                     </div>
                   </div>
                   <div>
-                    <label className="text-sm font-medium text-gray-500">Date & Time</label>
-                    <p className="text-gray-900 mt-1">{formatDate(transaction.date)}</p>
+                    <label className="text-sm font-medium">Date & Time</label>
+                    <p className=" mt-1">{formatDateTime(transaction.date)}</p>
                   </div>
                 </div>
                 
                 <div className="space-y-4">
                   <div>
-                    <label className="text-sm font-medium text-gray-500">Payment Method</label>
-                    <p className="text-lg font-semibold text-gray-900 mt-1">
+                    <label className="text-sm font-medium">Payment Method</label>
+                    <p className="text-lg font-semibold  mt-1">
                       {transaction.payment_type.name}
                     </p>
                   </div>
                   <div>
-                    <label className="text-sm font-medium text-gray-500">Status</label>
+                    <label className="text-sm font-medium">Status</label>
                     <div className="mt-1">
                       <Badge
                         className={
@@ -257,8 +259,8 @@ export default function TransactionDetailPage({ params }: PageProps) {
                     </div>
                   </div>
                   <div>
-                    <label className="text-sm font-medium text-gray-500">Notes</label>
-                    <p className="text-gray-900 mt-1 bg-gray-50 p-3 rounded-md">
+                    <label className="text-sm font-medium">Notes</label>
+                    <p className=" mt-1 bg-muted/50 p-3 rounded-md">
                       {getNotes()}
                     </p>
                   </div>
@@ -276,26 +278,26 @@ export default function TransactionDetailPage({ params }: PageProps) {
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label className="text-sm font-medium text-gray-500">Invoice ID</label>
-                    <p className="text-gray-900 mt-1 font-medium">
+                    <label className="text-sm font-medium">Invoice ID</label>
+                    <p className=" mt-1 font-medium">
                       #{transaction.source_object_display.invoice}
                     </p>
                   </div>
                   <div>
-                    <label className="text-sm font-medium text-gray-500">Payment Date</label>
-                    <p className="text-gray-900 mt-1">
-                      {formatDate(transaction.source_object_display.payment_date)}
+                    <label className="text-sm font-medium">Payment Date</label>
+                    <p className=" mt-1">
+                      {formatDateTime(transaction.source_object_display.payment_date)}
                     </p>
                   </div>
                   <div>
-                    <label className="text-sm font-medium text-gray-500">Invoice Amount</label>
-                    <p className="text-gray-900 mt-1 font-medium">
+                    <label className="text-sm font-medium">Invoice Amount</label>
+                    <p className=" mt-1 font-medium">
                       {formatCurrency(transaction.source_object_display.amount)}
                     </p>
                   </div>
                   <div>
-                    <label className="text-sm font-medium text-gray-500">Payment Type ID</label>
-                    <p className="text-gray-900 mt-1">
+                    <label className="text-sm font-medium">Payment Type ID</label>
+                    <p className=" mt-1">
                       {transaction.source_object_display.payment_type}
                     </p>
                   </div>
@@ -313,16 +315,16 @@ export default function TransactionDetailPage({ params }: PageProps) {
             <CardContent>
               <div className="space-y-4">
                 <div>
-                  <label className="text-sm font-medium text-gray-500">Branch Name</label>
-                  <p className="text-gray-900 mt-1 font-medium">{getBranchName()}</p>
+                  <label className="text-sm font-medium">Branch Name</label>
+                  <p className=" mt-1 font-medium">{getBranchName()}</p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-500">Address</label>
-                  <p className="text-gray-900 mt-1">{transaction.branch.address || 'N/A'}</p>
+                  <label className="text-sm font-medium">Address</label>
+                  <p className=" mt-1">{transaction.branch.address || 'N/A'}</p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-500">Phone</label>
-                  <p className="text-gray-900 mt-1">{transaction.branch.phone_number || 'N/A'}</p>
+                  <label className="text-sm font-medium">Phone</label>
+                  <p className=" mt-1">{transaction.branch.phone_number || 'N/A'}</p>
                 </div>
               </div>
             </CardContent>
@@ -335,16 +337,16 @@ export default function TransactionDetailPage({ params }: PageProps) {
             <CardContent>
               <div className="space-y-4">
                 <div>
-                  <label className="text-sm font-medium text-gray-500">Employee Name</label>
-                  <p className="text-gray-900 mt-1 font-medium">{getUserName()}</p>
+                  <label className="text-sm font-medium">Employee Name</label>
+                  <p className=" mt-1 font-medium">{getUserName()}</p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-500">Employee ID</label>
-                  <p className="text-gray-900 mt-1">{getUserEmpId()}</p>
+                  <label className="text-sm font-medium">Employee ID</label>
+                  <p className=" mt-1">{getUserEmpId()}</p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-500">Email</label>
-                  <p className="text-gray-900 mt-1 break-all">{getUserEmail()}</p>
+                  <label className="text-sm font-medium">Email</label>
+                  <p className=" mt-1 break-all">{getUserEmail()}</p>
                 </div>
               </div>
             </CardContent>
@@ -355,25 +357,59 @@ export default function TransactionDetailPage({ params }: PageProps) {
               <CardTitle>Account Details</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium text-gray-500">Cash Account</span>
-                  <span className="text-gray-900">
-                    {transaction.cash_account ? `#${transaction.cash_account}` : 'N/A'}
-                  </span>
+              <div className="space-y-4">
+                <div>
+                  <p className="text-sm font-medium mb-1">Payment Account</p>
+                  <div className="p-3 rounded-md bg-muted/50 text-sm">
+                    {transaction.bank_account && (
+                      <div>
+                        <p className="font-semibold">{transaction.bank_account.account_name}</p>
+                        <p className="text-muted-foreground">
+                          {transaction.bank_account.bank_details.name} - {transaction.bank_account.account_number}
+                        </p>
+                      </div>
+                    )}
+                    {transaction.mfs_account && (
+                      <div>
+                        <p className="font-semibold">{transaction.mfs_account.provider_name}</p>
+                        <p className="text-muted-foreground">{transaction.mfs_account.account_number}</p>
+                      </div>
+                    )}
+                    {transaction.cash_account && (
+                      <div>
+                        <p className="font-semibold">Main Cash Drawer</p>
+                        <p className="text-muted-foreground">{transaction.cash_account.branch_name}</p>
+                      </div>
+                    )}
+                    {transaction.petty_cash_account && (
+                      <div>
+                        <p className="font-semibold">Petty Cash</p>
+                        <p className="text-muted-foreground">{transaction.petty_cash_account.branch_name}</p>
+                      </div>
+                    )}
+                    {!transaction.bank_account && !transaction.mfs_account && !transaction.cash_account && !transaction.petty_cash_account && (
+                      <p className="text-muted-foreground">N/A</p>
+                    )}
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium text-gray-500">Cheque Number</span>
-                  <span className="text-gray-900">
-                    {transaction.cheque_number || 'N/A'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium text-gray-500">Cheque Status</span>
-                  <span className="text-gray-900">
-                    {transaction.cheque_status || 'N/A'}
-                  </span>
-                </div>
+
+                {transaction.payment_type.name === 'Cheque' && (
+                  <div>
+                    <p className="text-sm font-medium mb-1">Cheque Details</p>
+                    <div className="p-3 rounded-md bg-muted/50 text-sm space-y-2">
+                      <div className="flex justify-between">
+                        <span>Cheque Number</span>
+                        <span className="font-mono">{transaction.cheque_number || 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Cheque Status</span>
+                        <Badge variant="outline" className="capitalize">
+                          {transaction.cheque_status || 'N/A'}
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

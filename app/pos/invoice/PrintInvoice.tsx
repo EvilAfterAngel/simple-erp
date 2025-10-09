@@ -9,7 +9,7 @@ import {
   prepareInvoicePrintData,
   InvoicePrintData,
 } from "./actions/invoiceactions";
-import { API_BASE_URL, API_MEDIA_URL } from "@/config/defaults"; 
+import { API_MEDIA_URL } from "@/config/defaults"; 
 import { formatCurrency } from "@/lib/utils/utils";
 
 interface PrintInvoiceProps {

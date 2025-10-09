@@ -1,29 +1,44 @@
 // app/transactions/account-transfers/page.tsx
 
 import { getBranches } from '@/app/pos/branch/actions/Branchactions';
-import { getUser } from '@/lib/auth'; // You need a function to get the current user
+import { getUser } from '@/lib/auth';
 import { AccountTransferForm } from './account-transfer-form';
 import BreadCrumb from '@/components/BreadCrumb';
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
+import { AppSidebar } from '@/components/app-sidebar';
+import { Separator } from '@/components/ui/separator';
+import type { Metadata } from 'next';
 
-// Define the breadcrumb items
-const breadcrumbItems = [{ title: "Account Transfers", link: "/transactions/account-transfers" }];
+export const metadata: Metadata = {
+  title: 'Account Transfer',
+  description: 'Create a new internal account fund transfer.',
+};
 
 export default async function AccountTransferPage() {
-  // Fetch both branches and the current user's data in parallel
   const [branchData, userData] = await Promise.all([
     getBranches(),
-    getUser() // Assuming you have a function like this
+    getUser()
   ]);
 
   const branches = branchData?.results || [];
 
   return (
-    <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
-      <BreadCrumb items={breadcrumbItems}/>
-      <div className="max-w-4xl mx-auto">
-        {/* Pass the actual fetched data to the component */}
-        <AccountTransferForm branches={branches} userData={userData} />
-      </div>
-    </div>
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <header className="relative flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
+          <div className="flex items-center gap-2 px-4">
+            <SidebarTrigger className="-ml-1" />
+            <Separator orientation="vertical" className="mr-2 h-4" />
+            <BreadCrumb/>
+          </div>
+        </header>
+        <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
+          <div className="mx-auto w-full max-w-4xl">
+            <AccountTransferForm branches={branches} userData={userData} />
+          </div>
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

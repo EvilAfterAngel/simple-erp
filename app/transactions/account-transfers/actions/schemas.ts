@@ -51,6 +51,38 @@ const baseTransactionSchema = z.object({
     object_id: z.coerce.number().optional().nullable(),
 });
 
+const centralCashPayloadSchema = z.object({
+  account_type: z.literal('Central Cash'),
+  account_name: z.string().min(1, "Account name is required."),
+});
+
+const bankAccountPayloadSchema = z.object({
+  account_type: z.literal('Bank Transfer'),
+  account_name: z.string().min(1, "Account name is required."),
+});
+
+const mfsAccountPayloadSchema = z.object({
+  account_type: z.literal('Mobile Payment'),
+  account_number: z.string().min(1, "Account number is required."),
+  provider_name: z.string().min(1, "Provider name is required for MFS."),
+});
+
+const cashAccountPayloadSchema = z.object({
+  account_type: z.literal('Cash'),
+});
+
+const pettyCashAccountPayloadSchema = z.object({
+  account_type: z.literal('Petty Cash'),
+});
+
+const accountPayloadSchema = z.discriminatedUnion('account_type', [
+  centralCashPayloadSchema,
+  bankAccountPayloadSchema,
+  mfsAccountPayloadSchema,
+  cashAccountPayloadSchema,
+  pettyCashAccountPayloadSchema,
+]);
+
 export const createTransactionSchema = baseTransactionSchema.refine(data => {
     const accountFields = [data.bank_account, data.mfs_account, data.cash_account, data.petty_cash_account];
     return accountFields.filter(field => field != null).length <= 1;
@@ -112,26 +144,10 @@ export const createAccountTransferSchema = z.object({
   branch_name: z.string().min(1, "Branch name is required"),
   user: z.number().int().positive("User ID is required"),
   amount: z.number().positive("Amount must be positive"),
-  from_account: transferAccountSchema,
-  to_account: transferAccountSchema,
+  from_account: accountPayloadSchema,
+  to_account: accountPayloadSchema,
   notes: z.string().optional(),
-}).refine(data => {
-  // Additional validation to prevent same account transfers
-  const from = data.from_account;
-  const to = data.to_account;
-  
-  // Check if it's the same account type and identifier
-  if (from.account_type === to.account_type) {
-    if (from.account_name && to.account_name && from.account_name === to.account_name) {
-      return false;
-    }
-    if (from.account_number && to.account_number && from.account_number === to.account_number) {
-      return false;
-    }
-  }
-  return true;
-}, {
-  message: "Cannot transfer funds to the same account.",
-  path: ["to_account"]
 });
+
 export type CreateAccountTransferPayload = z.infer<typeof createAccountTransferSchema>;
+

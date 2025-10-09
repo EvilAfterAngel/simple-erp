@@ -15,6 +15,8 @@ type Optional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
 export interface Branch {
   id: number;
   name: string;
+  address?: string;
+  phone_number?: string;
   created_at?: string;
   updated_at?: string;
 }

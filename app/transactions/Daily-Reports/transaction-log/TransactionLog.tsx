@@ -14,7 +14,6 @@ import type { Branch } from '@/app/pos/branch/types/branchtypes';
 import { PaginatedTransactions, PaymentType, Transaction } from './types/transaction-logTypes';
 import { getAllPaymentTypes, getTransactions } from './actions/transaction-logActions';
 
-
 type DateRange = {
   from?: Date;
   to?: Date;
@@ -152,6 +151,7 @@ export default function TransactionLogPage() {
       day: 'numeric',
     });
   };
+  
   const getDetailsText = (transaction: Transaction): string => {
     if (transaction.supplier) {
       return `Payment to ${transaction.supplier.supplier_name}`;
@@ -172,6 +172,7 @@ export default function TransactionLogPage() {
     }
     return '-';
   };
+  
   const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
   const startItem = totalCount > 0 ? (currentPage - 1) * ITEMS_PER_PAGE + 1 : 0;
   const endItem = Math.min(currentPage * ITEMS_PER_PAGE, totalCount);
@@ -341,27 +342,27 @@ export default function TransactionLogPage() {
                 ) : (
                   transactions.map((transaction) => (
                     <TableRow 
-                        key={transaction.id}
-                        className="cursor-pointer hover:bg-gray-50"
-                        onClick={() => router.push(`/transactions/reports/transaction-log/${transaction.id}`)}
-                        >
-                        <TableCell className="whitespace-nowrap">
-                            {formatDate(transaction.date)}
-                        </TableCell>
-                        <TableCell>{transaction.branch.name}</TableCell>
-                        <TableCell className="capitalize">
-                            {transaction.transaction_type.replace(/_/g, ' ')}
-                        </TableCell>
-                        <TableCell className="max-w-xs truncate">
-                            {getDetailsText(transaction)}
-                        </TableCell>
-                        <TableCell className="font-medium text-right">
-                            {formatAmount(transaction.amount)}
-                        </TableCell>
-                        <TableCell>
-                            {transaction.user?.email || '-'}
-                        </TableCell>
-                        </TableRow>
+                      key={transaction.id}
+                      className="cursor-pointer hover:bg-muted/50"
+                      onClick={() => router.push(`/transactions/Daily-Reports/transaction-log/${transaction.id}`)}
+                    >
+                      <TableCell className="whitespace-nowrap">
+                        {formatDate(transaction.date)}
+                      </TableCell>
+                      <TableCell>{transaction.branch.name}</TableCell>
+                      <TableCell className="capitalize">
+                        {transaction.transaction_type.replace(/_/g, ' ')}
+                      </TableCell>
+                      <TableCell className="max-w-xs truncate">
+                        {getDetailsText(transaction)}
+                      </TableCell>
+                      <TableCell className="font-medium text-right">
+                        {formatAmount(transaction.amount)}
+                      </TableCell>
+                      <TableCell>
+                        {transaction.user?.email || '-'}
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
               </TableBody>

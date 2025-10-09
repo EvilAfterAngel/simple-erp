@@ -28,8 +28,6 @@
     font-size: 10pt;
     line-height: 1.4;
     color: #000000;
-
-    /* --- FIX STEP 1: Make the page itself a flex container --- */
     display: flex;
     flex-direction: column;
 }

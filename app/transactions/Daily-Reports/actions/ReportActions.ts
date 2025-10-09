@@ -74,10 +74,27 @@ export const getCentralCashLedger = async (
         const url = `${TRANSACTION_BASE_ENDPOINT}central-cash/${centralCashAccountId}/ledger/`;
         const response = await apiFetch(url);
         const jsonData = await response.json();
+        // Use the updated summary schema
         return z.array(T.ledgerEntrySchema).parse(jsonData);
     } catch (error) {
         console.error(`Error fetching ledger for Central Cash account ${centralCashAccountId}:`, error);
         throw new Error(`Failed to fetch Central Cash ledger: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+};
+
+export const getCentralCashLedgerDetail = async (
+    centralCashAccountId: number,
+    transactionId: string // e.g., "transfer-7"
+): Promise<T.LedgerDetail> => {
+    try {
+        const url = `${TRANSACTION_BASE_ENDPOINT}central-cash/${centralCashAccountId}/ledger/${transactionId}/`;
+        const response = await apiFetch(url);
+        const jsonData = await response.json();
+        // Use the new detail union schema
+        return T.ledgerDetailSchema.parse(jsonData);
+    } catch (error) {
+        console.error(`Error fetching ledger detail for transaction ${transactionId}:`, error);
+        throw new Error(`Failed to fetch ledger detail: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
 };
 

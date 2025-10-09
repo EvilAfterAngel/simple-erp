@@ -67,7 +67,7 @@ const navItems: NavItem[] = [
     name: "Transaction Reports",
     icon: <BarChart3 className="mr-2 h-4 w-4" />,
     description: "View and analyze transaction reports",
-    path: "/transactions/reports",
+    path: "/transactions/Daily-Reports",
   },
 ];
 
