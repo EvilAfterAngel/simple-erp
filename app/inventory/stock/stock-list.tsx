@@ -17,14 +17,14 @@ import { useDebounce } from 'use-debounce';
 
 const ITEMS_PER_PAGE = 10;
 
-function StockStatusBadge({ quantity, minQuantity }: { quantity: number; minQuantity: number; }) {
+function StockStatusBadge({ quantity, minimum_quantity }: { quantity: number; minimum_quantity: number; }) {
     let status: string;
     let variant: "default" | "secondary" | "destructive" | "outline" | null | undefined = 'default';
 
     if (quantity <= 0) {
         status = 'Out of Stock';
         variant = 'destructive';
-    } else if (quantity < minQuantity) {
+    } else if (quantity < minimum_quantity) {
         status = 'Low Stock';
         variant = 'secondary';
     } else {
@@ -54,48 +54,58 @@ export default function StockList() {
     const [totalPages, setTotalPages] = useState(1);
 
     const currentPage = useMemo(() => Number(searchParams.get('page')) || 1, [searchParams]);
-    const initialSearch = useMemo(() => searchParams.get('search') || '', [searchParams]);
-    const [searchTerm, setSearchTerm] = useState(initialSearch);
+    const currentSearch = useMemo(() => searchParams.get('search') || '', [searchParams]);
+
+    const [searchTerm, setSearchTerm] = useState(currentSearch);
     const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
-    const fetchStocks = useCallback(async (page: number, search: string) => {
-        setIsLoading(true);
-        setError(null);
-        try {
-            const params = new URLSearchParams();
-            params.set('page_size', String(ITEMS_PER_PAGE));
-            if (search) params.set('search', search);
-            if (page > 1) params.set('page', page.toString());
+    useEffect(() => {
+        const fetchStocks = async () => {
+            setIsLoading(true);
+            setError(null);
+            try {
+                const params: Record<string, string> = {
+                    page_size: String(ITEMS_PER_PAGE),
+                    page: currentPage.toString(),
+                };
 
-            const data = await getStocks(params);
-            setStocks(data.results);
-            setPagination({
-                count: data.count,
-                next: data.next,
-                previous: data.previous,
-            });
-            setTotalPages(Math.ceil(data.count / ITEMS_PER_PAGE));
-        } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : 'Failed to fetch stocks';
-            setError(errorMessage);
-            toast.error('Failed to load stock items', { description: errorMessage });
-        } finally {
-            setIsLoading(false);
-        }
-    }, []);
+                if (currentSearch) {
+                    params.search = currentSearch;
+                }
+                const data = await getStocks(params);
+                setStocks(data.results);
+                setPagination({
+                    count: data.count,
+                    next: data.next,
+                    previous: data.previous,
+                });
+                setTotalPages(Math.ceil(data.count / ITEMS_PER_PAGE));
+            } catch (err) {
+                const errorMessage = err instanceof Error ? err.message : 'Failed to fetch stocks';
+                setError(errorMessage);
+                toast.error('Failed to load stock items', { description: errorMessage });
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchStocks();
+    }, [currentPage, currentSearch]);
 
     useEffect(() => {
-        const newSearchParams = new URLSearchParams(searchParams.toString());
-        newSearchParams.set('search', debouncedSearchTerm);
-        newSearchParams.set('page', '1'); // Reset to page 1 on new search
-        if(initialSearch !== debouncedSearchTerm){
-             router.push(`?${newSearchParams.toString()}`);
+        if (debouncedSearchTerm !== currentSearch) {
+            const newSearchParams = new URLSearchParams(searchParams.toString());
+            
+            if (debouncedSearchTerm.trim()) {
+                newSearchParams.set('search', debouncedSearchTerm.trim());
+            } else {
+                newSearchParams.delete('search');
+            }
+            
+            newSearchParams.set('page', '1');
+            router.push(`?${newSearchParams.toString()}`, { scroll: false });
         }
-    }, [debouncedSearchTerm, initialSearch, router, searchParams]);
-    
-    useEffect(() => {
-        fetchStocks(currentPage, initialSearch);
-    }, [currentPage, initialSearch, fetchStocks]);
+    }, [debouncedSearchTerm, currentSearch, router, searchParams]);
     
 
     const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -105,7 +115,7 @@ export default function StockList() {
     const updatePageInUrl = useCallback((page: number) => {
         const currentParams = new URLSearchParams(searchParams.toString());
         currentParams.set('page', String(page));
-        router.push(`?${currentParams.toString()}`);
+        router.push(`?${currentParams.toString()}`, { scroll: false });
     }, [searchParams, router]);
 
     const handleNextPage = () => {
@@ -123,7 +133,7 @@ export default function StockList() {
     };
 
     const handleStockTransferClick = () => {
-        router.push('/inventory/StockTransfer');
+        router.push('/inventory/StockTransfer/create');
     };
     
     const generatePageNumbers = () => {
@@ -242,7 +252,7 @@ export default function StockList() {
                                             <TableCell>
                                                 <StockStatusBadge
                                                     quantity={stock.quantity}
-                                                    minQuantity={stock.minimum_quantity}
+                                                    minimum_quantity={stock.minimum_quantity}
                                                 />
                                             </TableCell>
                                         </TableRow>

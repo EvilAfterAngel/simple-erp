@@ -1,4 +1,12 @@
-//app/pos/shopexpense/types/pettyCashAccountTypes.ts
+// app/pos/shopexpense/types/pettyCashAccountTypes.ts
+
+// Add this export
+export interface PettyCashListQueryParams {
+  page?: number;
+  page_size?: number;
+  search?: string;
+}
+
 export interface PettyCash {
   id: number;
   branch: number;

@@ -22,7 +22,7 @@ import { Toaster, toast } from 'sonner';
 import { Loader2, ArrowLeft, CreditCard, User, Building, Phone, MapPin, Package, Hash, Printer } from 'lucide-react';
 import { getInvoiceById, getInvoiceItemsByInvoice } from '@/app/pos/invoice/actions/invoiceactions';
 import { Invoice, InvoiceItem } from '@/app/pos/invoice/types/invoiceType';
-import { formatCurrency, formatDate } from '@/lib/utils/utils';
+import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
 import InvoicePaymentForm from '@/app/pos/invoice/InvoicePaymentForm';
 import PrintInvoice from '@/app/pos/invoice/PrintInvoice';
 
@@ -112,7 +112,7 @@ const InvoiceUpdatePage: React.FC<InvoiceUpdatePageProps> = ({ invoiceId }) => {
               Invoice #{invoice.invoice_number}
             </h1>
             <p className="text-muted-foreground">
-              Created on {formatDate(invoice.created_at)}
+              Created on {formatDateTime(invoice.created_at)}
             </p>
           </div>
           <div className="flex items-center gap-2">

@@ -3,9 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import * as T from '../types/WarehouseTypes'; // Import everything from our "source of truth"
+import * as T from '../types/WarehouseTypes';
 
-// --- Helper Functions ---
 const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
 
 async function handleApiError(response: Response): Promise<never> {
@@ -42,11 +41,8 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
     if (response.status === 204) return response;
     return response;
 }
-// --- End of Helper Functions ---
 
 const WAREHOUSE_ENDPOINT = 'inventory/warehouses/';
-
-// We NO LONGER define a local schema here. It's all imported from T.
 
 export type WarehouseListQueryParams = {
     page?: number;
@@ -68,6 +64,33 @@ export const getWarehouses = async (queryParams?: WarehouseListQueryParams): Pro
     const jsonData = await response.json();
     return T.paginatedWarehouseSchema.parse(jsonData);
 }
+
+export const getAllWarehouses = async (): Promise<T.Warehouse[]> => {
+    let allResults: T.Warehouse[] = [];
+    let nextUrl: string | null = WAREHOUSE_ENDPOINT;
+
+    while (nextUrl) {
+        try {
+            const urlToFetch = nextUrl.startsWith(API_BASE_URL)
+                ? nextUrl.replace(API_BASE_URL, '')
+                : nextUrl;
+            const response = await apiFetch(urlToFetch);
+            const data: T.PaginatedWarehouseResponse = await response.json();
+
+            if (data && Array.isArray(data.results)) {
+                allResults = allResults.concat(data.results);
+            } else {
+                console.warn("Unexpected API response format for pagination:", data);
+                break;
+            }
+            nextUrl = data.next;
+        } catch (error) {
+            console.error(`Error fetching all paginated warehouses from ${nextUrl}:`, error);
+            throw error;
+        }
+    }
+    return allResults;
+};
 
 export const createWarehouse = async (data: T.WarehousePayload): Promise<T.Warehouse> => {
     const validatedData = T.warehousePayloadSchema.parse(data);

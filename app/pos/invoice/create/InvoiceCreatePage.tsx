@@ -1,4 +1,3 @@
-// app/pos/invoice/create/InvoiceCreatePage.tsx
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -16,8 +15,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency } from "@/lib/utils/utils";
 import { Product } from "@/app/inventory/product-catalogs/ProductTypes/ProductType";
 import { Customer } from "@/app/pos/customers/types/customerTypes";
-import { createInvoice, createInvoiceItem } from '../actions/invoiceactions';
-import { Invoice, CreateInvoicePayload, CreateInvoiceItemPayload } from '../types/invoiceType';
+import { createInvoice } from '../actions/invoiceactions';
+import { Invoice, CreateInvoiceWithItemsPayload } from '../types/invoiceType';
 import InvoicePaymentForm from '../InvoicePaymentForm';
 import { useAuth } from '@/context/AuthContext';
 import { getCustomers } from '@/app/pos/customers/actions/customersaction';
@@ -143,6 +142,7 @@ const InvoiceCreatePage: React.FC = () => {
         const product = allProducts.find(p => p.id === productId);
         return parseFloat(product?.current_selling_price || '0');
     };
+
     const finalTotals = watchedDetails.reduce((acc, detail) => {
         if (!detail || !detail.product) return acc;
         const price = getProductPrice(detail.product);
@@ -220,7 +220,6 @@ const InvoiceCreatePage: React.FC = () => {
         }
         setSelectedProduct(null);
     };
-    
     const onSubmit: SubmitHandler<FormData> = async (data) => {
         if (!user?.branch?.id) {
             toast.error("Action Prohibited", { description: "Your account is not assigned to a branch." });
@@ -229,40 +228,35 @@ const InvoiceCreatePage: React.FC = () => {
 
         const toastId = toast.loading("Creating invoice...");
         try {
-            const invoicePayload: CreateInvoicePayload = {
-                customer_id: data.customer_id,
-                branch_id: user.branch.id,
-                notes: data.note,
-            };
-            const newInvoice: Invoice = await createInvoice(invoicePayload);
-            
-            toast.loading(`Invoice #${newInvoice.invoice_number} created. Adding items...`, { id: toastId });
-
-            for (const detail of data.details) {
+            const itemsPayload = data.details.map(detail => {
                 const unitPrice = getProductPrice(detail.product);
                 const quantity = detail.quantity;
-                const discountPercent = detail.discount || 0;
-                const taxPercent = detail.tax || 0;
-                const vatPercent = detail.vat || 0;
+
                 const lineSubtotal = unitPrice * quantity;
-                const totalDiscountAmount = lineSubtotal * (discountPercent / 100);
+                const totalDiscountAmount = lineSubtotal * ((detail.discount || 0) / 100);
                 const priceAfterDiscount = lineSubtotal - totalDiscountAmount;
-                const totalTaxAmount = priceAfterDiscount * (taxPercent / 100);
-                const totalVatAmount = priceAfterDiscount * (vatPercent / 100);
+                const totalTaxAmount = priceAfterDiscount * ((detail.tax || 0) / 100);
+                const totalVatAmount = priceAfterDiscount * ((detail.vat || 0) / 100);
                 
-                const itemPayload: CreateInvoiceItemPayload = {
-                    invoice: newInvoice.id,
+                return {
                     product_id: detail.product,
                     quantity: quantity,
                     discount: totalDiscountAmount.toFixed(2),
                     tax: totalTaxAmount.toFixed(2),
                     vat: totalVatAmount.toFixed(2),
                 };
-                await createInvoiceItem(itemPayload);
-            }
-            toast.success("Invoice created successfully!", { id: toastId, duration: 2000 });
+            });
+            const finalInvoicePayload: CreateInvoiceWithItemsPayload = {
+                customer_id: data.customer_id,
+                branch_id: user.branch.id,
+                notes: data.note,
+                items: itemsPayload, 
+            };
+            const newInvoice: Invoice = await createInvoice(finalInvoicePayload);
+            toast.success(`Invoice #${newInvoice.invoice_number} created successfully!`, { id: toastId, duration: 2000 });
             setNewlyCreatedInvoice({ id: newInvoice.id, invoice_number: newInvoice.invoice_number });
             setIsPaymentModalOpen(true);
+
         } catch (error: any) {
             toast.error("Failed to create invoice.", { id: toastId, description: error.message });
         }

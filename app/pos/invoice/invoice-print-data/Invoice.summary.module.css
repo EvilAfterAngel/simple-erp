@@ -1,0 +1,69 @@
+/* src/components/invoice/invoice-print-data/Invoice.summary.module.css (Updated) */
+.summaryGrid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  width: 100%;
+  border: 1px solid #000;
+  border-top: none;
+  font-size: 9pt;
+  page-break-inside: avoid;
+}
+
+.summaryGrid > div {
+  padding: 6px 8px;
+  border-top: 1px solid #000;
+}
+
+
+.summaryGrid > div:nth-child(2n) {
+  border-left: 1px solid #000;
+}
+
+.inWords {
+  grid-column: 1 / 2;
+  border-top: none !important;
+}
+
+.summaryItem {
+  grid-column: 2 / 3;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.summaryItem:first-of-type {
+    border-top: none !important;
+}
+
+.summaryItem label {
+  font-weight: 500;
+}
+
+.summaryItem span {
+  font-weight: bold;
+}
+
+.paymentDetails {
+  grid-column: 1 / 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.paymentRow {
+    display: flex;
+    justify-content: space-between;
+}
+
+.emptyCell {
+  grid-column: 1 / 2;
+}
+
+.highlightRow {
+  border: 2px solid red !important;
+  color: red;
+  margin: -1px;
+}
+.highlightRow label {
+    font-weight: bold;
+}

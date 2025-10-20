@@ -1,0 +1,40 @@
+/* src/components/invoice/invoice-print-data/Invoice.itemsTable.module.css */
+
+.itemsTable {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 0;
+    font-size: 9pt;
+}
+
+.itemsTable th, .itemsTable td {
+    border: 1px solid #000;
+    padding: 6px 8px;
+    text-align: left;
+    vertical-align: top;
+}
+
+.itemsTable thead th {
+    background-color: #ffffff;
+    font-weight: bold;
+    text-align: center;
+}
+
+.itemsTable tfoot .totalRow td {
+    font-weight: normal;
+    background-color: #ffffff;
+    border: 1px solid #000;
+}
+
+.textRight {
+    text-align: right !important;
+}
+
+@media print {
+    .itemsTable thead {
+        display: table-header-group;
+    }
+    .itemsTable tbody tr {
+        page-break-inside: avoid;
+    }
+}

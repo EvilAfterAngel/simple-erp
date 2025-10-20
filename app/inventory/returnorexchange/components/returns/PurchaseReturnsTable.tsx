@@ -176,12 +176,6 @@ export default function PurchaseReturnsTable() {
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuItem asChild><Link href={`/inventory/returnorexchange/returns/${pr.id}`}>View Details</Link></DropdownMenuItem>
-                            {pr.status === 'pending_claim' && (
-                                <DropdownMenuItem onClick={() => handleApprove(pr.id)}>
-                                    <CheckCircle className="mr-2 h-4 w-4" />
-                                    <span>Approve Credit</span>
-                                </DropdownMenuItem>
-                            )}
                             <DropdownMenuSeparator />
                             <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(pr.id)}>
                               Delete Claim

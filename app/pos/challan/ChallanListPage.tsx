@@ -15,14 +15,10 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { cn } from "@/lib/utils";
 import { formatDateTime } from '@/lib/utils/utils';
-
-// Import your challan actions and types
 import { getChallans } from './actions/challanActions';
 import { Challan, ChallanListQueryParams, ChallanStatus } from './types/challanTypes';
 
 const ITEMS_PER_PAGE = 10;
-
-// Helper from your original component - keep it!
 const getStatusBadgeClasses = (status: ChallanStatus) => {
   switch (status) {
     case 'delivered':
@@ -41,8 +37,6 @@ const getStatusBadgeClasses = (status: ChallanStatus) => {
 
 export default function ChallanListPage() {
   const router = useRouter();
-
-  // --- STATE MANAGEMENT ---
   const [challans, setChallans] = useState<Challan[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
@@ -51,7 +45,6 @@ export default function ChallanListPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
-  // --- DATA FETCHING FUNCTION ---
   const fetchChallans = useCallback(async (page: number, search: string) => {
     setLoading(true);
     try {
@@ -62,7 +55,6 @@ export default function ChallanListPage() {
 
       if (search) queryParams.search = search;
       
-      // Note: We don't pass 'ordering' as the backend doesn't support it for this view.
       const { results, count } = await getChallans(queryParams);
       
       setChallans(results);
@@ -76,32 +68,67 @@ export default function ChallanListPage() {
     }
   }, []);
 
-  // --- useEffect HOOKS ---
   useEffect(() => {
     fetchChallans(currentPage, debouncedSearchTerm);
   }, [currentPage, debouncedSearchTerm, fetchChallans]);
 
-  // Reset to page 1 when search changes
   useEffect(() => {
     if (currentPage !== 1) {
       setCurrentPage(1);
     }
   }, [debouncedSearchTerm]);
 
-  // --- HELPER FUNCTIONS ---
-  const getPageNumbers = () => {
-    const pages = [];
+  // --- START: New Pagination Logic ---
+  const generatePageNumbers = () => {
+    const pages: (number | string)[] = [];
     const maxVisiblePages = 5;
-    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
-    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
-    if (endPage - startPage + 1 < maxVisiblePages) {
-      startPage = Math.max(1, endPage - maxVisiblePages + 1);
-    }
-    for (let i = startPage; i <= endPage; i++) {
-      pages.push(i);
+
+    if (totalPages <= maxVisiblePages) {
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      pages.push(1);
+      let start = Math.max(2, currentPage - 1);
+      let end = Math.min(totalPages - 1, currentPage + 1);
+      if (currentPage <= 2) {
+        end = 4;
+      }
+      if (currentPage >= totalPages - 1) {
+        start = totalPages - 3;
+      }
+      if (start > 2) {
+        pages.push('...');
+      }
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+      if (end < totalPages - 1) {
+        pages.push('...');
+      }
+      if (totalPages > 1) {
+        pages.push(totalPages);
+      }
     }
     return pages;
   };
+
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+        setCurrentPage(prev => prev - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+      if (currentPage < totalPages) {
+          setCurrentPage(prev => prev + 1);
+      }
+  };
+
+  const handlePageClick = (page: number) => {
+      setCurrentPage(page);
+  };
+  // --- END: New Pagination Logic ---
 
   return (
     <div className="container mx-auto py-8">
@@ -113,7 +140,7 @@ export default function ChallanListPage() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>All Deliveries</CardTitle>
+          <CardTitle>All Deliveries ({totalCount})</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col md:flex-row gap-4 mb-6">
@@ -166,7 +193,7 @@ export default function ChallanListPage() {
                         {challan.delivery_date ? formatDateTime(challan.delivery_date) : 'N/A'}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button asChild variant="outline" size="sm" onClick={(e) => e.stopPropagation()}>
+                        <Button asChild variant="outline" size="sm">
                           <Link href={`/pos/challan/${challan.id}`}>
                             <Eye className="mr-2 h-4 w-4" />
                             View & Process
@@ -202,26 +229,27 @@ export default function ChallanListPage() {
                 <PaginationItem>
                   <PaginationPrevious
                     href="#"
-                    onClick={(e) => { e.preventDefault(); if (currentPage > 1) setCurrentPage(currentPage - 1); }}
+                    onClick={(e) => { e.preventDefault(); handlePreviousPage(); }}
                     aria-disabled={currentPage === 1}
                     className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
                   />
                 </PaginationItem>
-                {getPageNumbers().map((pageNum) => (
-                  <PaginationItem key={pageNum}>
-                    <PaginationLink
-                      href="#"
-                      isActive={currentPage === pageNum}
-                      onClick={(e) => { e.preventDefault(); setCurrentPage(pageNum); }}
-                    >
-                      {pageNum}
-                    </PaginationLink>
+                {/* Updated rendering logic to handle '...' */}
+                {generatePageNumbers().map((page, index) => (
+                  <PaginationItem key={index}>
+                    {page === '...' ? (
+                      <span className="px-4 py-2">...</span>
+                    ) : (
+                      <PaginationLink href="#" isActive={currentPage === page} onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}>
+                        {page}
+                      </PaginationLink>
+                    )}
                   </PaginationItem>
                 ))}
                 <PaginationItem>
                   <PaginationNext
                     href="#"
-                    onClick={(e) => { e.preventDefault(); if (currentPage < totalPages) setCurrentPage(currentPage + 1); }}
+                    onClick={(e) => { e.preventDefault(); handleNextPage(); }}
                     aria-disabled={currentPage === totalPages}
                     className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
                   />

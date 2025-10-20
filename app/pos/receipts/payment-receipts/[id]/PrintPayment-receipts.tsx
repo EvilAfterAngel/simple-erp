@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import styles from "./PrintPayment-receipts.module.css";
 import { Button } from "@/components/ui/button";
 import { Printer, X, PhoneCall, MapPinCheck, Building2 } from "lucide-react";
-import { formatCurrency } from "@/lib/utils/utils";
+import { formatCurrency, formatDateTime } from "@/lib/utils/utils";
 import { preparePaymentReceiptPrintData } from "../actions/paymentreceiptsactions";
 import * as T from '../types/paymentreceiptstypes';
 import { API_MEDIA_URL } from "@/config/defaults";
@@ -14,6 +14,9 @@ interface PrintPaymentReceiptProps {
   params: { receiptId: string };
   onClose: () => void;
 }
+
+// --- FIXED ---: Helper function to extract only the name
+const extractName = (str: string) => str.split(' (')[0];
 
 const PrintPaymentReceipt: React.FC<PrintPaymentReceiptProps> = ({
   params,
@@ -24,21 +27,6 @@ const PrintPaymentReceipt: React.FC<PrintPaymentReceiptProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState(false);
-
-  const formatReceiptDate = (dateString: string): string => {
-    try {
-      const date = new Date(dateString);
-      return date.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
-    } catch (error) {
-      return dateString;
-    }
-  };
 
   useEffect(() => {
     setIsMounted(true);
@@ -180,16 +168,17 @@ const PrintPaymentReceipt: React.FC<PrintPaymentReceiptProps> = ({
                   </div>
                   <div className={styles.metaItem}>
                     <label>Issued By:</label>
+                    {/* --- FIXED ---: Applied the name extraction logic here */}
                     <span>
                       {typeof receipt.issued_by === 'string' 
-                        ? receipt.issued_by 
+                        ? extractName(receipt.issued_by) 
                         : (receipt.issued_by as any)?.full_name || 'N/A'
                       }
                     </span>
                   </div>
                   <div className={styles.metaItem}>
                     <label>Issued At:</label>
-                    <span>{formatReceiptDate(receipt.issued_at)}</span>
+                    <span>{formatDateTime(receipt.issued_at)}</span>
                   </div>
                 </div>
                 <div className={styles.notesSection}>

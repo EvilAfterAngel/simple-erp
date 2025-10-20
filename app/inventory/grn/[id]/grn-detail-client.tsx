@@ -36,6 +36,10 @@ const formatDate = (dateString: string | null | undefined): string => {
 interface GoodsReceiptNotesDetailPageProps {
   initialGrnData: GoodsReceiptNote;
 }
+
+// --- FIX 1: UPDATE VALIDATION LOGIC ---
+// The validation now checks if received + damaged EXCEEDS the ordered quantity,
+// which correctly allows for missing items (where the total is LESS than ordered).
 const createGrnFormSchema = (originalItems: GoodsReceiptNote['items']) => 
   z.object({
     notes: z.string().nullish(),
@@ -49,21 +53,22 @@ const createGrnFormSchema = (originalItems: GoodsReceiptNote['items']) =>
   }).superRefine((data, ctx) => {
     data.items.forEach((formItem, index) => {
       const originalItem = originalItems.find(item => item.id === formItem.id);
-
       if (!originalItem) return;
 
       const totalAccountedFor = formItem.quantity_received + formItem.quantity_damaged;
       
-      if (totalAccountedFor !== originalItem.ordered_quantity) {
+      // Changed from `!==` to `>` to match backend logic and allow for missing items.
+      if (totalAccountedFor > originalItem.ordered_quantity) {
+        const message = `Total cannot exceed Ordered Qty (${originalItem.ordered_quantity})`;
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [`items`, index, 'quantity_received'],
-          message: `Total must equal Ordered Qty (${originalItem.ordered_quantity})`,
+          message: message,
         });
         ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: [`items`, index, 'quantity_damaged'],
-            message: `Total must equal Ordered Qty (${originalItem.ordered_quantity})`,
+            message: message,
         });
       }
     });
@@ -303,10 +308,10 @@ export default function GoodsReceiptNotesDetailPage({
           {isPending && (
             <Button
               onClick={() => setIsReviewAlertOpen(true)}
-              disabled={
-                form.formState.isSubmitting ||
-                !form.formState.isDirty ||
-                !form.formState.isValid}>
+              // --- FIX 2: UPDATE BUTTON DISABLED LOGIC ---
+              // Removed `!form.formState.isDirty` to allow reviewing a perfect, unchanged delivery.
+              disabled={ form.formState.isSubmitting || !form.formState.isValid }
+            >
               <ListChecks className="mr-2 h-4 w-4" /> Mark as Reviewed
             </Button>
           )}
@@ -427,9 +432,7 @@ export default function GoodsReceiptNotesDetailPage({
                     const originalItem = grn.items.find((item) => item.id === field.id);
                     if (!originalItem) return null;
 
-                    const watchedItem = watchedItems[index];
-                    const totalAccountedFor = (watchedItem?.quantity_received || 0) + (watchedItem?.quantity_damaged || 0);
-                    const isRowInvalid = form.formState.errors.items?.[index];
+                    const isRowInvalid = !!form.formState.errors.items?.[index];
 
                     return (
                       <TableRow
@@ -532,7 +535,7 @@ export default function GoodsReceiptNotesDetailPage({
               This will finalize the receipt and update stock levels.{" "}
               {hasDiscrepancies && (
                 <span className="font-medium text-red-600 dark:text-red-400">
-                  There are currently discrepancies (damaged items)
+                  There are currently discrepancies (damaged or missing items)
                   in the quantities.
                 </span>
               )}

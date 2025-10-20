@@ -21,7 +21,7 @@ import { Product } from '../../product-catalogs/ProductTypes/ProductType';
 import { CreatePurchaseOrderPayload } from '../types/POtype';
 import { getSuppliers } from '../../supplier/actions/Supplieractions';
 import { getWarehouses } from '../../warehouse/actions/Warehouseactions';
-import { getAllProducts } from '../../product-catalogs/actions/products';
+import { getAllProducts, getProducts } from '../../product-catalogs/actions/products';
 import { createPurchaseOrder } from '../actions/POactions';
 
 const formSchema = z.object({
@@ -101,25 +101,25 @@ const POCreatePage: React.FC = () => {
     }, [warehouseSearch]);
 
     useEffect(() => {
-        const fetchProducts = async () => {
-            if (productSearch.trim().length < 2) { 
-                setProductResults([]); 
-                return; 
-            }
-            setIsProductLoading(true);
-            try {
-                const response = await getAllProducts();
-                setProductResults(response || []);
-            } catch (error) { 
-                toast.error("Could not fetch products."); 
-            } 
-            finally { 
-                setIsProductLoading(false); 
-            }
-        };
-        const debounceTimer = setTimeout(() => fetchProducts(), 300);
-        return () => clearTimeout(debounceTimer);
-    }, [productSearch]);
+    const fetchProducts = async () => {
+        if (productSearch.trim().length < 2) { 
+            setProductResults([]); 
+            return; 
+        }
+        setIsProductLoading(true);
+        try {
+            const params = { search: productSearch, page_size: 10 };
+            const response = await getProducts(params);
+            setProductResults(response.results || []);
+        } catch (error) { 
+            toast.error("Could not fetch products."); 
+        } finally { 
+            setIsProductLoading(false); 
+        }
+    };
+    const debounceTimer = setTimeout(() => fetchProducts(), 300);
+    return () => clearTimeout(debounceTimer);
+}, [productSearch]);
 
     useEffect(() => { if (selectedProduct) { setAddQuantity(1); setAddDiscount(0); setAddTax(0); setAddVat(0); } }, [selectedProduct]);
 

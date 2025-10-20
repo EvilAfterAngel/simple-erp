@@ -43,7 +43,7 @@ export const formatDate = (dateString: string | null | undefined, p0: boolean): 
     });
 };
 
-export const formatDateTime = (dateString: string | null | undefined): string => {
+export const formatDateTime = (dateString: string | null | undefined, p0?: boolean): string => {
     if (!dateString) return 'N/A';
 
     const date = new Date(dateString);

@@ -9,7 +9,7 @@ import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationLink, PaginationNext } from "@/components/ui/pagination";
 import { CentralCashDeposit } from '../types/cctypes';
 import { getCentralCashDeposits } from '../actions/ccactions';
-import { formatCurrency, formatDate } from '@/lib/utils/utils';
+import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
 
 
 export default function DepositsList() {
@@ -137,7 +137,7 @@ export default function DepositsList() {
                         {(currentPage - 1) * itemsPerPage + index + 1}
                       </TableCell>
                       <TableCell className="font-medium">{deposit.central_cash_name}</TableCell>
-                      <TableCell>{formatDate(deposit.date)}</TableCell>
+                      <TableCell>{formatDateTime(deposit.date)}</TableCell>
                       <TableCell>{deposit.user_email}</TableCell>
                       <TableCell>{deposit.notes || 'N/A'}</TableCell>
                       <TableCell className="text-right">{formatCurrency(deposit.amount)}</TableCell>

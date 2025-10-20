@@ -70,9 +70,9 @@ export interface StockTransfer {
 }
 
 export interface StockTransferCreateDto {
-  product: number;
-  from_warehouse: number;
-  to_warehouse: number;
+  product_id: number;
+  from_warehouse_id: number;
+  to_warehouse_id: number;
   quantity: number;
 }
 

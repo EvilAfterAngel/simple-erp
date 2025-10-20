@@ -44,7 +44,7 @@ const InvoiceList: React.FC = () => {
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
   const formatInvoiceDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString();
-};
+  };
 
   const fetchInvoices = useCallback(async (page: number, order: string, search: string) => {
     setIsLoading(true);
@@ -57,9 +57,7 @@ const InvoiceList: React.FC = () => {
       if (order) queryParams.ordering = order;
       if (search) queryParams.search = search;
 
-      console.log("fetchInvoices - queryParams:", queryParams);
       const response = await getInvoices(queryParams);
-      console.log("fetchInvoices - response:", response);
 
       if (Array.isArray(response.results)) {
         setInvoices(response.results);
@@ -71,7 +69,7 @@ const InvoiceList: React.FC = () => {
       }
     } catch (error) {
       console.error("fetchInvoices - Failed to fetch invoices:", error);
-      toast.error("Failed to fetch invoices");
+      toast.error(`Failed to fetch invoices: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
       setIsLoading(false);
     }
@@ -80,14 +78,14 @@ const InvoiceList: React.FC = () => {
   useEffect(() => {
     fetchInvoices(currentPage, ordering, debouncedSearchTerm);
   }, [currentPage, ordering, debouncedSearchTerm, fetchInvoices]);
-
+  
+  // When search or sort changes, go back to page 1
   useEffect(() => {
     if (currentPage !== 1) {
       setCurrentPage(1);
-    } else {
-      fetchInvoices(1, ordering, debouncedSearchTerm);
     }
-  }, [ordering, debouncedSearchTerm, fetchInvoices]);
+  }, [debouncedSearchTerm, ordering]);
+
 
   const toggleSortOrder = (field: string) => {
     let newOrdering = ordering === field ? `-${field}` : field;
@@ -103,6 +101,7 @@ const InvoiceList: React.FC = () => {
       if (invoices.length === 1 && currentPage > 1) {
         setCurrentPage(currentPage - 1);
       } else {
+        // Refetch current page data
         fetchInvoices(currentPage, ordering, debouncedSearchTerm);
       }
     } catch (error: any) {
@@ -116,22 +115,61 @@ const InvoiceList: React.FC = () => {
   const handlePrintInvoice = (id: number) => {
     setPrintingInvoiceId(id);
   };
+  
+  // --- START: New Pagination Logic from Categories ---
 
-  const getPageNumbers = () => {
-    const pages = [];
+  const generatePageNumbers = () => {
+    const pages: (number | string)[] = [];
     const maxVisiblePages = 5;
-    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
-    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
-    
-    if (endPage - startPage + 1 < maxVisiblePages) {
-      startPage = Math.max(1, endPage - maxVisiblePages + 1);
-    }
-    
-    for (let i = startPage; i <= endPage; i++) {
-      pages.push(i);
+
+    if (totalPages <= maxVisiblePages) {
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      pages.push(1);
+      let start = Math.max(2, currentPage - 1);
+      let end = Math.min(totalPages - 1, currentPage + 1);
+      if (currentPage <= 2) {
+        end = 4;
+      }
+      if (currentPage >= totalPages - 1) {
+        start = totalPages - 3;
+      }
+      if (start > 2) {
+        pages.push('...');
+      }
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+      if (end < totalPages - 1) {
+        pages.push('...');
+      }
+      if (totalPages > 1) {
+        pages.push(totalPages);
+      }
     }
     return pages;
   };
+
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+        setCurrentPage(prev => prev - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+      if (currentPage < totalPages) {
+          setCurrentPage(prev => prev + 1);
+      }
+  };
+
+  const handlePageClick = (page: number) => {
+      setCurrentPage(page);
+  };
+
+  // --- END: New Pagination Logic ---
+
 
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
 
@@ -158,7 +196,7 @@ const InvoiceList: React.FC = () => {
       <Card className="bg-card text-card-foreground shadow-sm border rounded-lg overflow-hidden">
         <CardHeader>
           <div className="flex justify-between items-center">
-            <CardTitle>Invoice List</CardTitle>
+            <CardTitle>Invoice List ({totalCount})</CardTitle>
           </div>
         </CardHeader>
         <div className="px-6 pb-4">
@@ -215,7 +253,13 @@ const InvoiceList: React.FC = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {invoices.length > 0 ? (
+                {isLoading ? (
+                   <TableRow>
+                      <TableCell colSpan={8} className="text-center py-8">
+                        Loading invoices...
+                      </TableCell>
+                    </TableRow>
+                ) : invoices.length > 0 ? (
                   invoices.map((invoice, index) => {
                     const dueAmount = parseFloat(invoice.due_amount);
                     const totalAmount = parseFloat(invoice.total_amount);
@@ -344,38 +388,30 @@ const InvoiceList: React.FC = () => {
             <Pagination>
               <PaginationContent>
                 <PaginationItem>
-                  <PaginationPrevious 
-                    href="#" 
-                    onClick={(e) => { 
-                      e.preventDefault(); 
-                      if (currentPage > 1) setCurrentPage(currentPage - 1);
-                    }}
-                    aria-disabled={currentPage === 1} 
+                  <PaginationPrevious
+                    href="#"
+                    onClick={(e) => { e.preventDefault(); handlePreviousPage(); }}
+                    aria-disabled={currentPage === 1}
                     className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
                   />
                 </PaginationItem>
-                {getPageNumbers().map((pageNum) => (
-                  <PaginationItem key={pageNum}>
-                    <PaginationLink 
-                      href="#" 
-                      isActive={currentPage === pageNum} 
-                      onClick={(e) => { 
-                        e.preventDefault(); 
-                        setCurrentPage(pageNum); 
-                      }}
-                    >
-                      {pageNum}
-                    </PaginationLink>
+                {/* Updated rendering logic to handle '...' */}
+                {generatePageNumbers().map((page, index) => (
+                  <PaginationItem key={index}>
+                    {page === '...' ? (
+                      <span className="px-4 py-2">...</span>
+                    ) : (
+                      <PaginationLink href="#" isActive={currentPage === page} onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}>
+                        {page}
+                      </PaginationLink>
+                    )}
                   </PaginationItem>
                 ))}
                 <PaginationItem>
-                  <PaginationNext 
-                    href="#" 
-                    onClick={(e) => { 
-                      e.preventDefault(); 
-                      if (currentPage < totalPages) setCurrentPage(currentPage + 1);
-                    }}
-                    aria-disabled={currentPage === totalPages} 
+                  <PaginationNext
+                    href="#"
+                    onClick={(e) => { e.preventDefault(); handleNextPage(); }}
+                    aria-disabled={currentPage === totalPages}
                     className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
                   />
                 </PaginationItem>

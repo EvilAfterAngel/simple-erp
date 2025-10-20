@@ -3,13 +3,13 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { useEffect, useState, useCallback } from 'react'; // Import useCallback
+import { useEffect, useState, useCallback } from 'react';
 import { getPettyCashAccountWithExpensesById } from '@/app/pos/branchexpense/actions/branchexpense';
 import { PettyCashAccountWithExpenses } from '@/app/pos/branchexpense/types/branchexpenseTypes';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, PlusCircle } from 'lucide-react'; // Import PlusCircle
+import { ArrowLeft, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils/utils";
@@ -21,7 +21,7 @@ export default function PettyCashExpenseListPage() {
   const [pettyCashAccount, setPettyCashAccount] = useState<PettyCashAccountWithExpenses | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isFormOpen, setIsFormOpen] = useState(false); // State to manage the form dialog
+  const [isFormOpen, setIsFormOpen] = useState(false);
 
   const fetchAccountAndExpenses = useCallback(async () => {
     setIsLoading(true);
@@ -54,7 +54,6 @@ export default function PettyCashExpenseListPage() {
     fetchAccountAndExpenses();
   }, [fetchAccountAndExpenses]);
 
-  // Handle successful creation by re-fetching data
   const handleExpenseCreated = () => {
     setIsFormOpen(false);
     fetchAccountAndExpenses();
@@ -78,7 +77,6 @@ export default function PettyCashExpenseListPage() {
   };
 
   if (isLoading || !id) {
-    // ... (Skeleton/Loading state remains the same)
     return (
       <div className="w-full max-w-7xl mx-auto p-4 bg-background text-foreground">
         <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
@@ -109,7 +107,6 @@ export default function PettyCashExpenseListPage() {
   }
   
   if (error || !pettyCashAccount) {
-    // ... (Error state remains the same)
     return (
         <div className="w-full max-w-7xl mx-auto p-4 bg-background text-foreground">
         <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">

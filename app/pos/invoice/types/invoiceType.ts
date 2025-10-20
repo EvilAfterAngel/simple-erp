@@ -152,3 +152,18 @@ export interface InvoiceListFilters {
   page?: number;
   page_size?: number;
 }
+
+export type CreateInvoiceItemSubPayload = {
+    product_id: number;
+    quantity: number;
+    discount?: string;
+    tax?: string;
+    vat?: string;
+}
+
+export type CreateInvoiceWithItemsPayload = {
+    customer_id: number;
+    branch_id: number;
+    notes?: string;
+    items: CreateInvoiceItemSubPayload[];
+}

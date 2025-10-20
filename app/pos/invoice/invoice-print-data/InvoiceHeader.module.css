@@ -1,0 +1,67 @@
+/* src/components/invoice/invoice-print-data/InvoiceHeader.module.css */
+.headerGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  padding-bottom: 20px;
+  border-bottom: 2px solid #000;
+  margin-bottom: 20px;
+}
+
+.leftColumn {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.rightColumn {
+  display: flex;
+  flex-direction: column;
+}
+
+.companyLogo {
+  max-width: 250px;
+  height: auto;
+  margin-bottom: 20px;
+}
+
+.customerDetails .detailItem {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  margin-bottom: 5px;
+}
+
+.customerDetails .detailItem label {
+  font-weight: bold;
+}
+
+.companyDetails {
+  text-align: right;
+  margin-bottom: 20px;
+}
+.companyDetails p {
+  margin: 2px 0;
+}
+
+.invoiceTitle {
+  font-size: 24pt;
+  font-weight: bold;
+  text-align: center;
+  margin: 10px 0 20px 0;
+  text-decoration: underline;
+  text-underline-offset: 8px;
+  letter-spacing: 3px;
+}
+
+.invoiceMeta .metaItem {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  margin-bottom: 5px;
+}
+
+.invoiceMeta .metaItem label {
+  font-weight: 500;
+}
+.invoiceMeta .metaItem span {
+  font-weight: bold;
+}

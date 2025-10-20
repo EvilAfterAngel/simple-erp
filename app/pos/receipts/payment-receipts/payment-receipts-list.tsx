@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
+import { ArrowUpDown, Search } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -11,31 +11,24 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { useRouter } from 'next/navigation';
 import { useDebounce } from 'use-debounce';
 import { toast } from "sonner";
-
-// Import your actions and types
 import { getPaymentReceipts } from './actions/paymentreceiptsactions';
 import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
 import { PaymentReceipt, PaymentReceiptListQueryParams } from './types/paymentreceiptstypes';
 import { MinimalCustomer } from '../../invoice/types/invoiceType';
 
-const ITEMS_PER_PAGE = 10; // Define items per page
+const ITEMS_PER_PAGE = 10;
 
 export default function PaymentReceipts() {
   const router = useRouter();
-  
-  // --- REFACTORED STATE MANAGEMENT ---
   const [receipts, setReceipts] = useState<PaymentReceipt[]>([]);
   const [loading, setLoading] = useState(true);
-  
-  // --- NEW STATE FOR PAGINATION, SEARCH, AND SORTING ---
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-  const [ordering, setOrdering] = useState<string>('-issued_at'); // Default sort
+  const [ordering, setOrdering] = useState<string>('-issued_at');
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
-  // --- REFACTORED DATA FETCHING FUNCTION ---
   const fetchReceipts = useCallback(async (page: number, order: string, search: string) => {
     setLoading(true);
     try {
@@ -44,7 +37,7 @@ export default function PaymentReceipts() {
         page_size: ITEMS_PER_PAGE,
       };
 
-      if (order) queryParams.ordering = order as any; // Cast to match type
+      if (order) queryParams.ordering = order as any;
       if (search) queryParams.search = search;
 
       const { results, count } = await getPaymentReceipts(queryParams);
@@ -60,48 +53,81 @@ export default function PaymentReceipts() {
     }
   }, []);
 
-  // --- NEW useEffect HOOKS FOR SERVER-SIDE OPERATIONS ---
   useEffect(() => {
     fetchReceipts(currentPage, ordering, debouncedSearchTerm);
   }, [currentPage, ordering, debouncedSearchTerm, fetchReceipts]);
 
-  // Reset to page 1 when search or sort changes
   useEffect(() => {
     if (currentPage !== 1) {
       setCurrentPage(1);
     }
   }, [debouncedSearchTerm, ordering]);
 
-  // --- NEW HELPER FUNCTIONS ---
   const toggleSort = (field: 'issued_at' | 'amount') => {
     const newOrdering = ordering === field ? `-${field}` : field;
     setOrdering(newOrdering);
   };
 
-  const getPageNumbers = () => {
-    const pages = [];
+  // --- START: New Pagination Logic ---
+  const generatePageNumbers = () => {
+    const pages: (number | string)[] = [];
     const maxVisiblePages = 5;
-    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
-    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
-    if (endPage - startPage + 1 < maxVisiblePages) {
-      startPage = Math.max(1, endPage - maxVisiblePages + 1);
-    }
-    for (let i = startPage; i <= endPage; i++) {
-      pages.push(i);
+
+    if (totalPages <= maxVisiblePages) {
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      pages.push(1);
+      let start = Math.max(2, currentPage - 1);
+      let end = Math.min(totalPages - 1, currentPage + 1);
+      if (currentPage <= 2) {
+        end = 4;
+      }
+      if (currentPage >= totalPages - 1) {
+        start = totalPages - 3;
+      }
+      if (start > 2) {
+        pages.push('...');
+      }
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+      if (end < totalPages - 1) {
+        pages.push('...');
+      }
+      if (totalPages > 1) {
+        pages.push(totalPages);
+      }
     }
     return pages;
   };
-  
-  // --- REMOVED client-side filtering and sorting logic ---
 
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+        setCurrentPage(prev => prev - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+      if (currentPage < totalPages) {
+          setCurrentPage(prev => prev + 1);
+      }
+  };
+
+  const handlePageClick = (page: number) => {
+      setCurrentPage(page);
+  };
+  // --- END: New Pagination Logic ---
+  
   const handleReceiptClick = (id: number) => {
     router.push(`/pos/receipts/payment-receipts/${id}`);
   };
 
-const getCustomerName = (customerData: string | MinimalCustomer) => {
-  const customerString = typeof customerData === 'string' ? customerData : customerData.customer_name; // Assuming 'customer_name' is a field on MinimalCustomer
-  return customerString.split(' (Balance:')[0];
-};
+  const getCustomerName = (customerData: string | MinimalCustomer) => {
+    const customerString = typeof customerData === 'string' ? customerData : customerData.customer_name;
+    return customerString.split(' (Balance:')[0];
+  };
 
   return (
     <div className="container mx-auto py-8">
@@ -122,8 +148,6 @@ const getCustomerName = (customerData: string | MinimalCustomer) => {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
-            {/* Note: The payment type filter was removed as it was client-side.
-                To re-add it, you would need to implement filtering on the backend. */}
           </div>
 
           <div className="rounded-md border">
@@ -179,8 +203,6 @@ const getCustomerName = (customerData: string | MinimalCustomer) => {
             </Table>
           </div>
         </CardContent>
-
-        {/* --- NEW PAGINATION UI --- */}
         {totalPages > 1 && (
           <CardFooter className="flex items-center justify-between border-t py-4">
             <div className="text-xs text-muted-foreground">
@@ -196,26 +218,27 @@ const getCustomerName = (customerData: string | MinimalCustomer) => {
                 <PaginationItem>
                   <PaginationPrevious
                     href="#"
-                    onClick={(e) => { e.preventDefault(); if (currentPage > 1) setCurrentPage(currentPage - 1); }}
+                    onClick={(e) => { e.preventDefault(); handlePreviousPage(); }}
                     aria-disabled={currentPage === 1}
                     className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
                   />
                 </PaginationItem>
-                {getPageNumbers().map((pageNum) => (
-                  <PaginationItem key={pageNum}>
-                    <PaginationLink
-                      href="#"
-                      isActive={currentPage === pageNum}
-                      onClick={(e) => { e.preventDefault(); setCurrentPage(pageNum); }}
-                    >
-                      {pageNum}
-                    </PaginationLink>
+                {/* Updated rendering logic to handle '...' */}
+                {generatePageNumbers().map((page, index) => (
+                  <PaginationItem key={index}>
+                    {page === '...' ? (
+                      <span className="px-4 py-2">...</span>
+                    ) : (
+                      <PaginationLink href="#" isActive={currentPage === page} onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}>
+                        {page}
+                      </PaginationLink>
+                    )}
                   </PaginationItem>
                 ))}
                 <PaginationItem>
                   <PaginationNext
                     href="#"
-                    onClick={(e) => { e.preventDefault(); if (currentPage < totalPages) setCurrentPage(currentPage + 1); }}
+                    onClick={(e) => { e.preventDefault(); handleNextPage(); }}
                     aria-disabled={currentPage === totalPages}
                     className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
                   />

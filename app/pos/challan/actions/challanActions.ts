@@ -141,6 +141,7 @@ import { getInvoiceById } from '@/app/pos/invoice/actions/invoiceactions';
 import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
 import { Organization } from '@/app/Settings/organization/types/organization';
 import { Invoice } from '@/app/pos/invoice/types/invoiceType';
+import { Customer } from '../../customers/types/customerTypes';
 
 
 export interface ChallanPrintData {
@@ -148,6 +149,7 @@ export interface ChallanPrintData {
   invoice: Invoice;
   challan: T.Challan;
   items: T.ChallanItem[];
+  customer: Customer;
 }
 
 export const prepareChallanPrintData = async (challanId: number): Promise<ChallanPrintData> => {

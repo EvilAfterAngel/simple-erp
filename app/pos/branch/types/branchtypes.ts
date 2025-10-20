@@ -15,6 +15,16 @@ export interface Branch {
   is_active: boolean;
 }
 
+export const branchPayloadSchema = z.object({
+    name: z.string().min(1, { message: "Branch name is required." }),
+    address: z.string().min(1, { message: "Branch address is required." }),
+    phone_number: z.string().min(1, { message: "Phone number is required." }),
+    warehouse: z.number().min(1, { message: "You must select a warehouse." }),
+    is_active: z.boolean().optional()
+});
+
+export type BranchPayload = z.infer<typeof branchPayloadSchema>;
+
 export const branchSchema = z.object({
     name: z.string().min(1, { message: "Branch name is required." }),
     address: z.string().min(1, { message: "Branch address is required." }),

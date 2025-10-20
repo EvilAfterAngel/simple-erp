@@ -48,7 +48,13 @@ const paginatedInvoiceSchema = z.object({
         notes: z.string().optional(),
     })),
 });
-
+const createInvoiceItemSubSchema = z.object({
+  product_id: z.number().int().positive(),
+  quantity: z.number().int().positive(),
+  discount: z.string().optional(), // DRF DecimalField expects a string
+  tax: z.string().optional(),
+  vat: z.string().optional(),
+});
 export interface InvoicePrintData {
   company: {
     name: string;
@@ -219,6 +225,7 @@ const createInvoiceSchema = z.object({
   customer_id: z.number().int().positive(),
   branch_id: z.number().int().positive(),
   notes: z.string().optional(),
+  items: z.array(createInvoiceItemSubSchema).min(1, 'At least one item is required.'),
 });
 
 const invoiceItemSchema = z.object({
@@ -276,7 +283,8 @@ export const getInvoiceById = async (id: number): Promise<T.Invoice> => {
     }
 };
 
-export const createInvoice = async (data: T.CreateInvoicePayload): Promise<T.Invoice> => {
+export const createInvoice = async (data: T.CreateInvoiceWithItemsPayload): Promise<T.Invoice> => {
+  // The schema now validates the entire payload, including items.
   const validatedData = createInvoiceSchema.parse(data);
   const response = await apiFetch(invoicesEndpoint, {
     method: 'POST',
@@ -348,7 +356,11 @@ export const createInvoicePayment = async (data: T.CreateInvoicePaymentPayload) 
 
 export const getInvoiceItemsByInvoice = async (invoiceId: number): Promise<T.InvoiceItem[]> => {
   const params = new URLSearchParams({ invoice: invoiceId.toString() });
-  return fetchAllData<T.InvoiceItem>(invoiceItemsEndpoint, params);
+  
+  // CHANGE THIS LINE:
+  // FROM: return fetchAllData<InvoiceItem>(invoiceItemsEndpoint, params);
+  // TO a call to our new, correct function:
+  return fetchAllPaginatedResults<T.InvoiceItem>(invoiceItemsEndpoint, params);
 };
 
 export const getPaymentTypes = async (): Promise<T.PaymentType[]> => {
@@ -369,4 +381,40 @@ export const getCashAccounts = async (branchId?: number): Promise<T.CashAccount[
         params.append('branch', branchId.toString());
     }
     return fetchAllData<T.CashAccount>('transactions/cash-accounts/', params);
+}
+
+export async function fetchAllPaginatedResults<T>(
+    baseUrl: string,
+    initialParams?: URLSearchParams
+): Promise<T[]> {
+    let allResults: T[] = [];
+    let nextUrl: string | null = baseUrl + (initialParams ? `?${initialParams.toString()}` : '');
+
+    while (nextUrl) {
+        try {
+            // apiFetch expects a relative URL, so we handle the full URL from the 'next' link
+            const urlToFetch = nextUrl.startsWith(API_BASE_URL)
+                ? nextUrl.replace(API_BASE_URL, '')
+                : nextUrl;
+
+            const response = await apiFetch(urlToFetch);
+            const data = await response.json();
+
+            if (data && Array.isArray(data.results)) {
+                allResults = allResults.concat(data.results as T[]);
+            } else {
+                console.warn("Unexpected API response format for pagination:", data);
+                break; // Exit loop if the response format is wrong
+            }
+            
+            // Move to the next page, or stop if there isn't one
+            nextUrl = data.next;
+
+        } catch (error) {
+            console.error(`Error fetching paginated data from ${nextUrl}:`, error);
+            throw error; // Re-throw the error to be caught by the calling component
+        }
+    }
+
+    return allResults;
 }

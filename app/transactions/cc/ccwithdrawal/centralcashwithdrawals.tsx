@@ -10,7 +10,7 @@ import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationLink, PaginationNext } from "@/components/ui/pagination";
 import { CentralCashWithdrawal } from '../types/cctypes';
 import { getCentralCashWithdrawals } from '../actions/ccactions';
-import { formatCurrency, formatDate } from '@/lib/utils/utils';
+import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
 
 export default function WithdrawalsList() {
   const [currentPage, setCurrentPage] = useState(1);
@@ -140,7 +140,7 @@ export default function WithdrawalsList() {
                         {(currentPage - 1) * itemsPerPage + index + 1}
                       </TableCell>
                       <TableCell className="font-medium">{withdrawal.central_cash_name}</TableCell>
-                      <TableCell>{formatDate(withdrawal.date)}</TableCell>
+                      <TableCell>{formatDateTime(withdrawal.date)}</TableCell>
                       <TableCell>{withdrawal.user_email}</TableCell>
                       <TableCell>{withdrawal.notes || 'N/A'}</TableCell>
                       <TableCell className="text-right">{formatCurrency(withdrawal.amount)}</TableCell>

@@ -96,10 +96,17 @@ async function deleteItem(endpoint: string, id: number, path: string): Promise<v
     revalidatePath(path);
 }
 
+const purchaseReturnDetailSchema = z.object({
+  product: z.number().int().positive(),
+  quantity: z.number().int().positive(),
+  reason: z.string().min(1),
+});
 
+// Step 2: Update the main creation schema to include an array of detail items.
 const purchaseReturnCreateSchema = z.object({
     purchase_order: z.number().int().positive(),
     notes: z.string().optional(),
+    details: z.array(purchaseReturnDetailSchema).min(1, "At least one item must be included in the return."),
 });
 export type PurchaseReturnCreatePayload = z.infer<typeof purchaseReturnCreateSchema>;
 
@@ -115,13 +122,16 @@ const directRefundSchema = z.object({
     notes: z.string().optional(),
     bank_account_id: z.number().int().positive().optional().nullable(),
     mfs_account_id: z.number().int().positive().optional().nullable(),
+    // --- NEW: Add central_cash_account_id ---
+    cash_account_id: z.number().int().positive().optional().nullable(),
+    central_cash_account_id: z.number().int().positive().optional().nullable(),
 }).refine(data => {
-    // This validation ensures that exactly one account ID is provided.
-    const accountIds = [data.bank_account_id, data.mfs_account_id];
+    // --- UPDATED: Refine logic to check all four account types ---
+    const accountIds = [data.bank_account_id, data.mfs_account_id, data.cash_account_id, data.central_cash_account_id];
     return accountIds.filter(id => id != null).length === 1;
 }, {
-    message: "You must provide exactly one account (Bank or MFS) for the refund.",
-    path: ["bank_account_id"],
+    message: "You must provide exactly one account (Bank, MFS, Branch Cash or Central Cash) for the refund.",
+    path: ["bank_account_id"], // Error can be attached to any field, this is fine.
 });
 
 export type DirectRefundPayload = z.infer<typeof directRefundSchema>;

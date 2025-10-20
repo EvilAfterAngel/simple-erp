@@ -21,13 +21,10 @@ async function handleApiError(response: Response): Promise<never> {
         } else {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
         }
-
-        // Log the full error to the server (use a proper logging library in a real app)
         console.error("API Error:", response.status, errorMessage, errorData);
 
         switch (response.status) {
             case 401:
-                // Redirect to login (adjust URL as needed)
                 window.location.href = "/login";
                 throw new Error("Authentication required. Redirecting to login.");
             case 403:
@@ -40,7 +37,6 @@ async function handleApiError(response: Response): Promise<never> {
                 throw new Error(errorMessage);
         }
     } catch (e) {
-        // Fallback if the error response is not JSON
         console.error("Non-JSON API Error:", response.status, response.statusText);
         throw new Error(errorMessage);
     }
@@ -73,7 +69,7 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
 async function fetchPaginatedData<T>(
   endpoint: string,
   params?: URLSearchParams
-): Promise<T.PaginatedResponse<T>> { // Use T.PaginatedResponse
+): Promise<T.PaginatedResponse<T>> {
   const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
   return response.json();
 }
@@ -86,7 +82,6 @@ async function fetchAllData<T>(endpoint: string, params?: URLSearchParams): Prom
 }
 
 async function fetchItemById<T>(endpoint: string, id: number): Promise<T> {
-  // Use the helper to guarantee the base endpoint has a slash
   const formattedEndpoint = ensureTrailingSlash(endpoint);
   const response = await apiFetch(`${formattedEndpoint}${id}/`);
   return response.json();
@@ -112,7 +107,6 @@ async function updateItem<Payload, Response>(
   path: string
 ): Promise<Response> {
   const validatedData = schema.parse(data);
-  // Use the helper here as well
   const formattedEndpoint = ensureTrailingSlash(endpoint);
   const response = await apiFetch(`${formattedEndpoint}${id}/`, {
     method: 'PATCH',
@@ -124,14 +118,11 @@ async function updateItem<Payload, Response>(
 }
 
 async function deleteItem(endpoint: string, id: number, path: string): Promise<void> {
-  // And here
   const formattedEndpoint = ensureTrailingSlash(endpoint);
   await apiFetch(`${formattedEndpoint}${id}/`, { method: 'DELETE' });
   revalidatePath(path);
 }
 
-
-// Petty Cash Expense Actions
 const pettyCashExpenseSchema = z.object({
   name: z.string().min(1),
   petty_cash_account: z.number().int().positive(), 

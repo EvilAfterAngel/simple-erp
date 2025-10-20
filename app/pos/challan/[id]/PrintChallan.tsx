@@ -4,28 +4,14 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import styles from "./PrintChallan.module.css";
 import { Button } from "@/components/ui/button";
-import { Printer, X, PhoneCall, MapPinCheck, Building2 } from "lucide-react";
-import { API_BASE_URL } from "@/config/defaults";
+import { Printer, X} from "lucide-react";
 
 // --- IMPORT THE NEW SERVER ACTION AND ITS TYPE ---
 import { prepareChallanPrintData, ChallanPrintData } from "../actions/challanActions";
+import ChallanHeader from "./challan-print-data/ChallanHeader";
+import ChallanItemsTable from "./challan-print-data/Challan.itemsTable";
+import PageFooter from "./challan-print-data/Page.footer";
 
-// Utility to format date strings (can be moved to a utils file)
-const formatDate = (dateString: string | null | undefined): string => {
-  if (!dateString) return "N/A";
-  try {
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  } catch (error) {
-    return dateString; // Return original string if parsing fails
-  }
-};
-
-// --- React Component ---
 
 interface PrintChallanProps {
   params: { challanId: string };
@@ -47,7 +33,6 @@ const PrintChallan: React.FC<PrintChallanProps> = ({ params, onClose }) => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        // --- USE THE SERVER ACTION INSTEAD OF DIRECT FETCH ---
         const response = await prepareChallanPrintData(parseInt(challanId));
         setData(response);
       } catch (err: any) {
@@ -93,163 +78,20 @@ const PrintChallan: React.FC<PrintChallanProps> = ({ params, onClose }) => {
           </Button>
         </div>
       </header>
-
-      {/* --- A4 Page for both Screen and Print --- */}
       <div className={styles.a4Page}>
         {loading && <p className="text-center">Loading Challan Data...</p>}
         {error && <p className="text-center text-red-600">Error: {error}</p>}
 
         {data && (
           <div className={styles.invoiceWrapper}>
-            {(() => {
-              const { company, invoice, challan, items } = data;
-              // Use API_BASE_URL to construct the full logo URL if the path is relative
-              const logoUrl = company.logo
-                ? company.logo.startsWith('http') ? company.logo : `${API_BASE_URL}${company.logo}`
-                : null;
+            <div className={styles.mainContent}>
+              <ChallanHeader data={data} />
+              <ChallanItemsTable items={data.items} />
+            </div>
 
-              return (
-                <>
-                  <div className={styles.mainContent}>
-                    {/* Header */}
-                    <header className={styles.header}>
-                      {logoUrl && (
-                        <div className={styles.logoContainer}>
-                          <img
-                            src={logoUrl}
-                            alt={`${company.name} Logo`}
-                            className={styles.companyLogo}
-                          />
-                        </div>
-                      )}
-                      <div className={styles.companyDetails}>
-                        <div className={styles.companyNameGroup}>
-                          <Building2 size={20} className={styles.icon} />
-                          <div>
-                            <h1 className={styles.companyNameText}>
-                              {company.name}
-                            </h1>
-                          </div>
-                        </div>
-                        <div className={styles.companyDetailGroup}>
-                          <PhoneCall size={16} className={styles.icon} />
-                          <p className={styles.companyDetailText}>
-                            <span>{invoice.branch.phone_number}</span>
-                          </p>
-                        </div>
-                        <div className={styles.companyDetailGroup}>
-                          <MapPinCheck size={16} className={styles.icon} />
-                          <p className={styles.companyDetailText}>
-                            <span>{invoice.branch.address}</span>
-                          </p>
-                        </div>
-                      </div>
-                    </header>
-
-                    {/* Title */}
-                    <h2 className={styles.title}>DELIVERY CHALLAN</h2>
-
-                    {/* --- Bill to & Details Grid --- */}
-                    <div className={styles.invoiceMetaGrid}>
-                      <div className={styles.customerdetailSection}>
-                        <div className={styles.customerdetailItem}>
-                          <label>Client Name:</label>
-                          <span>{invoice.customer.customer_name}</span>
-                        </div>
-                        <div className={styles.customerdetailItem}>
-                          <label>Phone No:</label>
-                          <span>{invoice.customer.phone_number1}</span>
-                        </div>
-                        <div className={styles.customerdetailItem}>
-                          <label>Address:</label>
-                          <span>{invoice.customer.address}</span>
-                        </div>
-                      </div>
-
-                      <div className={styles.invoicedetailSection}>
-                        <div className={styles.invoicedetailItem}>
-                          <label>Challan No:</label>
-                          <span>CH-{challan.id}</span>
-                        </div>
-                        <div className={styles.invoicedetailItem}>
-                          <label>Invoice No:</label>
-                          <span>{invoice.invoice_number}</span>
-                        </div>
-                        <div className={styles.invoicedetailItem}>
-                          <label>Delivery Date:</label>
-                          <span>{formatDate(challan.delivery_date)}</span>
-                        </div>
-                        <div className={styles.invoicedetailItem}>
-                          <label>Prepared By:</label>
-                          <span>{invoice.created_by.full_name}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Items Table */}
-                    <table className={styles.itemsTable}>
-                      <thead>
-                        <tr>
-                          <th>SL#</th>
-                          <th>SKU</th>
-                          <th>Item Details</th>
-                          <th className={styles.textRight}>Quantity</th>
-                          <th>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {items.map((item, index) => (
-                          <tr key={item.id}>
-                            <td>{index + 1}</td>
-                            <td>{item.product_sku}</td>
-                            <td>{item.product_name}</td>
-                            <td className={styles.textRight}>
-                              {item.quantity}
-                            </td>
-                            <td>{item.status_display}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-
-                     {/* Terms & Conditions Section */}
-                     <div className={styles.commentsSection}>
-                      <h3 className={styles.commentsTitle}>Terms & Conditions:</h3>
-                      <div className={styles.commentsBox}>
-                        <p>
-                          Please check all items upon delivery. Goods received in good condition are not returnable. Any discrepancies must be reported within 24 hours.
-                          {invoice.description && <><br/><br/><strong>Notes:</strong> {invoice.description}</>}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Print Footer with Signatures */}
-                  <div className={styles.printFooter}>
-                    <div className={styles.signatures}>
-                      <div className={styles.signatureBox}>
-                        <div className={styles.signatureLine}></div>
-                        <div className={styles.signatureTitle}>
-                          Support Consultant Signature
-                        </div>
-                      </div>
-                      <div className={styles.signatureBox}>
-                        <div className={styles.signatureLine}></div>
-                        <div className={styles.signatureTitle}>
-                          Authorized Signature
-                        </div>
-                      </div>
-                      <div className={styles.signatureBox}>
-                        <div className={styles.signatureLine}></div>
-                        <div className={styles.signatureTitle}>
-                          Client Signature
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </>
-              );
-            })()}
+            <div className={styles.footerWrapper}>
+              <PageFooter />
+            </div>
           </div>
         )}
       </div>

@@ -19,15 +19,13 @@ import { cn } from '@/lib/utils';
 import { createPettyCashExpense, PettyCashExpensePayload } from '@/app/pos/branchexpense/actions/branchexpense';
 import { toast } from 'sonner';
 
-// Define the form schema (matches the payload required by the action)
 const formSchema = z.object({
   name: z.string().min(3, { message: "Name must be at least 3 characters." }),
   amount: z.string().refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, {
     message: "Amount must be a positive number.",
   }),
-  // FIX: Use invalid_type_error instead of required_error for z.date()
   date: z.date({
-    invalid_type_error: "A date is required.", 
+    required_error: "A date is required.",
   }),
   notes: z.string().nullable().optional(),
 });
@@ -64,7 +62,6 @@ export default function PettyCashExpenseFormDialog({
   const onSubmit = async (values: ExpenseFormValues) => {
     setIsSubmitting(true);
     
-    // Construct the payload for the API action
     const payload: PettyCashExpensePayload = {
       name: values.name,
       petty_cash_account: pettyCashAccountId, 
@@ -77,7 +74,7 @@ export default function PettyCashExpenseFormDialog({
       await createPettyCashExpense(payload);
       toast.success("Petty Cash Expense recorded successfully.");
       form.reset();
-      onSuccess(); // Trigger parent component to re-fetch data
+      onSuccess();
     } catch (error: any) {
       console.error("Expense creation error:", error);
       toast.error(`Failed to record expense: ${error.message || "An unknown error occurred."}`);

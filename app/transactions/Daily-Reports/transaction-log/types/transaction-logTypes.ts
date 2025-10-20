@@ -61,7 +61,8 @@ export const sourceObjectSchema = z.object({
   amount: z.string(),
   payment_type: z.number(),
   payment_date: z.string(),
-  invoice: z.number(),
+  invoice: z.number().optional(),
+  purchase_order: z.number().optional(),
 });
 
 // Consolidated transactionApiSchema with all properties

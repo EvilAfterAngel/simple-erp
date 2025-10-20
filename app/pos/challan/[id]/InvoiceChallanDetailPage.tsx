@@ -136,7 +136,7 @@ const ChallanDetailPage = ({ challanId }: ChallanDetailPageProps) => {
                 <CardHeader>
                     <CardTitle>Challan #CH-{challan.id}</CardTitle>
                     <CardDescription>
-                        Delivery details for Invoice <Link href={`/pos/invoices/${challan.invoice}`} className="text-blue-600 hover:underline">#INV-{challan.invoice}</Link>
+                        Delivery details for Invoice <Link href={`/pos/invoice/${challan.invoice}`} className="text-blue-600 hover:underline">#INV-{challan.invoice}</Link>
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

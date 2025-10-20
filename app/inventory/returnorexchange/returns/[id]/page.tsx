@@ -1,4 +1,3 @@
-//app\inventory\returnorexchange\returns\[id]\page.tsx
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
@@ -10,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast, Toaster } from "sonner";
-import { approvePurchaseReturn, getPurchaseReturn, processDirectRefund, DirectRefundPayload } from "../../actions/PRactions";
+import { getPurchaseReturn, processDirectRefund, DirectRefundPayload } from "../../actions/PRactions";
 import { formatCurrency } from "@/lib/utils/utils";
 import DirectRefundModal from "../../components/returns/DirectRefundModal";
 import PurchaseExchangeCreate from "../../components/exchanges/page";
@@ -72,22 +71,8 @@ export default function PurchaseReturnDetailsPage() {
     }, 1500);
   };
 
-  const handleApproveClaim = async () => {
-    if (!pr || pr.status !== "pending_claim") return;
-    setIsActionLoading(true);
-    try {
-      await approvePurchaseReturn(pr.id);
-      toast.success("Supplier Credit issued successfully!");
-      fetchDetails();
-    } catch (err: any) {
-      toast.error(`Failed to approve claim: ${err.message}`);
-    } finally {
-      setIsActionLoading(false);
-    }
-  };
-
   const handleProcessRefund = async (payload: DirectRefundPayload) => {
-    if (!pr) return;
+    if (!pr) return false;
     setIsActionLoading(true);
     try {
         await processDirectRefund(pr.id, payload);
@@ -152,10 +137,7 @@ export default function PurchaseReturnDetailsPage() {
                 <CardContent className="flex flex-col gap-2">
                   {pr.status === 'pending_claim' && (
                     <>
-                      <Button onClick={handleApproveClaim} disabled={isActionLoading} variant="outline">
-                        {isActionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-2 h-4 w-4" />}
-                        Approve as Supplier Credit
-                      </Button>
+                      {/* "Approve as Supplier Credit" button has been removed */}
                       <DirectRefundModal 
                         purchaseReturn={pr}
                         onProcessRefund={handleProcessRefund}

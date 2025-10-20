@@ -3,15 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import {
-    Stock,
-    StockCreateDto,
-    StockUpdateDto,
-    PaginatedResponse,
-    StockTransfer,
-    StockTransferCreateDto,
-    StockTransferUpdateDto
-} from '@/app/inventory/stock/types/stock';
+import { Stock,StockCreateDto,StockUpdateDto,PaginatedResponse,StockTransfer,StockTransferCreateDto,StockTransferUpdateDto } from '@/app/inventory/stock/types/stock';
 
 async function handleApiError(response: Response): Promise<never> {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
@@ -52,8 +44,16 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
     return response;
 }
 
-export const getStocks = async (params?: URLSearchParams): Promise<PaginatedResponse<Stock>> => {
-    const response = await apiFetch(`inventory/stock/${params ? `?${params.toString()}` : ''}`);
+export const getStocks = async (params?: Record<string, string>): Promise<PaginatedResponse<Stock>> => {
+    let url = 'inventory/stock/';
+    if (params) {
+        const query = new URLSearchParams(params).toString();
+        if (query) {
+            url += `?${query}`;
+        }
+    }
+        
+    const response = await apiFetch(url);
     return response.json();
 };
 
@@ -86,11 +86,14 @@ export const deleteStock = async (id: number): Promise<void> => {
     revalidatePath('/inventory');
 };
 
-// Stock Transfer API Functions
 const STOCK_TRANSFER_ENDPOINT = 'inventory/stock-transfers/';
 
 export const getStockTransfers = async (params?: URLSearchParams): Promise<PaginatedResponse<StockTransfer>> => {
-    const response = await apiFetch(`${STOCK_TRANSFER_ENDPOINT}${params ? `?${params.toString()}` : ''}`);
+    let url = STOCK_TRANSFER_ENDPOINT;
+    if (params && params.toString()) {
+        url += `?${params.toString()}`;
+    }
+    const response = await apiFetch(url);
     return response.json();
 };
 
@@ -113,12 +116,12 @@ export const updateStockTransfer = async (id: number, data: StockTransferUpdateD
         method: 'PATCH',
         body: JSON.stringify(data)
     });
-    revalidatePath('/inventory/stock-transfers'); // Adjust path as needed
-    revalidatePath(`/inventory/stock-transfers/${id}`); // Adjust path as needed
+    revalidatePath('/inventory/stock-transfers');
+    revalidatePath(`/inventory/stock-transfers/${id}`);
     return response.json();
 };
 
 export const deleteStockTransfer = async (id: number): Promise<void> => {
     await apiFetch(`${STOCK_TRANSFER_ENDPOINT}${id}/`, { method: 'DELETE' });
-    revalidatePath('/inventory/stock-transfers'); // Adjust path as needed
+    revalidatePath('/inventory/stock-transfers');
 };

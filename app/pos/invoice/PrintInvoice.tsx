@@ -1,16 +1,22 @@
+// src/components/invoice/PrintInvoice.tsx
+
 "use client";
 
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import styles from "./PrintInvoice.module.css";
 import { Button } from "@/components/ui/button";
-import { Printer, X, PhoneCall, MapPinCheck, Building2 } from "lucide-react";
+import { Printer, X } from "lucide-react";
 import {
   prepareInvoicePrintData,
   InvoicePrintData,
 } from "./actions/invoiceactions";
-import { API_MEDIA_URL } from "@/config/defaults"; 
-import { formatCurrency } from "@/lib/utils/utils";
+
+// Import the new modular components
+import InvoiceHeader from "./invoice-print-data/InvoiceHeader";
+import InvoiceItemsTable from "./invoice-print-data/Invoice.itemsTable";
+import InvoiceSummary from "./invoice-print-data/Invoice.summary";
+import PageFooter from "./invoice-print-data/Page.footer";
 
 interface PrintInvoiceProps {
   params: { invoiceId: string };
@@ -23,20 +29,6 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState(false);
-
-  // Add the date formatter function
-  const formatInvoiceDate = (dateString: string): string => {
-    try {
-      const date = new Date(dateString);
-      return date.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric'
-      });
-    } catch (error) {
-      return dateString;
-    }
-  };
 
   useEffect(() => {
     setIsMounted(true);
@@ -95,207 +87,15 @@ const PrintInvoice: React.FC<PrintInvoiceProps> = ({ params, onClose }) => {
 
         {data && (
           <div className={styles.invoiceWrapper}>
-            {(() => {
-              const { company, invoice, items, customer, financials } = data;
-              const logoUrl = company.logo
-                ? company.logo.startsWith('http')
-                  ? company.logo
-                  : `${API_MEDIA_URL}${company.logo}`
-                : null;
+            <div className={styles.mainContent}>
+              <InvoiceHeader data={data} />
+              <InvoiceItemsTable items={data.items} financials={data.financials} />
+              <InvoiceSummary invoice={data.invoice} financials={data.financials} />
+            </div>
 
-              return (
-                <>
-                  <div className={styles.mainContent}>
-                    <header className={styles.header}>
-                      {logoUrl && (
-                        <div className={styles.logoContainer}>
-                          <img
-                            src={logoUrl}
-                            alt={`${company.name} Logo`}
-                            className={styles.companyLogo}
-                          />
-                        </div>
-                      )}
-                      <div className={styles.companyDetails}>
-                        <div className={styles.companyNameGroup}>
-                          <Building2 size={20} className={styles.icon} />
-                          <div>
-                            <h1 className={styles.companyNameText}>
-                              {company.name}
-                            </h1>
-                          </div>
-                        </div>
-                        <div className={styles.companyDetailGroup}>
-                          <PhoneCall size={16} className={styles.icon} />
-                          <p className={styles.companyDetailText}>
-                            <span>{invoice.branch.phone_number}</span>
-                          </p>
-                        </div>
-                        <div className={styles.companyDetailGroup}>
-                          <MapPinCheck size={16} className={styles.icon} />
-                          <p className={styles.companyDetailText}>
-                            <span>{invoice.branch.name}</span>
-                          </p>
-                        </div>
-                      </div>
-                    </header>
-                    <h2 className={styles.title}>INVOICE</h2>
-                    <div className={styles.invoiceMetaGrid}>
-                      <div className={styles.customerdetailSection}>
-                        <div className={styles.customerdetailItem}>
-                          <label>Client Name:</label>
-                          <span>{customer.customer_name}</span>
-                        </div>
-                        <div className={styles.customerdetailItem}>
-                          <label>Phone No:</label>
-                          <span>{customer.phone_number1}</span>
-                        </div>
-                        <div className={styles.customerdetailItem}>
-                          <label>Address:</label>
-                          <span>{customer.address}</span>
-                        </div>
-                      </div>
-                      <div className={styles.invoicedetailSection}>
-                        <div className={styles.invoicedetailItem}>
-                          <label>Invoice no:</label>
-                          <span>{invoice.invoice_number}</span>
-                        </div>
-                        <div className={styles.invoicedetailItem}>
-                          <label>Date:</label>
-                          {/* Fixed: Using the local formatInvoiceDate function */}
-                          <span>{formatInvoiceDate(invoice.invoice_date)}</span>
-                        </div>
-                        <div className={styles.invoicedetailItem}>
-                          <label>Sold By:</label>
-                          <span>{invoice.created_by.full_name}</span>
-                        </div>
-                        <div className={styles.invoicedetailItem}>
-                          <label>Branch:</label>
-                          <span>{invoice.branch.name}</span>
-                        </div>
-                      </div>
-                    </div>
-                    <table className={styles.itemsTable}>
-                      <thead>
-                        <tr>
-                          <th>SL#</th>
-                          <th>SKU</th>
-                          <th>Item Details</th>
-                          <th className={styles.textRight}>Unit Price</th>
-                          <th className={styles.textRight}>Quantity</th>
-                          <th className={styles.textRight}>Total Price</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {items.map((item, index) => (
-                          <tr key={item.id}>
-                            <td>{index + 1}</td>
-                            <td>{item.product.product_sku}</td>
-                            <td>{item.product.product_name}</td>
-                            <td className={styles.textRight}>
-                              {formatCurrency(parseFloat(item.unit_cost))}
-                            </td>
-                            <td className={styles.textRight}>
-                              {item.quantity}
-                            </td>
-                            <td className={styles.textRight}>
-                              {formatCurrency(parseFloat(item.total_price))}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                      <tfoot>
-                        <tr className={styles.totalRow}>
-                          <td colSpan={5} className={styles.textRight}>
-                            Total
-                          </td>
-                          <td className={styles.textRight}>
-                            {formatCurrency(financials.grandTotal)}
-                          </td>
-                        </tr>
-                      </tfoot>
-                    </table>
-                    <div className={styles.footerGrid}>
-                      <div className={styles.leftFooter}>
-                        <div className={styles.inWords}>
-                          <strong>In Words:</strong> {financials.amountInWords}
-                        </div>
-
-                        <div className={styles.paymentDetailsGrid}>
-                          <div className={styles.paymentDetailItem}>
-                            <strong>Received Amount (this invoice)</strong>
-                            <br />
-                            {formatCurrency(parseFloat(invoice.paid_amount))}
-                          </div>
-                          <div className={styles.paymentDetailItem}>
-                            <strong>Pay Type</strong>
-                            <br />
-                            {financials.payType}
-                          </div>
-                          <div className={styles.paymentDetailItem}>
-                            <strong>Payment Method:</strong>{" "}
-                            {financials.paymentMethod}
-                          </div>
-                          <div className={styles.paymentDetailItem}>
-                            <strong>Delivery Status:</strong>{" "}
-                            {(invoice.status)}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className={styles.totals}>
-                        <div className={styles.summaryRow}>
-                          <span>Grand Total</span>
-                          <span>{formatCurrency(financials.grandTotal)}</span>
-                        </div>
-                        <div className={styles.summaryRow}>
-                          <span>Previous Dues</span>
-                          <span>{formatCurrency(financials.previousDues)}</span>
-                        </div>
-                        <div className={styles.summaryRow}>
-                          <span>Today's Due</span>
-                          <span>{formatCurrency(financials.todaysDue)}</span>
-                        </div>
-                        <div
-                          className={`${styles.summaryRow} ${styles.highlightRow}`}
-                        >
-                          <span>Total Payable/Returnable</span>
-                          <span>{formatCurrency(financials.totalPayable)}</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className={styles.commentsSection}>
-                      <h3 className={styles.commentsTitle}>Comments:</h3>
-                      <div className={styles.commentsBox}>
-                        <p>{invoice.description || "---"}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className={styles.printFooter}>
-                    <div className={styles.signatures}>
-                      <div className={styles.signatureBox}>
-                        <div className={styles.signatureLine}></div>
-                        <div className={styles.signatureTitle}>
-                          Sales Consultant Signature
-                        </div>
-                      </div>
-                      <div className={styles.signatureBox}>
-                        <div className={styles.signatureLine}></div>
-                        <div className={styles.signatureTitle}>
-                          Authorized Signature
-                        </div>
-                      </div>
-                      <div className={styles.signatureBox}>
-                        <div className={styles.signatureLine}></div>
-                        <div className={styles.signatureTitle}>
-                          Client Signature
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </>
-              );
-            })()}
+            <div className={styles.footerWrapper}>
+              <PageFooter />
+            </div>
           </div>
         )}
       </div>

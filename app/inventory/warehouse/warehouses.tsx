@@ -25,14 +25,10 @@ export default function WarehousesPage() {
     const [warehouses, setWarehouses] = useState<WarehouseType[]>([]);
     const [pageLoading, setPageLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    
-    // Form and Editing State
     const [showForm, setShowForm] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [formData, setFormData] = useState<WarehousePayload>({ warehouse_name: "", warehouse_address: "", warehouse_telephone_number: "", is_active: true });
     const [editData, setEditData] = useState<WarehousePayload>({ warehouse_name: "", warehouse_address: "", warehouse_telephone_number: "", is_active: true });
-    
-    // Pagination, Search, and Sort State
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [totalCount, setTotalCount] = useState(0);
@@ -105,7 +101,7 @@ export default function WarehousesPage() {
         }
     };
     
-    const handleDelete = async (id: number) => {
+    const handleArchive = async (id: number) => {
         setIsSubmitting(true);
         try {
             await deleteWarehouse(id);
@@ -134,7 +130,7 @@ export default function WarehousesPage() {
     };
 
     const generatePageNumbers = () => {
-        const pages = [];
+        const pages: (string|number)[] = [];
         const maxVisiblePages = 5;
         if (totalPages <= maxVisiblePages) {
             for (let i = 1; i <= totalPages; i++) pages.push(i);
@@ -152,6 +148,18 @@ export default function WarehousesPage() {
         return pages;
     };
     
+    const handlePreviousPage = () => {
+      if (currentPage > 1) setCurrentPage(p => p - 1);
+    };
+
+    const handleNextPage = () => {
+      if (currentPage < totalPages) setCurrentPage(p => p + 1);
+    };
+    
+    const handlePageClick = (page: number) => {
+      setCurrentPage(page);
+    };
+
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
     const formatDate = (dateString: string) => new Date(dateString).toLocaleString();
     const toggleSortOrder = () => setOrdering(prev => prev === 'warehouse_name' ? '-warehouse_name' : 'warehouse_name');
@@ -261,10 +269,13 @@ export default function WarehousesPage() {
                                                     <DropdownMenuContent align="end">
                                                         <DropdownMenuItem onClick={() => startEditing(warehouse)}><Edit className="mr-2 h-4 w-4" /><span>Edit</span></DropdownMenuItem>
                                                         <AlertDialog>
-                                                            <AlertDialogTrigger asChild><DropdownMenuItem className="text-red-600" onSelect={(e) => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" /><span>Archive</span></DropdownMenuItem></AlertDialogTrigger>
+                                                            <AlertDialogTrigger asChild><DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" /><span>Archive</span></DropdownMenuItem></AlertDialogTrigger>
                                                             <AlertDialogContent>
                                                                 <AlertDialogHeader><AlertDialogTitle>Archive {warehouse.warehouse_name}?</AlertDialogTitle><AlertDialogDescription>This will mark the warehouse as inactive but will not delete it.</AlertDialogDescription></AlertDialogHeader>
-                                                                <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDelete(warehouse.id)}>Archive</AlertDialogAction></AlertDialogFooter>
+                                                                <AlertDialogFooter>
+                                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                    <AlertDialogAction onClick={() => handleArchive(warehouse.id)} className="bg-red-600 hover:bg-red-700">Archive</AlertDialogAction>
+                                                                </AlertDialogFooter>
                                                             </AlertDialogContent>
                                                         </AlertDialog>
                                                     </DropdownMenuContent>
@@ -279,16 +290,18 @@ export default function WarehousesPage() {
                 </CardContent>
                 {totalPages > 1 && (
                     <CardFooter className="flex items-center justify-between border-t py-4">
-                        <div className="text-xs text-muted-foreground">Showing <strong>{startIndex + 1}-{Math.min(startIndex + ITEMS_PER_PAGE, totalCount)}</strong> of <strong>{totalCount}</strong> warehouses</div>
+                        <div className="text-xs text-muted-foreground">
+                            Showing <strong>{totalCount > 0 ? (currentPage - 1) * ITEMS_PER_PAGE + 1 : 0}-{Math.min(currentPage * ITEMS_PER_PAGE, totalCount)}</strong> of <strong>{totalCount}</strong> warehouses
+                        </div>
                         <Pagination>
                             <PaginationContent>
-                                <PaginationItem><PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); if (currentPage > 1) setCurrentPage(p => p - 1); }} aria-disabled={currentPage === 1} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} /></PaginationItem>
+                                <PaginationItem><PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); handlePreviousPage(); }} aria-disabled={currentPage === 1} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} /></PaginationItem>
                                 {generatePageNumbers().map((page, index) => (
                                     <PaginationItem key={index}>
-                                        {page === '...' ? <span className="px-4 py-2">...</span> : <PaginationLink href="#" isActive={currentPage === page} onClick={(e) => { e.preventDefault(); setCurrentPage(page as number); }}>{page}</PaginationLink>}
+                                        {page === '...' ? <span className="px-4 py-2">...</span> : <PaginationLink href="#" isActive={currentPage === page} onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}>{page}</PaginationLink>}
                                     </PaginationItem>
                                 ))}
-                                <PaginationItem><PaginationNext href="#" onClick={(e) => { e.preventDefault(); if (currentPage < totalPages) setCurrentPage(p => p + 1); }} aria-disabled={currentPage === totalPages} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} /></PaginationItem>
+                                <PaginationItem><PaginationNext href="#" onClick={(e) => { e.preventDefault(); handleNextPage(); }} aria-disabled={currentPage === totalPages} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} /></PaginationItem>
                             </PaginationContent>
                         </Pagination>
                     </CardFooter>

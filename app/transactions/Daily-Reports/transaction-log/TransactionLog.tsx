@@ -152,25 +152,31 @@ export default function TransactionLogPage() {
     });
   };
   
-  const getDetailsText = (transaction: Transaction): string => {
-    if (transaction.supplier) {
-      return `Payment to ${transaction.supplier.supplier_name}`;
+const getDetailsText = (transaction: Transaction): string => {
+    // Priority 1: Specific source object details
+    if (transaction.source_object_display) {
+      // Check for invoice payment
+      if (transaction.source_object_display.invoice) {
+        return `Payment for Invoice #${transaction.source_object_display.invoice}`;
+      }
+      // Check for purchase payment
+      if (transaction.source_object_display.purchase_order) {
+        return `Payment for PO #${transaction.source_object_display.purchase_order}`;
+      }
     }
+    
+    // Priority 2: Transaction notes
     if (transaction.notes) {
       return transaction.notes;
     }
-    if (transaction.source_object_display) {
-      if (typeof transaction.source_object_display === 'string') {
-        return transaction.source_object_display;
-      } else if (typeof transaction.source_object_display === 'object') {
-        const sourceObj = transaction.source_object_display as any;
-        if (sourceObj.payment_type || sourceObj.amount) {
-          return `Payment: ${sourceObj.amount} (${sourceObj.payment_type})`;
-        }
-        return JSON.stringify(transaction.source_object_display);
-      }
+
+    // Priority 3: Supplier details (for transactions that might not have a source object, like a direct refund)
+    if (transaction.supplier_details) {
+      return `Transaction with supplier: ${transaction.supplier_details}`;
     }
-    return '-';
+
+    // Fallback
+    return 'No additional details';
   };
   
   const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
