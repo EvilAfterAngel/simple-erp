@@ -18,7 +18,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 
 // Icons
-// MODIFIED: Removed 'Eye' icon as it's no longer used in the checklist
 import { MoreHorizontal, Edit, Trash2, Plus, Check, X, ArrowUpDown, Search } from "lucide-react";
 
 // Server Actions & Types
@@ -60,8 +59,6 @@ export default function RoleManagement() {
     change: { label: "Edit", color: "text-yellow-600" },
     delete: { label: "Delete", color: "text-red-600" }
   };
-  
-  // REMOVED: The 'actionIcons' object is no longer needed.
 
   // Fetch roles from the server
   const fetchRoles = useCallback(async (page: number, order: string, search: string) => {
@@ -133,6 +130,62 @@ export default function RoleManagement() {
         ? [...prev.permissions, permissionId] // Add ID
         : prev.permissions.filter(id => id !== permissionId), // Remove ID
     }));
+  };
+
+  // New function to handle master checkbox clicks
+  const handleMasterCheckboxChange = (
+    action: string,
+    isChecked: boolean,
+    setter: React.Dispatch<React.SetStateAction<{ name: string; permissions: number[] }>>,
+    currentPermissions: number[]
+  ) => {
+    // Get all permission IDs for the specified action
+    const actionPermissionIds = allPermissions
+      .filter(permission => {
+        const { action: permAction } = extractPermissionInfo(permission);
+        return permAction === action;
+      })
+      .map(permission => permission.id);
+
+    if (isChecked) {
+      // Add all action permissions (avoiding duplicates)
+      const newPermissions = [...new Set([...currentPermissions, ...actionPermissionIds])];
+      setter(prev => ({ ...prev, permissions: newPermissions }));
+    } else {
+      // Remove all action permissions
+      const newPermissions = currentPermissions.filter(id => !actionPermissionIds.includes(id));
+      setter(prev => ({ ...prev, permissions: newPermissions }));
+    }
+  };
+
+  // Check if all permissions of a specific action are selected
+  const isAllActionSelected = (action: string, currentPermissions: number[]) => {
+    const actionPermissions = allPermissions.filter(permission => {
+      const { action: permAction } = extractPermissionInfo(permission);
+      return permAction === action;
+    });
+
+    if (actionPermissions.length === 0) return false;
+    
+    return actionPermissions.every(permission => 
+      currentPermissions.includes(permission.id)
+    );
+  };
+
+  // Check if some permissions of a specific action are selected
+  const isSomeActionSelected = (action: string, currentPermissions: number[]) => {
+    const actionPermissions = allPermissions.filter(permission => {
+      const { action: permAction } = extractPermissionInfo(permission);
+      return permAction === action;
+    });
+
+    if (actionPermissions.length === 0) return false;
+    
+    const selectedCount = actionPermissions.filter(permission => 
+      currentPermissions.includes(permission.id)
+    ).length;
+
+    return selectedCount > 0 && selectedCount < actionPermissions.length;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -232,6 +285,29 @@ export default function RoleManagement() {
     return (
       <div className="space-y-4">
         <Label>Permissions</Label>
+        
+        {/* Master Checkboxes */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 p-4 border rounded-lg bg-muted/50">
+          {(['view', 'add', 'change', 'delete'] as const).map(action => (
+            <div key={action} className="flex items-center space-x-2">
+              <Checkbox
+                id={`master-${action}`}
+                checked={isAllActionSelected(action, data.permissions)}
+                onCheckedChange={(checked) => 
+                  handleMasterCheckboxChange(action, !!checked, setter, data.permissions)
+                }
+                disabled={isSubmitting}
+              />
+              <label
+                htmlFor={`master-${action}`}
+                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+              >
+                Can {action.charAt(0).toUpperCase() + action.slice(1)}
+              </label>
+            </div>
+          ))}
+        </div>
+
         <Input
           placeholder="Search permissions..."
           value={permissionSearch}
@@ -258,7 +334,6 @@ export default function RoleManagement() {
                              actionOrder[actionB as keyof typeof actionOrder];
                     })
                     .map(permission => {
-                      // *** MAJOR CHANGE IS HERE ***
                       return (
                         <div key={permission.id} className="flex items-center space-x-2">
                           <Checkbox
@@ -274,7 +349,6 @@ export default function RoleManagement() {
                             className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
                             title={permission.name}
                           >
-                            {/* We now simply display the full permission name */}
                             {permission.name}
                           </label>
                         </div>
@@ -288,7 +362,6 @@ export default function RoleManagement() {
       </div>
     );
   };
-
 
   return (
     <div className="w-full max-w-7xl mx-auto mt-8">

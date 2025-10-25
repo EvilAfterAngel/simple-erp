@@ -58,6 +58,12 @@ const navItems: NavItem[] = [
         description: "View challan for invoice orders",
         path: "/pos/challan",
     },
+    {
+        name: "SOCL",
+        icon: <ShoppingBasket className="mr-2 h-4 w-4" />,
+        description: "View return and exchange for SOCL",
+        path: "/pos/SOCLexchange",
+    },
 ];
 
 

@@ -28,19 +28,35 @@ export const formatTimeOnly = (dateString: string | null | undefined): string =>
     });
 };
 
-export const formatDate = (dateString: string | null | undefined, p0: boolean): string => {
-    if (!dateString) return 'N/A';
+export const formatDate = (dateInput: string | Date | null | undefined, format?: string): string => {
+    if (!dateInput) return 'N/A';
 
-    // FIX: Use the robust parseDateTime utility instead of manual string concatenation
-    const date = parseDateTime(dateString);
+    // Convert to Date object if it's a string
+    const date = dateInput instanceof Date ? dateInput : parseDateTime(dateInput);
 
     if (!date) return 'Invalid Date';
 
-    return date.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-    });
+    // Handle different format patterns
+    if (format === 'PPP') {
+        return date.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+        });
+    } else if (format === 'yyyy-MM-dd') {
+        // For API date format
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    } else {
+        // Default format
+        return date.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+        });
+    }
 };
 
 export const formatDateTime = (dateString: string | null | undefined, p0?: boolean): string => {

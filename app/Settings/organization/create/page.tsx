@@ -73,7 +73,7 @@ export default function CreateOrganizationPage() {
       setFormData({ name: "", address: "", phone: "" });
       setLogoFile(null);
       setLogoPreviewUrl(null);
-      router.push("Settings/organization/organizations"); 
+      router.push("Settings/"); 
     } catch (err: any) {
       const errorMessage = err.message || "An error occurred while creating the organization.";
       setError(errorMessage);

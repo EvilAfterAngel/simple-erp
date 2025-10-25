@@ -11,14 +11,16 @@ import {
   BriefcaseBusiness,
   Building,
   ShieldUser,
+  GitCompareArrows,
+  Shield,
 } from 'lucide-react';
 import Departments from './department/departments';
 import OrganizationsList from './organization/organizations/orgaizationsList';
 import RoleManagement from './RolePermissions/RolePermissionsList';
 import UserListPage from './users/userlistpage';
+import AccessControlPage from './access_control/access_control';
 
-
-type PageType = 'department' | 'organization' | 'RolePermissions' | 'users' ;
+type PageType = 'department' | 'organization' | 'RolePermissions' | 'access_control' | 'users';
 
 function Page() {
     const [activePage, setActivePage] = useState<PageType>('department');
@@ -33,8 +35,11 @@ function Page() {
                 title = 'Organization Setup';
                 break;
             case 'RolePermissions':
-                title = 'RolePermissions Setup';
+                title = 'Role & Permissions Setup';
                 break;
+            case 'access_control':
+                title = 'Access Control Setup';
+                break;    
             case 'users':
                 title = 'User Setup';
                 break;
@@ -84,6 +89,9 @@ function PageSwitcher({ activePage, setActivePage }: PageSwitcherProps) {
         case 'RolePermissions':
             PageComponent = RoleManagement;
             break;
+        case 'access_control':
+            PageComponent = AccessControlPage;
+            break;
         case 'users':
             PageComponent = UserListPage;
             break;
@@ -112,6 +120,12 @@ function PageSwitcher({ activePage, setActivePage }: PageSwitcherProps) {
                         onClick={() => setActivePage('RolePermissions')}
                         title="Role & Permission"
                         icon={<ShieldUser className="h-4 w-4" />}
+                    />
+                    <PageButton
+                        isActive={activePage === 'access_control'}
+                        onClick={() => setActivePage('access_control')}
+                        title="UI Access Control"
+                        icon={<GitCompareArrows className="h-4 w-4" />}
                     />
                     <PageButton
                         isActive={activePage === 'users'}
