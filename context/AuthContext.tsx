@@ -1,8 +1,14 @@
 'use client';
 
-import React, { createContext,useContext,useState,useEffect,ReactNode,useCallback,} from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import {login as authLogin,logout as authLogout,getUser,verifyRefreshToken,refreshAccessToken,} from '@/lib/auth';
+import {
+  login as authLogin,
+  logout as authLogout,
+  getUser,
+  verifyRefreshToken,
+  refreshAccessToken,
+} from '@/lib/auth';
 import { User } from '@/types/user';
 
 interface AuthContextProps {
@@ -62,10 +68,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const adaptedUser: User = {
           ...userData,
           id: String(userData.id),
-        }
+        };
 
         setUser(adaptedUser);
         setIsAuthenticated(true);
+      } else {
+        // No user data found - clear auth state
+        setIsAuthenticated(false);
+        setUser(null);
       }
     } catch (error) {
       console.error('Error loading user profile:', error);
@@ -76,7 +86,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
-
   useEffect(() => {
     loadUserFromCookies();
   }, [loadUserFromCookies]);
@@ -85,10 +94,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setLoading(true);
     try {
       const response = await authLogin(email, password);
-      if (response.user){
+      if (response.user) {
         const adaptedUser: User = {
-            ...response.user,
-            id: String(response.user.id),
+          ...response.user,
+          id: String(response.user.id),
         };
         setUser(adaptedUser);
         setIsAuthenticated(true);

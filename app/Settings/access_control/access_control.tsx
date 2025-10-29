@@ -1,4 +1,3 @@
-// app\Settings\access_control\access_control.tsx
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -16,6 +15,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { getUIAccessRules, createUIAccessRule, updateUIAccessRule, deleteUIAccessRule, getGroups, getDepartments } from "./actions/ACactions";
 import { UIAccessRule, UIAccessRuleFormData, Group, Department } from "./types/ACTypes";
 import { useDebounce } from "use-debounce";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -33,19 +33,13 @@ export default function AccessControlPage({ searchParams }: {
     name: "", 
     group: '', 
     department: '', 
-    route_pattern: [],
-    can_create: false, 
-    can_edit: false, 
-    can_delete: false 
+    route_patterns: [],
   });
   const [editData, setEditData] = useState<UIAccessRuleFormData>({ 
     name: "", 
     group: '', 
     department: '', 
-    route_pattern: [],
-    can_create: false, 
-    can_edit: false, 
-    can_delete: false 
+    route_patterns: [],
   });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -54,7 +48,6 @@ export default function AccessControlPage({ searchParams }: {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
-  // Fetch groups and departments on component mount
   useEffect(() => {
     const fetchDropdownData = async () => {
       try {
@@ -84,10 +77,8 @@ export default function AccessControlPage({ searchParams }: {
       if (order) queryParams.ordering = order;
       if (search) queryParams.search = search;
 
-      console.log("fetchRules - queryParams:", queryParams);
       const { results, count } = await getUIAccessRules(queryParams);
-      console.log("fetchRules - response:", results);
-
+      
       if (Array.isArray(results)) {
         setRules(results);
         setTotalCount(count);
@@ -110,10 +101,8 @@ export default function AccessControlPage({ searchParams }: {
   useEffect(() => {
     if (currentPage !== 1) {
       setCurrentPage(1);
-    } else {
-      fetchRules(1, ordering, debouncedSearchTerm);
     }
-  }, [ordering, debouncedSearchTerm, fetchRules]);
+  }, [ordering, debouncedSearchTerm]);
 
   const toggleSortOrder = () => {
     let newOrdering = ordering === 'name' ? '-name' : 'name';
@@ -128,8 +117,7 @@ export default function AccessControlPage({ searchParams }: {
     e.preventDefault();
     if (!formData.name.trim()) { toast.error("Please enter a rule name"); return; }
     if (!formData.group) { toast.error("Please select a group"); return; }
-    // ✅ FIXED: Changed route_patterns to route_pattern
-    if (formData.route_pattern.length === 0) { 
+    if (formData.route_patterns.length === 0) {
       toast.error("Please enter at least one route pattern");
       return;
     }
@@ -155,7 +143,7 @@ export default function AccessControlPage({ searchParams }: {
   const handleUpdate = async (id: number) => {
     if (!editData.name.trim()) { toast.error("Please enter a rule name"); return; }
     if (!editData.group) { toast.error("Please select a group"); return; }
-    if (editData.route_pattern.length === 0) { 
+    if (editData.route_patterns.length === 0) {
       toast.error("Please enter at least one route pattern"); 
       return;
     }
@@ -201,10 +189,7 @@ export default function AccessControlPage({ searchParams }: {
       name: "", 
       group: '', 
       department: '', 
-      route_pattern: [],
-      can_create: false, 
-      can_edit: false, 
-      can_delete: false 
+      route_patterns: [],
     }); 
     setEditingId(null); 
   };
@@ -215,10 +200,7 @@ export default function AccessControlPage({ searchParams }: {
       name: rule.name,
       group: rule.group.toString(),
       department: rule.department ? rule.department.toString() : '',
-      route_pattern: rule.route_pattern,
-      can_create: rule.can_create,
-      can_edit: rule.can_edit,
-      can_delete: rule.can_delete
+      route_patterns: rule.route_patterns,
     }); 
     setShowForm(false); 
   };
@@ -227,16 +209,11 @@ export default function AccessControlPage({ searchParams }: {
   const handleCancelAdd = () => setShowForm(false);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>, setter: React.Dispatch<React.SetStateAction<UIAccessRuleFormData>>) => { 
-    const { name, value, type } = e.target;
+    const { name, value } = e.target;
     setter(prev => ({ 
       ...prev, 
-      [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value 
+      [name]: value 
     })); 
-  };
-
-  const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>, setter: React.Dispatch<React.SetStateAction<UIAccessRuleFormData>>) => {
-    const { name, value } = e.target;
-    setter(prev => ({ ...prev, [name]: value }));
   };
 
   const getPageNumbers = () => { 
@@ -267,7 +244,6 @@ export default function AccessControlPage({ searchParams }: {
           </div>
         </CardHeader>
           
-        {/* Search Bar */}
         <div className="px-6 pb-4">
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -300,95 +276,65 @@ export default function AccessControlPage({ searchParams }: {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="route_pattern">Route Patterns (one per line) *</Label>
+                  <Label htmlFor="route_patterns">Route Patterns (one per line) *</Label>
                   <textarea
-                    id="route_pattern"
-                    name="route_pattern"
-                    value={formData.route_pattern.join('\n')}
+                    id="route_patterns"
+                    name="route_patterns"
+                    value={formData.route_patterns.join('\n')}
                     onChange={(e) => {
                       const patterns = e.target.value.split('\n').filter(p => p.trim() !== '');
-                      setFormData(prev => ({ ...prev, route_pattern: patterns }));
+                      setFormData(prev => ({ ...prev, route_patterns: patterns }));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                      }
                     }}
                     required
                     disabled={isSubmitting}
                     placeholder="/users/*&#10;/dashboard&#10;/reports/sales"
-                    className="w-full p-2 border rounded-md min-h-[80px]"
+                    className="w-full p-2 border rounded-md min-h-[80px] resize-y font-mono text-sm"
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Press Enter to add a new route pattern on a new line
+                  </p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="group">Group *</Label>
-                  <select
-                    id="group"
-                    name="group"
-                    value={formData.group}
-                    onChange={(e) => handleSelectChange(e, setFormData)}
-                    className="w-full p-2 border rounded-md"
+                  <Select 
+                    value={formData.group} 
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, group: value }))}
                     disabled={isSubmitting}
-                    required
                   >
-                    <option value="">Select a group</option>
-                    {groups.map(group => (
-                      <option key={group.id} value={group.id}>
-                        {group.name}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select a group" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {groups.map(group => (
+                        <SelectItem key={group.id} value={group.id.toString()}>
+                          {group.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="department">Department (Optional)</Label>
-                  <select
-                    id="department"
-                    name="department"
-                    value={formData.department || ''}
-                    onChange={(e) => handleSelectChange(e, setFormData)}
-                    className="w-full p-2 border rounded-md"
+                  <Select 
+                    value={formData.department} 
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, department: value }))}
                     disabled={isSubmitting}
                   >
-                    <option value="">All Departments</option>
-                    {departments.map(dept => (
-                      <option key={dept.id} value={dept.id}>
-                        {dept.department_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="checkbox"
-                    id="can_create"
-                    name="can_create"
-                    checked={formData.can_create}
-                    onChange={(e) => handleInputChange(e, setFormData)}
-                    disabled={isSubmitting}
-                    className="h-4 w-4"
-                  />
-                  <Label htmlFor="can_create">Can Create</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="checkbox"
-                    id="can_edit"
-                    name="can_edit"
-                    checked={formData.can_edit}
-                    onChange={(e) => handleInputChange(e, setFormData)}
-                    disabled={isSubmitting}
-                    className="h-4 w-4"
-                  />
-                  <Label htmlFor="can_edit">Can Edit</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="checkbox"
-                    id="can_delete"
-                    name="can_delete"
-                    checked={formData.can_delete}
-                    onChange={(e) => handleInputChange(e, setFormData)}
-                    disabled={isSubmitting}
-                    className="h-4 w-4"
-                  />
-                  <Label htmlFor="can_delete">Can Delete</Label>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="All Departments" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {departments.map(dept => (
+                        <SelectItem key={dept.id} value={dept.id.toString()}>
+                          {dept.department_name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </CardContent>
@@ -413,28 +359,25 @@ export default function AccessControlPage({ searchParams }: {
                     <Button variant="ghost" onClick={toggleSortOrder} className="px-1">
                       Rule Name
                       <ArrowUpDown className="ml-2 h-4 w-4" />
-                      {ordering === 'name' && '(A-Z)'}
-                      {ordering === '-name' && '(Z-A)'}
                     </Button>
                   </TableHead>
                   <TableHead>Group</TableHead>
                   <TableHead>Department</TableHead>
-                  <TableHead>Route Pattern</TableHead>
-                  <TableHead>Permissions</TableHead>
+                  <TableHead>Route Patterns</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {pageLoading ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8">
+                    <TableCell colSpan={6} className="text-center py-8">
                       Loading access rules...
                     </TableCell>
                   </TableRow>
                 ) : rules.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8">
-                      {searchTerm ? "No access rules match your search." : "No access rules found."}
+                    <TableCell colSpan={6} className="text-center py-8">
+                      {searchTerm ? "No access rules match your search." : "No rules found."}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -465,72 +408,78 @@ export default function AccessControlPage({ searchParams }: {
                       </TableCell>
                       <TableCell>
                         {editingId === rule.id ? (
-                          <select
-                            value={editData.group}
-                            onChange={(e) => handleSelectChange(e, setEditData)}
-                            name="group"
-                            className="w-full p-2 border rounded-md text-sm"
+                          <Select 
+                            value={editData.group} 
+                            onValueChange={(value) => setEditData(prev => ({ ...prev, group: value }))}
                             disabled={isSubmitting}
-                            required
                           >
-                            <option value="">Select a group</option>
-                            {groups.map(group => (
-                              <option key={group.id} value={group.id}>
-                                {group.name}
-                              </option>
-                            ))}
-                          </select>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Select a group" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {groups.map(group => (
+                                <SelectItem key={group.id} value={group.id.toString()}>
+                                  {group.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         ) : (
                           <span>{rule.group_name}</span>
                         )}
                       </TableCell>
                       <TableCell>
                         {editingId === rule.id ? (
-                          <select
-                            value={editData.department || ''}
-                            onChange={(e) => handleSelectChange(e, setEditData)}
-                            name="department"
-                            className="w-full p-2 border rounded-md text-sm"
+                          <Select 
+                            value={editData.department} 
+                            onValueChange={(value) => setEditData(prev => ({ ...prev, department: value }))}
                             disabled={isSubmitting}
                           >
-                            <option value="">All Departments</option>
-                            {departments.map(dept => (
-                              <option key={dept.id} value={dept.id}>
-                                {dept.department_name}
-                              </option>
-                            ))}
-                          </select>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="All Departments" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {departments.map(dept => (
+                                <SelectItem key={dept.id} value={dept.id.toString()}>
+                                  {dept.department_name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         ) : (
                           <span>{rule.department_name || "All Departments"}</span>
                         )}
                       </TableCell>
                       <TableCell>
-                          {editingId === rule.id ? (
-                            <textarea
-                              value={editData.route_pattern.join('\n')}
-                              onChange={(e) => {
-                                const patterns = e.target.value.split('\n').filter(p => p.trim() !== '');
-                                setEditData(prev => ({ ...prev, route_pattern: patterns }));
-                              }}
-                              className="w-full p-2 border rounded-md text-sm min-h-[60px]"
-                            />
-                          ) : (
-                            <div className="flex flex-col gap-1">
-                              {rule.route_pattern.map((pattern, index) => (
-                                <code key={index} className="bg-muted px-2 py-1 rounded text-xs w-fit">
-                                  {pattern}
-                                </code>
-                              ))}
-                            </div>
-                          )}
-                        </TableCell>
-                      <TableCell>
-                        <div className="flex gap-1">
-                          {rule.can_create && <span className="bg-green-100 text-green-800 px-2 py-1 rounded text-xs">Create</span>}
-                          {rule.can_edit && <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs">Edit</span>}
-                          {rule.can_delete && <span className="bg-red-100 text-red-800 px-2 py-1 rounded text-xs">Delete</span>}
-                        </div>
-                      </TableCell>
+                            {editingId === rule.id ? (
+                              <div className="space-y-2">
+                                <textarea
+                                  value={editData.route_patterns.join('\n')}
+                                  onChange={(e) => {
+                                    const patterns = e.target.value.split('\n').filter(p => p.trim() !== '');
+                                    setEditData(prev => ({ ...prev, route_patterns: patterns }));
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                    }
+                                  }}
+                                  className="w-full p-2 border rounded-md text-sm min-h-[80px] resize-y font-mono"
+                                  placeholder="Enter one route per line"
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                  Press Enter to add new routes
+                                </p>
+                              </div>
+                            ) : (
+                              <div className="flex flex-col gap-1 max-h-32 overflow-y-auto">
+                                {rule.route_patterns.map((pattern, index) => (
+                                  <code key={index} className="bg-muted px-2 py-1 rounded text-xs w-fit break-all">
+                                    {pattern}
+                                  </code>
+                                ))}
+                              </div>
+                            )}
+                          </TableCell>
                       <TableCell className="text-right">
                         {editingId === rule.id ? ( 
                           <div className="flex justify-end gap-2">

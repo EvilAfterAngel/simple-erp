@@ -1,4 +1,3 @@
-// app\Settings\access_control\types\ACTypes.ts
 import { z } from "zod";
 
 export interface UIAccessRule {
@@ -8,20 +7,14 @@ export interface UIAccessRule {
   group_name: string;
   department?: number | null;
   department_name?: string | null;
-  route_pattern: string[];
-  can_create: boolean;
-  can_edit: boolean;
-  can_delete: boolean;
+  route_patterns: string[];
 }
 
 export interface UIAccessRuleCreate {
   name: string;
   group: number;
   department?: number | null;
-  route_pattern: string[];
-  can_create: boolean;
-  can_edit: boolean;
-  can_delete: boolean;
+  route_patterns: string[];
 }
 
 export interface UIAccessRuleUpdate extends Partial<UIAccessRuleCreate> {
@@ -45,34 +38,9 @@ export interface UIAccessRuleFormData {
   name: string;
   group: number | '';
   department: number | '' | null;
-  route_pattern: string[];
-  can_create: boolean;
-  can_edit: boolean;
-  can_delete: boolean;
+  route_patterns: string[];
 }
 
-export interface GroupOption {
-  id: number;
-  name: string;
-}
-
-export interface DepartmentOption {
-  id: number;
-  department_name: string;
-}
-
-export interface RoutePermission {
-  hasAccess: boolean;
-  canCreate?: boolean;
-  canEdit?: boolean;
-  canDelete?: boolean;
-}
-
-export interface UserPermissions {
-  [routePattern: string]: RoutePermission;
-}
-
-// Add these new interfaces for dynamic data
 export interface Group {
   id: number;
   name: string;
@@ -81,6 +49,20 @@ export interface Group {
 export interface Department {
   id: number;
   department_name: string;
+}
+
+export interface RoutePermission {
+  hasAccess: boolean;
+}
+
+export interface UserPermissions {
+  [routePattern: string]: RoutePermission;
+}
+
+// UPDATED: Fixed MyUIPermissionsResponse to match what your API returns
+export interface MyUIPermissionsResponse {
+  is_superuser: boolean;
+  allowed_routes: string[];
 }
 
 export const ACCESS_CONTROL_CONSTANTS = {
@@ -103,10 +85,7 @@ export interface UIAccessRuleValidationErrors {
   name?: string[];
   group?: string[];
   department?: string[];
-  route_pattern?: string[];
-  can_create?: string[];
-  can_edit?: string[];
-  can_delete?: string[];
+  route_patterns?: string[];
   non_field_errors?: string[];
 }
 
@@ -117,11 +96,13 @@ export const uiAccessRuleApiSchema = z.object({
     group_name: z.string(),
     department: z.number().nullable(),
     department_name: z.string().nullable(),
-    route_pattern: z.array(z.string()),
-    can_create: z.boolean(),
-    can_edit: z.boolean(),
-    can_delete: z.boolean(),
-});
+    route_patterns: z.array(z.string()),
+}).transform((data) => ({
+    ...data,
+    route_patterns: Array.isArray(data.route_patterns) 
+        ? data.route_patterns 
+        : [data.route_patterns].filter(Boolean)
+}));
 
 export const paginatedUIAccessRuleSchema = z.object({
     count: z.number(),

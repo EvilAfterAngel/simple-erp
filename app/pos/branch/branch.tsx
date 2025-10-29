@@ -8,7 +8,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { createBranch, getBranches, updateBranch, deleteBranch } from "./actions/Branchactions";
 import { Branch, BranchPayload } from './types/branchtypes';
 import { Warehouse } from "@/app/inventory/warehouse/types/WarehouseTypes";
-import { getAllWarehouses } from "@/app/inventory/warehouse/actions/Warehouseactions";
+import { getAllWarehouses } from "@/app/v2/warehouse/actions/Warehouseactions";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";

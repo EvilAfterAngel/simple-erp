@@ -1,21 +1,14 @@
-// app/inventory/department/types/DepartmentTypes.ts
+// app/Settings/department/types/DepartmentTypes.ts
 
 import { z } from 'zod';
 
-/**
- * Represents a paginated response from the API.
- * @template T - The type of items in the 'results' array.
- */
 export interface PaginatedResponse<T> {
     count: number;
-    next: string | null; // URL of the next page, or null if no more pages
-    previous: string | null; // URL of the previous page, or null if this is the first page
-    results: T[]; // Array of items on the current page
+    next: string | null;
+    previous: string | null;
+    results: T[];
 }
 
-/**
- * Represents a department object.
- */
 export interface Department {
     id: number;
     created_by?: number | null;
@@ -25,9 +18,6 @@ export interface Department {
     department_updated_at: string;
 }
 
-/**
- * Zod schema for validating a Department object received from the API.
- */
 export const departmentApiSchema = z.object({
     id: z.number(),
     created_by: z.number().nullable(),
@@ -37,11 +27,6 @@ export const departmentApiSchema = z.object({
     department_updated_at: z.string(),
 });
 
-/**
- * Creates a Zod schema for validating a paginated response, given a schema for the individual items.
- * @param itemSchema - The Zod schema for an individual item in the 'results' array.
- * @returns A Zod schema for a paginated response.
- */
 function createPaginatedResponseSchema<T extends z.ZodTypeAny>(itemSchema: T) {
     return z.object({
         count: z.number(),
@@ -51,7 +36,4 @@ function createPaginatedResponseSchema<T extends z.ZodTypeAny>(itemSchema: T) {
     });
 }
 
-/**
- * Zod schema for validating a paginated response containing Department objects.
- */
 export const paginatedDepartmentSchema = createPaginatedResponseSchema(departmentApiSchema);

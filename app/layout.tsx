@@ -8,11 +8,7 @@ import "./globals.css";
 import { ThemeProvider } from "next-themes";
 import { AuthProvider } from "@/context/AuthContext";
 import { SidebarProvider } from "@/components/ui/sidebar";
-// 1. IMPORT YOUR NEW PROVIDERS COMPONENT
 import { Providers } from "./providers"; 
-
-// The sonner Toaster is now in providers.tsx, so we can remove this import
-// import { Toaster } from "@/components/ui/sonner"; 
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -42,14 +38,12 @@ export default async function RootLayout({
           disableTransitionOnChange
         >
           <AuthProvider>
-            {/* 2. WRAP YOUR COMPONENT TREE WITH THE PROVIDERS COMPONENT */}
             <Providers>
               <SidebarProvider defaultOpen={defaultOpen}>
                 {children}
               </SidebarProvider>
             </Providers>
           </AuthProvider>
-          {/* 3. REMOVE THE DUPLICATE TOASTER FROM HERE */}
         </ThemeProvider>
       </body>
     </html>

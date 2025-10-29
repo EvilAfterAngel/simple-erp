@@ -1,4 +1,3 @@
-// app\Settings\access_control\actions\ACactions.ts
 'use server';
 
 import { z } from 'zod';
@@ -14,6 +13,7 @@ import {
     paginatedUIAccessRuleSchema,
     Group,
     Department,
+    MyUIPermissionsResponse,
 } from '../types/ACTypes';
 
 const ensureTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
@@ -23,10 +23,7 @@ const uiAccessRulePayloadSchema = z.object({
   name: z.string().min(1, "Rule name is required"),
   group: z.number().min(1, "Group is required"),
   department: z.number().nullable().optional(),
-  route_pattern: z.array(z.string()).min(1, "At least one route pattern is required"),
-  can_create: z.boolean().default(false),
-  can_edit: z.boolean().default(false),
-  can_delete: z.boolean().default(false),
+  route_patterns: z.array(z.string()).min(1, "At least one route pattern is required"),
 });
 
 const uiAccessRuleUpdateSchema = uiAccessRulePayloadSchema.partial();
@@ -93,14 +90,6 @@ async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promi
     return response.status === 204 ? response : response;
 }
 
-// --- Generic Data Fetchers ---
-
-async function fetchPaginatedData(endpoint: string, params?: URLSearchParams): Promise<UIAccessRule[]> {
-    const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
-    const jsonData = await response.json();
-    const parsedData = paginatedUIAccessRuleSchema.parse(jsonData);
-    return parsedData.results;
-}
 
 export const fetchAllPaginatedData = async (
     baseUrl: string,
@@ -161,14 +150,13 @@ async function deleteItem(endpoint: string, id: number): Promise<void> {
 
 // --- Access Control Specific Actions ---
 const UI_RULES_ENDPOINT = 'ui/ui-rules/';
-const GROUPS_ENDPOINT = 'roles/'; // Using your roles endpoint for groups
-const DEPARTMENTS_ENDPOINT = 'department/departments/'; // Using your department endpoint
+const GROUPS_ENDPOINT = 'roles/';
+const DEPARTMENTS_ENDPOINT = 'department/departments/';
 const ACCESS_CONTROL_REVALIDATION_PATHS = ['/settings/access-control', '/settings'];
 
 export type UIAccessRulePayload = z.infer<typeof uiAccessRulePayloadSchema>;
 export type UIAccessRuleUpdatePayload = z.infer<typeof uiAccessRuleUpdateSchema>;
 
-// Zod schemas for groups and departments based on your existing APIs
 const groupSchema = z.object({
     id: z.number(),
     name: z.string(),
@@ -193,7 +181,6 @@ const paginatedDepartmentsSchema = z.object({
     results: z.array(departmentSchema),
 });
 
-// Fetch groups and departments for dropdowns
 export const getGroups = async (): Promise<Group[]> => {
     try {
         const response = await apiFetch(GROUPS_ENDPOINT);
@@ -218,26 +205,25 @@ export const getDepartments = async (): Promise<Department[]> => {
     }
 };
 
-export const getUIAccessRules = async (queryParams?: { 
-    group?: number; 
-    department?: number; 
-    search?: string;
-    page?: number;
-    page_size?: number;
-    ordering?: string;
-}): Promise<{ results: UIAccessRule[]; count: number }> => {
+export const getUIAccessRules = async (queryParams?: { [key: string]: string | number }): Promise<{ results: UIAccessRule[]; count: number }> => {
     const params = new URLSearchParams();
     if (queryParams) {
         Object.entries(queryParams).forEach(([key, value]) => {
-            if (value !== undefined && value !== null && value !== '') {
-                params.append(key, String(value));
-            }
+            params.append(key, String(value));
         });
     }
     try {
         const response = await apiFetch(`${UI_RULES_ENDPOINT}?${params.toString()}`);
         const jsonData = await response.json();
-        const parsedData = paginatedUIAccessRuleSchema.parse(jsonData);
+        const transformedData = {
+            ...jsonData,
+            results: jsonData.results.map((rule: any) => ({
+                ...rule,
+                route_patterns: rule.route_patterns || rule.route_pattern || []
+            }))
+        };
+        
+        const parsedData = paginatedUIAccessRuleSchema.parse(transformedData);
         return { results: parsedData.results, count: parsedData.count };
     } catch (error) {
         console.error("getUIAccessRules - Error:", error);
@@ -280,44 +266,37 @@ export const deleteUIAccessRule = async (id: number) => {
     ACCESS_CONTROL_REVALIDATION_PATHS.forEach(path => revalidatePath(path));
 };
 
-// Specialized functions for permission checking
-export const getUserUIAccessRules = async (userId?: number): Promise<UIAccessRule[]> => {
-    // This would typically call a different endpoint that returns rules for a specific user
-    // For now, we'll return all rules and let the frontend filter based on user context
-    try {
-        return await getAllUIAccessRules();
-    } catch (error) {
-        console.error("Error fetching user UI access rules:", error);
-        throw new Error(`Failed to fetch user permissions: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-};
-
-// Bulk operations
-export const bulkDeleteUIAccessRules = async (ids: number[]): Promise<void> => {
-    try {
-        await Promise.all(ids.map(id => deleteUIAccessRule(id)));
-    } catch (error) {
-        console.error("Error in bulk delete:", error);
-        throw new Error(`Failed to delete rules: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-};
-
 // Get user permissions endpoint for frontend
-export const getMyUIPermissions = async (): Promise<{
-    is_superuser: boolean;
-    rules: Array<{
-        route_pattern: string;
-        can_create: boolean;
-        can_edit: boolean;
-        can_delete: boolean;
-    }>;
-}> => {
+export const getMyUIPermissions = async (): Promise<MyUIPermissionsResponse> => {
     try {
+        const accessToken = await getValidAccessToken();
+        
+        if (!accessToken) {
+            console.warn('getMyUIPermissions: No access token available, returning empty permissions');
+            return { 
+                is_superuser: false, 
+                allowed_routes: [] 
+            };
+        }
+
         const response = await apiFetch(`${UI_RULES_ENDPOINT}my-ui-permissions/`);
         const jsonData = await response.json();
         return jsonData;
     } catch (error) {
         console.error("getMyUIPermissions - Error:", error);
-        throw new Error(`Failed to fetch user permissions: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        
+        if (error instanceof Error && error.message.includes('Authentication failed')) {
+            console.warn('getMyUIPermissions: Authentication error, returning empty permissions');
+            return { 
+                is_superuser: false, 
+                allowed_routes: [] 
+            };
+        }
+        
+        console.warn('getMyUIPermissions: Unexpected error, returning empty permissions');
+        return { 
+            is_superuser: false, 
+            allowed_routes: [] 
+        };
     }
 };

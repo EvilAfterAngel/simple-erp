@@ -31,7 +31,7 @@ async function handleApiError(response: Response): Promise<never> {
     throw new Error(errorMessage);
 }
 
-// This API fetch utility is perfect, no changes needed here.
+// This API fetch utility is perfect, now with optional authentication.
 async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
     const accessToken = await getValidAccessToken();
     
