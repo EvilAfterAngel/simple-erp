@@ -182,7 +182,7 @@ export function PublicNav() {
         ) : (
           <div className="flex gap-2">
             <Button asChild variant="outline">
-              <Link href="/login">Login</Link>
+              <Link href="(public)/login">Login</Link>
             </Button>
             <Button asChild>
               <Link href="/register">Sign Up</Link>

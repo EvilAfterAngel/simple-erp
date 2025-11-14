@@ -1,0 +1,134 @@
+/* app/(protected)/Sale/quotations/components/PrintQuotations.module.css */
+
+/* Font Face - If this is a global font declaration, it might not be needed here. */
+/* If it's specific to print, ensure it's loaded correctly. */
+/* Often global fonts are in _app.tsx or layout.tsx */
+@font-face {
+  font-family: 'Branden Raulner';
+  src: url('/fonts/BrandenRaulner-Regular.woff2') format('woff2'),
+       url('/fonts/BrandenRaulner-Regular.woff') format('woff');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+.printOverlay {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background-color: rgba(0, 0, 0, 0.5); /* Match the gray overlay */
+    padding: 20px;
+    min-height: 100vh;
+    /* Ensure it doesn't interfere with the header's sticky positioning */
+    position: fixed; /* Keep it fixed if the header is absolutely positioned over it */
+    inset: 0; /* Stretch to cover viewport */
+    z-index: 50; /* Ensure it's above other content */
+}
+
+/* --- A4 Page Styles --- */
+.a4Page {
+    width: 21cm;
+    min-height: 29.7cm;
+    padding: 1.5cm; /* This padding acts as the margin for the content inside */
+    margin: 1cm auto; /* Centers the A4 page on screen with some margin */
+    background-color: white;
+    box-shadow: 0 0 0.5cm rgba(0, 0, 0, 0.3);
+    font-family: 'Helvetica Neue', Arial, sans-serif; /* Or your preferred font */
+    font-size: 10pt; /* Base font size for the preview */
+    line-height: 1.4;
+    color: #000000;
+    display: table; /* Essential for table-layout fixed */
+    table-layout: fixed; /* Essential for predictable column widths */
+}
+
+/* Wrapper for the content within the A4 page */
+.invoiceWrapper { /* Renamed to quotationWrapper would be more specific if needed, but keeping it for identical styling */
+    display: table-row; /* This is key when .a4Page is display: table */
+    height: 100%;
+    /* No specific margin or padding here if .a4Page has padding */
+}
+
+/* Main content area that contains Header and ItemsTable */
+/* We need to make sure this can grow and push footer if present, but here it just fills space */
+.mainContent {
+    /* Styles for the main content area */
+    /* If you had a footerWrapper, you'd use flexbox here to push it down.
+       Since no footer, it will just occupy the space. */
+}
+
+/* If you had a footerWrapper, its styles would go here */
+/* .footerWrapper { ... } */
+
+
+/* ==========================================================================
+   PRINT STYLES
+   ========================================================================== */
+@media print {
+    /* Define the standard A4 page size and margins for printing */
+    @page {
+        size: A4;
+        margin: 1.5cm; /* This margin dictates the printable area for the browser's print engine */
+    }
+
+    /* Styles to hide elements not meant for print */
+    :global(.no-print) {
+        display: none !important;
+    }
+
+    /* Ensure the body background is white for printing */
+    body {
+        background: white;
+    }
+
+    /* Overlay: make it static and remove styling as the page itself is printed */
+    .printOverlay {
+        position: static; /* Not fixed, as it's no longer a modal */
+        padding: 0; /* Remove screen padding */
+        margin: 0;
+        background-color: transparent; /* Remove semi-transparent background */
+        box-shadow: none; /* Remove shadow */
+        min-height: auto; /* Let content determine height */
+        display: block; /* Ensure it behaves normally */
+    }
+
+    /* A4 Page: remove screen-specific styling */
+    .a4Page {
+        width: 100%; /* Use full width of the print page */
+        min-height: initial; /* Let content dictate height */
+        padding: 0; /* Remove padding as @page margin handles it */
+        margin: 0; /* Remove margin as @page margin handles it */
+        box-shadow: none; /* No shadow on print */
+        border: none; /* Remove screen border */
+        display: block; /* Reset to block for print layout */
+    }
+
+    /* Wrapper: reset display and height for print */
+    .invoiceWrapper { /* Or quotationWrapper if you rename it */
+        display: block; /* Reset to block layout */
+        height: auto; /* Allow content to define height */
+        /* If you had a footer, you'd ensure it's positioned correctly here */
+    }
+
+    /* Main Content: allow it to take up space */
+    .mainContent {
+        /* No specific print styles needed here unless overriding something else */
+    }
+
+    /* Hide the sticky header that's part of the on-screen UI */
+    .printOverlay > header { /* This targets the <header> element *inside* .printOverlay */
+        display: none !important;
+    }
+}
+
+/* ==========================================================================
+   Global styles for managing the on-screen preview state
+   ========================================================================== */
+:global(body.print-preview-active) {
+    overflow: hidden; /* Prevent scrolling behind the modal */
+}
+
+/* This rule ensures that when the print preview is active, only the printOverlay and its direct children are visible. */
+/* It hides everything else on the page. */
+:global(.print-preview-active) > *:not([class*="printOverlay"]) {
+    display: none !important;
+}

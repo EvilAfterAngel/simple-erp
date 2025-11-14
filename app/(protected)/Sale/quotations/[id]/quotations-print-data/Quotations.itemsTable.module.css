@@ -1,0 +1,289 @@
+/* app/(protected)/Sale/quotations/components/Quotations.itemsTable.module.css */
+
+/* Container for potential horizontal scrolling */
+.tableContainer {
+    overflow-x: collapse; /* Allows horizontal scrolling if the table exceeds viewport width */
+    width: 100%;      /* The container itself takes up available width of its parent */
+    /* Optional: If you want the container to have a maximum width on very large screens */
+    /* max-width: 1600px; */
+    /* margin: 0 auto; */ /* Centers the container if max-width is set */
+}
+
+.itemsTable {
+    width: 100%; /* Attempts to fill its parent container */
+    border-collapse: collapse;
+    margin-top: 2rem;
+    font-size: 0.9rem; /* Base font size */
+    table-layout: fixed; /* ESSENTIAL for consistent column widths and independent sizing */
+    min-width: 1024px; /* SET A MINIMUM WIDTH FOR THE TABLE ITSELF. Adjust this value based on your column widths. */
+                       /* This forces the table to be at least this wide, triggering overflow-x on .tableContainer */
+}
+
+/* Default styling for all cells, including headers */
+.itemsTable th,
+.itemsTable td {
+    padding: 1.70rem 1rem;
+    vertical-align: middle; /* Default vertical alignment */
+    text-align: center;       /* Default horizontal alignment */
+    border-bottom: 1px solid hsl(214.3 31.8% 91.4%); /* Matches shadcn/ui border */
+    overflow: hidden;       /* Hide content that overflows by default */
+    text-overflow: ellipsis;/* Add ellipsis (...) for truncated text */
+    white-space: nowrap;    /* Default: prevent text wrapping */
+    max-width: 50px;       /* Default max-width for cells, will be overridden by specific cells */
+}
+
+/* Header-specific styling */
+.itemsTable th {
+    font-weight: 20;
+    color: hsl(0, 0%, 4%); /* Muted foreground */
+    white-space: nowrap; /* Headers should generally not wrap */
+    text-overflow: clip; /* Headers shouldn't be ellipsed usually */
+}
+
+/* --- Cell-specific Styles --- */
+
+/* Style for the container cell of Product Name and Description */
+.itemsTable .itemDetailsCell {
+    vertical-align: top; /* Align to top to accommodate multi-line descriptions */
+    max-width: 250px;    /* Width for the product details column */
+    padding: 0;          /* Remove padding here; let inner divs handle spacing */
+}
+
+/* Styles for Product Name and Description text within .itemDetailsCell */
+.itemsTable .productNameCell {
+    max-width: 100%; /* Allow it to take the full width of its parent cell */
+    white-space: normal; /* ALLOW text wrapping */
+    text-overflow: clip;
+    overflow: visible;
+    height: auto; /* Adjust height based on content */
+    text-align: center; /* Centered for product name */
+    font-weight: medium;
+    font-size: 1em;
+    padding: 1.5rem 1.5rem; /* Add some internal padding */
+}
+
+.itemsTable .productDescriptionCell {
+    max-width: 100%;
+    white-space: normal; /* ALLOW text wrapping */
+    text-overflow: clip;
+    overflow: visible;
+    height: auto;
+    vertical-align: top; /* Align to top */
+    font-size: 0.85rem;
+    line-height: 1.3;
+    color: hsl(215.4 16.3% 56.9%); /* Lighter muted color for description */
+    padding: 1.5rem 0.25rem; /* Add some internal padding */
+}
+
+/* SKU Cell - Removed from the provided JSX, but keeping rule for completeness if it were present */
+.itemsTable .skuCell {
+    max-width: 5px; /* Specific width for SKU */
+    font-family: monospace; /* Ensure monospace font for SKU */
+    white-space: nowrap;
+}
+
+/* Attributes/Specifications Cell */
+.itemsTable .attributesCell {
+    vertical-align: top; /* Align to top for lists */
+    max-width: 300px; /* Generous space for specifications */
+    white-space: normal; /* ALLOW text wrapping */
+    text-overflow: clip;
+    overflow: visible;
+    height: auto; /* Adjust height based on content */
+}
+
+.attributesList {
+    list-style: none;
+    padding: 10;
+    margin: 0;
+    font-size: 0.8rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.20rem;
+    white-space: normal; /* Allow list items to wrap */
+}
+
+.attributesList li {
+    white-space: normal; /* Ensure list items wrap */
+    overflow: visible;
+    text-overflow: clip;
+}
+
+.noAttributesText {
+    font-style: italic;
+    color: hsl(215.4 16.3% 56.9%); /* Lighter muted color */
+    white-space: nowrap; /* Keep this for the "No specifications" text */
+}
+
+/* Image Cell */
+.imageCell {
+    text-align: center;
+    max-width: 100px; /* Max width for the image cell */
+    white-space: nowrap; /* Keep this cell content contained */
+    vertical-align: middle; /* Center image vertically */
+}
+
+.productImage {
+    border-radius: 0.375rem; /* rounded-md */
+    border: 1px solid hsl(214.3 31.8% 91.4%);
+    margin: 0 auto; /* Center the image in the cell */
+    background-color: #ffffff; /* Ensure non-transparent images have a background */
+    object-fit: contain; /* Ensure image fits within its container without distortion */
+    width: 80px;       /* Explicitly set image display width */
+    height: 80px;      /* Explicitly set image display height */
+    display: block;    /* For centering purposes and block layout */
+}
+
+/* Numeric cells (Quantity, Unit Price, Total Price) */
+.quantityCell,
+.unitPriceCell,
+.totalPriceCell {
+    max-width: 150px; /* Generic max-width for numeric cells */
+    white-space: nowrap; /* Keep numbers on one line by default */
+    vertical-align: middle; /* Vertically center numeric data */
+}
+
+.quantityCell {
+    text-align: center; /* Center quantity */
+    font-weight: bold;
+    font-size: 1.0em;
+}
+
+.unitPriceCell {
+    text-align: center; /* Align prices to the right */
+    font-weight: 600;
+}
+
+.totalPriceCell {
+    text-align: center; /* Align prices to the right */
+    font-weight: 600; /* Bolder for total */
+}
+
+
+/* --- Table Footer Styles --- */
+.tableFooter {
+    border-top: 2px solid hsl(0, 0%, 100%); /* A thicker, primary-colored border */
+    font-size: 1rem;
+    background-color: hsl(210, 40%, 98%); /* Light background for footer */
+}
+
+.tableFooter td { /* Footer cells */
+    padding: 0.51rem;
+    border-bottom: none; /* No border under the totals */
+    white-space: nowrap; /* Keep footer labels/values on one line */
+    vertical-align: middle; /* Center footer content */
+}
+
+.footerLabel {
+    color: hsl(215.4 16.3% 46.9%);
+    font-weight: 600;
+    text-align: left;
+}
+
+.footerValue {
+    font-weight: 700;
+    color: hsl(222.2 47.4% 11.2%); /* Primary text color */
+    text-align: right;
+}
+
+/* Utility class for alignment */
+.textRight {
+    text-align: right;
+}
+
+.textLeft { /* Added for the new label alignment */
+    text-align: left;
+}
+
+/* --- Dark Mode Styles --- */
+@media (prefers-color-scheme: dark) {
+    .itemsTable th,
+    .itemsTable td {
+        border-bottom-color: hsl(217.2 32.6% 17.5%);
+    }
+
+    .itemsTable th {
+        color: hsl(215 20.2% 65.1%);
+    }
+
+    .noAttributesText {
+        color: hsl(0, 0%, 2%);
+    }
+
+    .productImage {
+        border-color: hsl(0, 0%, 100%);
+        background-color: hsl(0, 0%, 6%);
+    }
+
+    .tableFooter {
+        border-top-color: hsl(0, 0%, 0%);
+        background-color: hsl(0, 0%, 78%); /* Darker background */
+    }
+
+    .footerLabel {
+        color: hsl(0, 0%, 0%);
+    }
+
+    .footerValue {
+        color: hsl(0, 0%, 1%);
+    }
+}
+
+/* --- Print-specific Styles --- */
+@media print {
+    .tableContainer {
+        overflow-x: visible; /* Disable scrolling for print */
+    }
+
+    .itemsTable {
+        font-size: 9pt;
+        color: #000;
+        break-inside: auto;
+        width: 80%; /* Ensure it uses full page width */
+        min-width: unset; /* Remove min-width for print to allow it to fit */
+    }
+
+    .itemsTable th,
+    .itemsTable td {
+        border-color: #ccc !important;
+        padding: 8px;
+        overflow: visible !important; /* Ensure content is visible */
+        text-overflow: clip !important;
+        white-space: normal !important; /* Allow wrapping for print */
+        max-width: none !important; /* Remove max-width constraints for print */
+        height: auto !important; /* Adjust height */
+    }
+
+    .itemsTable th {
+        background-color: #f2f2f2 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        white-space: nowrap; /* Keep headers on one line if possible */
+    }
+
+    .itemsTable .productNameCell,
+    .itemsTable .productDescriptionCell,
+    .itemsTable .attributesCell {
+        white-space: normal !important; /* Ensure text wraps in cells for print */
+        height: auto !important;
+    }
+
+    .tableFooter {
+        border-top: 2px solid #000 !important;
+        color: #000 !important;
+        background-color: #fff !important; /* White background for print */
+    }
+
+    .productImage {
+        border: 1px solid #999 !important;
+        border-radius: 0 !important;
+        max-width: 100px !important;
+        height: auto !important;
+        width: auto !important; /* Let it scale */
+        display: inline-block; /* Or block depending on layout */
+    }
+
+    .footerValue {
+        color: #000 !important;
+    }
+}

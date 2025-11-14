@@ -1,3 +1,4 @@
+//frontend\lib\auth.ts
 'use server';
 
 import { cookies } from 'next/headers';
@@ -117,7 +118,7 @@ const verifyRefreshToken = async (): Promise<boolean> => {
   if (!refreshToken) return false;
 
   try {
-    const res = await fetch(`${API_BASE_URL}verify-refresh-token/`, {
+    const res = await fetch(`${API_BASE_URL}/verify-refresh-token/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh: refreshToken }),
@@ -167,8 +168,7 @@ const getValidAccessToken = async (): Promise<string | null> => {
 const getUser = async (): Promise<User | null> => {
   const accessToken = await getValidAccessToken();
   if (!accessToken) return null;
-
-  const res = await fetch(`${API_BASE_URL}auth/me/`, {
+  const res = await fetch(`${API_BASE_URL}/auth/me/`, {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${accessToken}`,

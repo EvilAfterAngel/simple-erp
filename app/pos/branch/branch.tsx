@@ -7,8 +7,8 @@ import { Toaster } from "@/components/ui/sonner";
 
 import { createBranch, getBranches, updateBranch, deleteBranch } from "./actions/Branchactions";
 import { Branch, BranchPayload } from './types/branchtypes';
-import { Warehouse } from "@/app/inventory/warehouse/types/WarehouseTypes";
-import { getAllWarehouses } from "@/app/v2/warehouse/actions/Warehouseactions";
+import { Warehouse } from "@/app/(protected)/Inventory/warehouse/types/WarehouseTypes";
+import { getAllWarehouses } from "@/app/(protected)/Inventory/warehouse/actions/Warehouseactions";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -22,6 +22,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Package2, Plus, MoreHorizontal, Edit, Trash2, Check, X, Search, ArrowUpDown, Calendar, MapPin, Phone } from "lucide-react";
+
+
 
 const ITEMS_PER_PAGE = 10;
 

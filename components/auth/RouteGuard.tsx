@@ -39,26 +39,26 @@ export const RouteGuard = ({ children }: { children: React.ReactNode }) => {
     // Handle route access based on version
     if (!canAccess) {
       // Determine appropriate redirect based on the route pattern
-      let redirectPath = '/v1/dashboard'; // default fallback
+      let redirectPath = '/Sale/dashboard'; // default fallback
       
-      if (pathname.startsWith('/v2/')) {
+      if (pathname.startsWith('/Inventory/')) {
         // If trying to access v2 without permission, check if they have v1 access for similar route
-        const v1Equivalent = pathname.replace('/v2/', '/v1/');
+        const v1Equivalent = pathname.replace('/Inventory/', '/Sale/');
         if (hasAccess(v1Equivalent)) {
           redirectPath = v1Equivalent;
-        } else if (hasAccess('/v1/dashboard')) {
-          redirectPath = '/v1/dashboard';
+        } else if (hasAccess('/Sale/dashboard')) {
+          redirectPath = '/Sale/dashboard';
         } else {
           // Find first accessible route for the user
           const allowedRoutes = getAllowedRoutes();
           const firstAllowedRoute = allowedRoutes.find(route => 
-            route.startsWith('/v1/') || route.startsWith('/v2/')
+            route.startsWith('/Sale/') || route.startsWith('/Inventory/')
           );
           redirectPath = firstAllowedRoute || '/unauthorized';
         }
-      } else if (pathname.startsWith('/v1/')) {
+      } else if (pathname.startsWith('/Sale/')) {
         // If trying to access v1 without permission, check if they have v2 access for similar route
-        const v2Equivalent = pathname.replace('/v1/', '/v2/');
+        const v2Equivalent = pathname.replace('/Sale/', '/Inventory/');
         if (hasAccess(v2Equivalent)) {
           redirectPath = v2Equivalent;
         }

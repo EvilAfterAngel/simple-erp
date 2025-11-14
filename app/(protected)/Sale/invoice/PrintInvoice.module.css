@@ -1,0 +1,90 @@
+@font-face {
+  font-family: 'Branden Raulner';
+  src: url('/fonts/BrandenRaulner-Regular.woff2') format('woff2'),
+       url('/fonts/BrandenRaulner-Regular.woff') format('woff');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+.printOverlay {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background-color: rgba(0, 0, 0, 0.5);
+    padding: 20px;
+    min-height: 100vh;
+}
+
+/* --- A4 Page Styles --- */
+.a4Page {
+    width: 21cm;
+    min-height: 29.7cm;
+    padding: 1cm;
+    margin: 1cm auto;
+    background-color: white;
+    box-shadow: 0 0 0.5cm rgba(0, 0, 0, 0.3);
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 10pt;
+    line-height: 1.4;
+    color: #000000;
+}
+
+.invoiceWrapper {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+}
+
+.contentWrapper {
+    flex-grow: 1;
+}
+
+/* ==========================================================================
+   PRINT STYLES
+   ========================================================================== */
+@media print {
+    @page {
+        size: A4;
+        margin: 1cm; /* Match the padding of .a4Page */
+    }
+
+    /* Your other print styles are fine */
+    :global(.no-print) {
+        display: none !important;
+    }
+
+    body {
+        background: white;
+    }
+
+    .printOverlay {
+        position: static;
+        padding: 0;
+        margin: 0;
+        background-color: transparent;
+        box-shadow: none;
+        min-height: auto;
+    }
+
+    .a4Page {
+        width: 100%;
+        min-height: initial;
+        padding: 0;
+        margin: 0;
+        box-shadow: none;
+        border: none;
+    }
+}
+
+/* ==========================================================================
+   Global styles for managing the on-screen preview state
+   ========================================================================== */
+:global(body.print-preview-active) {
+    overflow: hidden;
+}
+
+:global(.print-preview-active) > *:not([class*="printOverlay"]) {
+    display: none !important;
+}

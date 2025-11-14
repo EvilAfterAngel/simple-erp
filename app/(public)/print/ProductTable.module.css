@@ -1,0 +1,44 @@
+/* app/(public)/print/Table.module.css (Corrected) */
+.printTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9pt;
+}
+
+.printTable th,
+.printTable td {
+  padding: 8px;
+  text-align: left;
+  border: none; /* Remove all borders first */
+  border-bottom: 1px solid #e0e0e0; /* Add only a light bottom border */
+}
+
+.printTable thead th {
+  font-weight: bold;
+  text-align: center;
+  background-color: transparent; /* No background color */
+  border-bottom: 2px solid #000; /* Solid black line for the header bottom */
+}
+
+.printTable tbody tr:last-child td {
+  border-bottom: none; /* No border on the last row of the body */
+}
+
+.printTable tfoot td {
+  font-weight: bold;
+  border-top: 1px solid #e0e0e0; /* Light line above the footer */
+  padding-top: 8px;
+}
+
+/* Helper classes for alignment */
+.textLeft {
+  text-align: left;
+}
+
+.textCenter {
+  text-align: center;
+}
+
+.textRight {
+  text-align: right;
+}

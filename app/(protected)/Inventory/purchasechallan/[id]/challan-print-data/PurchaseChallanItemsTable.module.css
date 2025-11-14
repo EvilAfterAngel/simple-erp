@@ -1,0 +1,75 @@
+/* Styles for items table and comments */
+.itemsSection {
+    margin-bottom: 1.5rem;
+}
+.itemsSectionTitle {
+    font-size: 14pt;
+    font-weight: bold;
+    margin-bottom: 1rem;
+    color: #000;
+}
+
+.itemsTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10pt;
+}
+.itemsTable th, .itemsTable td {
+    border: 1px solid #ccc;
+    padding: 8px;
+    text-align: left;
+}
+.itemsTable th {
+    background-color: #f2f2f2;
+    font-weight: bold;
+}
+.itemsTable .qtyCol {
+    text-align: center;
+}
+
+.commentsSection {
+    margin-top: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.commentsTitle {
+    font-size: 12pt;
+    font-weight: bold;
+    margin-top: 0;
+    margin-bottom: 0.5rem;
+    color: #000;
+}
+
+.commentsBox {
+    border: 1px solid #ccc;
+    padding: 0.75rem;
+    min-height: 50px;
+    background-color: #fcfcfc;
+    font-size: 10pt;
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
+.commentsBox p {
+    margin: 0;
+}
+
+/* @media print overrides for items table and comments */
+@media print {
+    .itemsSection {
+        font-size: 8pt;
+    }
+    .itemsSectionTitle, .commentsTitle {
+        font-size: 10pt;
+    }
+    .itemsTable th, .itemsTable td {
+        padding: 4px;
+    }
+    .commentsBox {
+        min-height: 30px;
+        padding: 0.5rem;
+        background-color: white !important; /* Force white background */
+    }
+    .itemsTable th {
+        background-color: white !important; /* Force white background */
+    }
+}

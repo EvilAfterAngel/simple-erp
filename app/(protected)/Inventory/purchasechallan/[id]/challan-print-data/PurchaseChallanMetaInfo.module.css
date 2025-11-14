@@ -1,0 +1,83 @@
+/* Styles for title and meta info */
+.documentTitleCentered {
+    text-align: center;
+    font-size: 18pt;
+    font-weight: bold;
+    color: #000;
+    margin: 1.5rem 0 2rem 0;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #000;
+    display: block;
+}
+
+.metaInfoSingleColumn {
+    margin-bottom: 1.5rem;
+    font-size: 11pt;
+    line-height: 1.8;
+}
+.metaInfoSingleColumn p {
+    margin: 0;
+    padding: 0;
+}
+.metaInfoSingleColumn strong {
+    min-width: 120px;
+    display: inline-block;
+}
+
+.status {
+    font-weight: bold;
+    color: inherit;
+    text-transform: capitalize;
+}
+
+.supplierWarehouseSection {
+    display: flex;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.infoBox {
+    flex: 1;
+    border: 1px solid #ccc;
+    padding: 1rem;
+    background-color: #fcfcfc;
+    font-size: 10pt;
+    line-height: 1.6;
+}
+
+.infoBoxTitle {
+    font-size: 12pt;
+    font-weight: bold;
+    margin-top: 0;
+    margin-bottom: 0.75rem;
+    color: #000;
+}
+.infoBox p {
+    margin: 0;
+    padding: 0;
+}
+.infoBox strong {
+    min-width: 60px;
+    display: inline-block;
+}
+
+/* @media print overrides for meta info */
+@media print {
+    .documentTitleCentered {
+        font-size: 14pt;
+        margin: 0.75rem 0 1rem 0;
+    }
+
+    .metaInfoSingleColumn,
+    .supplierWarehouseSection {
+        font-size: 8pt;
+    }
+    .metaInfoSingleColumn strong, .infoBox strong {
+        min-width: unset;
+        display: inline;
+    }
+    .infoBoxTitle {
+        font-size: 10pt;
+    }
+}

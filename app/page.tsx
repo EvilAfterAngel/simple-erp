@@ -1,6 +1,6 @@
 
 import type { Metadata } from 'next';
-import Home from "./home/page";
+import Home from "./(public)/home/page";
 import { PublicNav } from '@/components/PublicNav';
 
 

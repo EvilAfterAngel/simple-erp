@@ -1,0 +1,120 @@
+.headerGrid {
+  display: flex;
+  gap: 0px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #ffffff;
+  margin-bottom: 0px;
+  align-items: flex-start;
+  position: relative;
+}
+
+.leftColumn {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding-right: 20px;
+}
+
+.rightColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: 1;
+  padding-left: 20px;
+  position: relative;
+}
+
+.companyLogo {
+  max-width: 250px;
+  height: auto;
+  margin-bottom: 20px;
+}
+
+
+.customerDetails {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin-top: 150px;
+}
+
+.customerDetails .detailItem {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  margin-top: 5px;
+  width: auto;
+  min-width: 250px;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.customerDetails .detailItem label {
+  font-weight: 500;
+  text-align: right;
+  padding-right: 10px;
+}
+
+.customerDetails .detailItem span {
+  font-weight: bold;
+  text-align: left;
+}
+
+.companyDetails {
+  text-align: right;
+  margin-bottom: 40px;
+  font-size: 1.2em;
+  width: 100%;
+}
+
+.companyDetails p {
+  margin: 2px 0;
+}
+
+.titleAndMetaContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: 100%;
+}
+
+.quotationTitle {
+  font-size: 24pt;
+  font-weight: bold;
+  text-decoration: underline;
+  text-underline-offset: 8px;
+  letter-spacing: 0px;
+  position: absolute;
+  top: 125px;
+  right: 40%; 
+  transform: translateX(-50%);
+  z-index: 10;
+}
+
+.quotationMeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start; /* Align its internal elements to the left */
+  width: auto;
+  min-width: 250px;
+  margin-left: 0px; /* Or a specific margin */
+  margin-top: 130px;
+}
+
+.quotationMeta .metaItem {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  margin-bottom: 5px;
+  width: 100%;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.quotationMeta .metaItem label {
+  font-weight: 500;
+  text-align: right;
+  padding-right: 10px;
+}
+.quotationMeta .metaItem span {
+  font-weight: bold;
+  text-align: left;
+}

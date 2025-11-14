@@ -1,0 +1,49 @@
+/* app/(protected)/Sale/quotations/components/QuotationMeta.module.css */
+
+.invoiceMetaGrid { /* Reusing the same class name for exact styling */
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    margin-bottom: 25px;
+    font-size: 10pt; /* Keep font-size for print consistency */
+    border-bottom: 1px solid #eee;
+    padding-bottom: 15px;
+}
+
+/* Renamed these section classes to use the same names as the Invoice component */
+.customerdetailSection,
+.invoicedetailSection {
+    flex: 1; /* This seems redundant with grid, but keeping it if it has a purpose */
+}
+
+/* Renamed these item classes to use the same names as the Invoice component */
+.customerdetailItem,
+.invoicedetailItem {
+    display: grid;
+    grid-template-columns: 90px 1fr; /* Fixed width for labels */
+    gap: 8px;
+}
+
+.customerdetailItem label,
+.invoicedetailItem label {
+    font-weight: 600;
+    color: #555;
+}
+
+/* Print specific styles */
+@media print {
+  .invoiceMetaGrid {
+    border-bottom: 1px solid #000; /* Black border for print */
+    padding-bottom: 10px;
+    gap: 15px; /* Slightly reduce gap for print */
+    font-size: 9pt; /* Match previous print font size */
+  }
+  .customerdetailItem label,
+  .invoicedetailItem label {
+    color: #000; /* Black text for labels in print */
+  }
+  .customerdetailItem span,
+  .invoicedetailItem span {
+    color: #000; /* Black text for values in print */
+  }
+}

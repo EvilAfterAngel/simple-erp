@@ -1,35 +1,26 @@
+// next.config.js
+/** @type {import('next').NextConfig} */
 const nextConfig = {
+  serverExternalPackages: ["@react-pdf/renderer"],
   images: {
     remotePatterns: [
       {
         protocol: 'http',
         hostname: '127.0.0.1',
-        port: '8000', //If you are using port
-        pathname: '/media/**', // Allow any path under /media/ (or your image directory)
+        port: '8000',
       },
       {
-        protocol: 'http',
-        hostname: '127.0.0.1',
-        port: '8000', //If you are using port
-        pathname: '/media/**',
+        protocol: 'http', 
+        hostname: 'localhost',
+        port: '8000',
+      },
+      // Add your production domain when you deploy
+      {
+        protocol: 'https',
+        hostname: 'www.htmmm.com',
       },
     ],
   },
 };
 
 module.exports = nextConfig;
-
-//For a production environment, you would replace localhost with the actual hostname of your image server:
-//const nextConfig = {
-//  images: {
-//    remotePatterns: [
-//      {
-//        protocol: 'https', // Assuming you use HTTPS in production
-//        hostname: 'your-image-server.com',
-//        pathname: '/images/**', // Specify the exact path of your images
-//      },
-//    ],
-//  },
-//};
-
-//module.exports = nextConfig;

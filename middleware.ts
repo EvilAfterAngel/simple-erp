@@ -16,10 +16,10 @@ export async function middleware(req: NextRequest) {
 
   // 1. Handle special case for /v1 and /v2 roots
   if (pathname === '/v1') {
-    return NextResponse.redirect(new URL('/v1/dashboard', req.url));
+    return NextResponse.redirect(new URL('/Sale/dashboard', req.url));
   }
   if (pathname === '/v2') {
-    return NextResponse.redirect(new URL('/v2/dashboard', req.url));
+    return NextResponse.redirect(new URL('/Inventory/dashboard', req.url));
   }
 
   // 2. Handle unauthenticated users
@@ -72,22 +72,22 @@ export async function middleware(req: NextRequest) {
 
     // Handle users with specific department restrictions
     if (isV1User && isUser) {
-      // User is from a v1-only department, only allowed in /v1/*
-      if (pathname.startsWith('/v1/')) {
+      // User is from a v1-only department, only allowed in /Sale/*
+      if (pathname.startsWith('/Sale/')) {
         return NextResponse.next(); // Allow access to /v1 routes
       } else {
         // Redirect any other attempt to their v1 dashboard.
-        return NextResponse.redirect(new URL('/v1/dashboard', req.url));
+        return NextResponse.redirect(new URL('/Sale/dashboard', req.url));
       }
     }
 
     if (isV2User && isUser) {
-      // User is from a v2-only department, only allowed in /v2/*
-      if (pathname.startsWith('/v2/')) {
+      // User is from a v2-only department, only allowed in /Inventory/*
+      if (pathname.startsWith('/Inventory/')) {
         return NextResponse.next(); // Allow access to /v2 routes
       } else {
         // Redirect any other attempt to their v2 dashboard.
-        return NextResponse.redirect(new URL('/v2/dashboard', req.url));
+        return NextResponse.redirect(new URL('/Inventory/dashboard', req.url));
       }
     }
 
@@ -95,7 +95,7 @@ export async function middleware(req: NextRequest) {
     if (isUser) {
       // Example Rule: Regular users can access v1 and v2 for now.
       // You can adjust this logic as needed.
-      if (pathname.startsWith('/v1/') || pathname.startsWith('/v2/')) {
+      if (pathname.startsWith('/Sale/') || pathname.startsWith('/Inventory/')) {
         return NextResponse.next();
       }
       // Redirect them home if they try to access other versions like /v3, etc.

@@ -1,0 +1,44 @@
+/* Page.footer.module.css - Alternative */
+.printFooter {
+  position: relative;
+  width: 100%;
+  padding-top: 60px;
+  font-size: 9pt;
+  margin-top: 100px; /* Push it down to appear at bottom */
+}
+
+.signatures {
+  display: flex;
+  justify-content: space-between;
+  text-align: center;
+  width: 90%;
+}
+
+.signatureBox {
+  flex: 1;
+  margin: 0 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.signatureBox:first-child { margin-left: 0; }
+.signatureBox:last-child { margin-right: 0; }
+
+.signatureTitle {
+  border-top: 1px solid #000;
+  padding-top: 8px;
+  width: 100%;
+  margin-top: 20px;
+}
+
+@media print {
+  .printFooter {
+    position: absolute;
+    bottom: 1.5cm;
+    left: 1.5cm;
+    right: 1.5cm;
+    margin-top: 0;
+    padding-top: 0;
+  }
+}

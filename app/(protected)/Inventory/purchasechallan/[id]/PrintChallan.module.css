@@ -1,0 +1,100 @@
+/* app/Inventory/purchasechallan/[id]/PrintChallan.module.css */
+
+.printOverlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.a4Page {
+    background: white;
+    width: 210mm;
+    min-height: 297mm;
+    margin: 1rem auto;
+    padding: 1.5cm;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    color: #333;
+    font-family: Arial, sans-serif;
+    font-size: 11pt;
+    line-height: 1.5;
+    display: flex; /* Make it a flex container */
+    flex-direction: column; /* Stack header, main, and footer vertically */
+}
+
+.challanWrapper {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%; /* Ensure it takes full height of a4Page */
+    flex-grow: 1; /* Allow wrapper to grow to fill a4Page */
+}
+.challanWrapper > main {
+    flex-grow: 1; /* Allows main content to fill available space on screen */
+    /* This pushes the footer to the bottom on screen preview */
+}
+
+/* ==========================================================================
+   PRINT STYLES
+   ========================================================================== */
+@media print {
+    @page {
+        size: A4;
+        margin: 1.5cm;
+    }
+    :global(body.print-preview-active > *) { display: none !important; }
+    :global(body.print-preview-active) .printOverlay { display: block !important; }
+    :global(.no-print) { display: none !important; }
+
+    :global(body) {
+        filter: grayscale(100%);
+    }
+
+    .companyLogo { /* Override grayscale for logo */
+        filter: grayscale(0%);
+    }
+
+    .printOverlay {
+        position: static;
+        background: none;
+        padding: 0;
+        margin: 0;
+        overflow: visible;
+    }
+
+    .a4Page {
+        width: 100%;
+        min-height: 0; /* Reset min-height for print to allow content to dictate height */
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+        border: none;
+        display: block; /* Important for print media, don't use flex here */
+    }
+
+    .challanWrapper {
+        display: block; /* Don't use flexbox for print inside challengerWrapper */
+        min-height: auto;
+    }
+
+    .challanWrapper > main {
+        flex-grow: 0;
+        margin-bottom: 1.5rem; /* Add some space before footer in print */
+    }
+}
+
+/* ==========================================================================
+   Global styles for managing the on-screen preview state
+   ========================================================================== */
+:global(body.print-preview-active) {
+    overflow: hidden;
+}
+
+/* This is a global override for the active state,
+   Make sure it targets *all* elements not part of the print overlay.
+   Your existing rule might be fine:
+   :global(.print-preview-active) > *:not([class*="printOverlay"]) {
+       display: none !important;
+   }
+   If not, use a more specific one like below (already present in your existing module):
+   :global(body.print-preview-active > *) { display: none !important; }
+   :global(body.print-preview-active) .printOverlay { display: block !important; }
+*/
