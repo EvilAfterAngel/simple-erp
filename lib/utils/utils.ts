@@ -58,7 +58,7 @@ export const formatDate = (dateInput: string | Date | null | undefined, format?:
     }
 };
 
-export const formatDateTime = (dateString: string | null | undefined): string => {
+export const formatDateTime = (dateString: string | null | undefined, p0: { timeStyle: string; }): string => {
     if (!dateString) return 'N/A';
     const date = parseDateTime(dateString);
     if (!date) return 'Invalid Date';

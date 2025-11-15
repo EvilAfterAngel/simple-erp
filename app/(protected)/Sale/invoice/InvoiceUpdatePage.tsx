@@ -38,6 +38,7 @@ import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
 import InvoicePaymentForm from '@/app/(protected)/Sale/invoice/InvoicePaymentForm';
 import PrintInvoice from '@/app/(protected)/Sale/invoice/PrintInvoice';
 import { Skeleton } from '@/components/ui/skeleton';
+import { FileText } from 'lucide-react';
 
 
 const getStatusColor = (status: Invoice['status']) => {
@@ -150,7 +151,6 @@ const InvoiceUpdatePage: React.FC<InvoiceUpdatePageProps> = ({ invoiceId }) => {
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
-  const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
   
   const dueAmount = useMemo(() => {
     if (!invoice) return 0;
@@ -219,9 +219,13 @@ const InvoiceUpdatePage: React.FC<InvoiceUpdatePageProps> = ({ invoiceId }) => {
              <Badge className={`px-3 py-1 text-sm capitalize border self-start md:self-center ${getStatusColor(invoice.status)}`}>
                 {invoice.status}
             </Badge>
-            <Button variant="outline" onClick={() => setIsPrintPreviewOpen(true)}>
-                <Printer className="mr-2 h-4 w-4" />
-                Print
+            <Button
+              asChild
+              variant="default"
+            >
+              <Link href={`/Sale/invoice/${invoiceId}/invoice-pdf-viewer`}>
+                <FileText className="mr-2 h-4 w-4" /> Print / Save
+              </Link>
             </Button>
             <Button
               onClick={() => setIsPaymentModalOpen(true)}
@@ -381,13 +385,6 @@ const InvoiceUpdatePage: React.FC<InvoiceUpdatePageProps> = ({ invoiceId }) => {
         }}
         invoiceId={invoiceId}
       />
-      
-      {isPrintPreviewOpen && (
-        <PrintInvoice
-            params={{ invoiceId: invoiceId.toString() }}
-            onClose={() => setIsPrintPreviewOpen(false)}
-        />
-      )}
     </>
   );
 };

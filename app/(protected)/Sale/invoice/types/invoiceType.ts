@@ -33,6 +33,12 @@ export interface MinimalReturn {
   return_date: string;
 }
 
+export interface MinimalInvoicePayment {
+  amount: string;
+  payment_type_name: string;
+  payment_date: string;
+}
+
 export interface InvoiceItem {
   payment_type: string;
   id: number;
@@ -40,6 +46,7 @@ export interface InvoiceItem {
   quantity: number;
   returned_quantity: number;
   unit_cost: string;
+  discount: string;
   total_price: string;
   payment_status: string;
   challan_item_status: string;
@@ -56,6 +63,7 @@ export interface Invoice {
   branch: MinimalBranch;
   created_by: MinimalUser;
   created_at: string;
+  notes: string;
   
   total_amount: string;
   original_total_amount: string;
@@ -66,6 +74,7 @@ export interface Invoice {
   
   items: InvoiceItem[];
   returns: MinimalReturn[];
+  payment_details: MinimalInvoicePayment[]; // New field
 }
 
 export interface PaginatedResponse<T> {

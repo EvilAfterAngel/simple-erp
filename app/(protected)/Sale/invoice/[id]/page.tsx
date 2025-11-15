@@ -6,6 +6,9 @@ import BreadCrumb from "@/components/BreadCrumb";
 import { AppSidebar } from "@/components/app-sidebar";
 import InvoiceUpdatePage from '@/app/(protected)/Sale/invoice/InvoiceUpdatePage';
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Button } from "@/components/ui/button";
+import { FileText } from 'lucide-react';
 
 interface PageProps {
   params: {
@@ -40,6 +43,8 @@ export default async function Page({ params }: PageProps) {
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 h-4" />
             <BreadCrumb />
+            <Link href={`/Sale/invoice/${id}/invoice-pdf-viewer`} passHref>
+            </Link>
           </div>
         </header>
         <div className="flex flex-1 flex-col gap-4 p-4 pt-0">

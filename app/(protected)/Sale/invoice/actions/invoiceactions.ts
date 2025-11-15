@@ -414,6 +414,27 @@ export async function fetchAllPaginatedResults<T>(
     return allResults;
 }
 
+export interface HydratedInvoice extends T.Invoice {
+    items: T.InvoiceItem[];
+}
+
+export const getHydratedInvoiceForPrint = async (id: number): Promise<HydratedInvoice> => {
+    try {
+        const [invoiceDetails, invoiceItems] = await Promise.all([
+            getInvoiceById(id),
+            getInvoiceItemsByInvoice(id),
+        ]);
+
+        return {
+            ...invoiceDetails,
+            items: invoiceItems,
+        };
+    } catch (error) {
+        console.error(`Failed to fetch hydrated data for invoice ID ${id}:`, error);
+        throw new Error(`Failed to load necessary data for printing: ${error instanceof Error ? error.message : String(error)}`);
+    }
+};
+
 export const cancelInvoice = async (invoiceId: number): Promise<{ status: string; message: string; }> => {
     const formattedEndpoint = ensureTrailingSlash('pos/invoice/');
     const url = `${formattedEndpoint}${invoiceId}/cancel/`;

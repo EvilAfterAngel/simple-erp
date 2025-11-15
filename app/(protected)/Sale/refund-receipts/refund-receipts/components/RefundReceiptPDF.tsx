@@ -406,17 +406,17 @@ export const RefundReceiptPDF = ({ receipt, logoData }: RefundReceiptPDFProps) =
         <View style={styles.headerContainer}>
           <CompanyLogo logoData={logoData} />
           <View style={styles.companyInfo}>
-            <Text style={styles.companyName}>{logoData?.companyName || 'Harrington'}</Text>
+            <Text style={styles.companyName}>{logoData?.companyName || 'N/A'}</Text>
             <View style={styles.companyDetailRow}>
               <MapPinMinusIcon style={styles.iconStyle} />
               <Text style={styles.companyDetails}>
-                {headerAddress || 'Test Showroom Address'}
+                {headerAddress || 'N/A'}
               </Text>
             </View>
             <View style={styles.companyDetailRow}>
               <PhoneIcon style={styles.iconStyle} />
               <Text style={styles.companyDetails}>
-                {headerPhone || '01648686424'}
+                {headerPhone || 'N/A'}
               </Text>
             </View>
           </View>

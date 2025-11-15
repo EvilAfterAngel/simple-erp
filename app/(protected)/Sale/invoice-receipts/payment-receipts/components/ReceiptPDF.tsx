@@ -1,10 +1,11 @@
 "use client";
 
 import { Document, Page, Text, View, StyleSheet, Svg, Path, Circle } from '@react-pdf/renderer';
-import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
+import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils/utils';
 import type { HydratedReceipt } from '../actions/paymentreceiptsactions';
 import { CompanyLogo } from '@/app/(protected)/PrintData/componentsforprint/CompanyLogo';
 import type { LogoData as TLogoData } from '@/app/(protected)/PrintData/types';
+import { numberToWords } from '@/lib/utils/formatters';
 
 // --- STYLES ---
 const BORDER_COLOR = '#e0e0e0';
@@ -145,23 +146,29 @@ const styles = StyleSheet.create({
   colBranchName: { width: '30%' },
   colInvoiceTotal: { width: '28%', textAlign: 'right' },
 
-  // Summary Section
+  // Summary Section (for side by side layout)
   summarySection: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 10,
     marginTop: 10,
   },
+  
+  // Payment Method Card
   paymentMethodCard: {
-    width: '38%',
+    width: '55%',
     border: `1pt solid ${BORDER_COLOR}`,
     borderRadius: 3
   },
+  
+  // Financial Summary Card
   paymentSummaryCard: {
-    width: '60%',
+    width: '40%',
     border: `1pt solid ${BORDER_COLOR}`,
     borderRadius: 3
   },
+  
+  // Card Styles
   cardHeader: {
     backgroundColor: ACCENT_COLOR_LIGHT,
     fontWeight: 'bold',
@@ -173,21 +180,33 @@ const styles = StyleSheet.create({
   cardRow: {
     flexDirection: 'row',
     padding: 6,
-    borderBottom: `1pt solid ${BORDER_COLOR}`
+    borderBottom: `1pt solid ${BORDER_COLOR}`,
+    fontSize: 9,
   },
   cardRowLast: {
-    borderBottomWidth: 0
+    borderBottomWidth: 0,
   },
   cardLabel: {
-    fontSize: 9,
-    color: SECONDARY_TEXT_COLOR,
-    width: '40%'
+    color: SECONDARY_TEXT_COLOR, // Default light grey text
+    width: '60%'
   },
   cardValue: {
-    fontSize: 9,
     color: '#000',
-    width: '60%',
-    fontWeight: 'bold'
+    width: '40%',
+    fontWeight: 'bold',
+    textAlign: 'right'
+  },
+  
+  // In Words Box
+  inWordsBox: {
+    border: `1pt solid ${BORDER_COLOR}`,
+    padding: 8,
+    marginBottom: 5,
+    borderRadius: 3,
+  },
+  inWordsText: {
+    fontSize: 9,
+    color: SECONDARY_TEXT_COLOR,
   },
 
   // Notes Section
@@ -335,7 +354,7 @@ const InvoiceSummaryTable: React.FC<{ invoiceDetails: HydratedReceipt['invoice_d
 };
 
 // --- PaymentSummaryTable Component ---
-const PaymentSummaryTable: React.FC<{
+const FinancialSummaryCardForReceipt: React.FC<{
   invoiceTotal: string;
   totalPaid: string;
   remainingDue: string;
@@ -348,20 +367,20 @@ const PaymentSummaryTable: React.FC<{
       <View style={styles.cardHeader}><Text>Financial Summary</Text></View>
       <View style={styles.cardRow}>
         <Text style={styles.cardLabel}>Invoice Total:</Text>
-        <Text style={styles.cardValue}>{formatCurrency(invoiceTotal)}</Text>
+        <Text style={styles.cardValue}>Tk {formatCurrency(invoiceTotal)}</Text>
       </View>
       <View style={styles.cardRow}>
         <Text style={styles.cardLabel}>Amount Paid:</Text>
-        <Text style={styles.cardValue}>{formatCurrency(totalPaid)}</Text>
+        <Text style={styles.cardValue}>Tk {formatCurrency(totalPaid)}</Text>
       </View>
       <View style={[styles.cardRow, styles.cardRowLast]}>
-        <Text style={[styles.cardLabel, { fontWeight: 'bold' }]}>Remaining Due:</Text>
+        <Text style={[styles.cardLabel, { fontWeight: 'bold', color: '#000' }]}>Remaining Due:</Text>
         <Text style={[
           styles.cardValue,
           { fontWeight: 'bold' },
           isPositiveDue ? { color: WARNING_COLOR } : { color: '#000' }
         ]}>
-          {formatCurrency(remainingDue)}
+          Tk {formatCurrency(remainingDue)}
         </Text>
       </View>
     </View>
@@ -369,16 +388,32 @@ const PaymentSummaryTable: React.FC<{
 };
 
 // --- PaymentMethodCard Component ---
-const PaymentMethodCard: React.FC<{ receipt: HydratedReceipt }> = ({ receipt }) => (
+const PaymentMethodCard: React.FC<{
+  amountInWords: string;
+  paymentType: string;
+  accountDetails: any;
+  paymentDate: string;
+}> = ({ amountInWords, paymentType, accountDetails, paymentDate }) => (
   <View style={styles.paymentMethodCard}>
     <View style={styles.cardHeader}><Text>Payment Method</Text></View>
+    
+    {/* In Words Section */}
+    <View style={styles.inWordsBox}>
+      <Text style={styles.inWordsText}>In Words: {amountInWords}</Text>
+    </View>
+    
+    {/* Payment Details */}
     <View style={styles.cardRow}>
       <Text style={styles.cardLabel}>Type:</Text>
-      <Text style={styles.cardValue}>{receipt.payment_type_name || 'N/A'}</Text>
+      <Text style={styles.cardValue}>{paymentType || 'N/A'}</Text>
+    </View>
+    <View style={styles.cardRow}>
+      <Text style={styles.cardLabel}>Account:</Text>
+      <Text style={styles.cardValue}>{formatAccountDetails(accountDetails) || 'N/A'}</Text>
     </View>
     <View style={[styles.cardRow, styles.cardRowLast]}>
-      <Text style={styles.cardLabel}>Account:</Text>
-      <Text style={styles.cardValue}>{formatAccountDetails(receipt.account_details) || 'N/A'}</Text>
+      <Text style={styles.cardLabel}>Date Paid:</Text>
+      <Text style={styles.cardValue}>{formatDateTime(paymentDate, { dateStyle: 'short', timeStyle: 'short' })}</Text>
     </View>
   </View>
 );
@@ -447,7 +482,7 @@ export const ReceiptPDF = ({ receipt, logoData }: ReceiptPDFProps) => {
           <View style={styles.detailsColumn}>
             <Text style={styles.sectionTitle}>Receipt Details</Text>
             <DetailRow label="Receipt No" value={receipt.receipt_number} />
-            <DetailRow label="Date Paid" value={formatDateTime(receipt.issued_at)} />
+            <DetailRow label="Date Paid" value={formatDate(receipt.issued_at)} />
             <DetailRow label="Processed By" value={issuedByName} />
           </View>
         </View>
@@ -462,8 +497,13 @@ export const ReceiptPDF = ({ receipt, logoData }: ReceiptPDFProps) => {
 
         {/* Payment Summary Section */}
         <View style={styles.summarySection}>
-          <PaymentMethodCard receipt={receipt} />
-          <PaymentSummaryTable
+          <PaymentMethodCard
+            amountInWords={numberToWords(parseFloat(receipt.amount || '0'))}
+            paymentType={receipt.payment_type_name}
+            accountDetails={receipt.account_details}
+            paymentDate={receipt.issued_at}
+          />
+          <FinancialSummaryCardForReceipt
             invoiceTotal={invoiceTotal}
             totalPaid={totalPaid}
             remainingDue={remainingDue}
