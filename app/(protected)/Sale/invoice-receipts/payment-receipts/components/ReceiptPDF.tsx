@@ -413,7 +413,7 @@ const PaymentMethodCard: React.FC<{
     </View>
     <View style={[styles.cardRow, styles.cardRowLast]}>
       <Text style={styles.cardLabel}>Date Paid:</Text>
-      <Text style={styles.cardValue}>{formatDateTime(paymentDate, { dateStyle: 'short', timeStyle: 'short' })}</Text>
+      <Text style={styles.cardValue}>{formatDateTime(paymentDate, { timeStyle: 'short' })}</Text>
     </View>
   </View>
 );
