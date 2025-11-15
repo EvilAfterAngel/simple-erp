@@ -1,14 +1,15 @@
-// app/Sale/customers/page.tsx
+// app\(protected)\Sale\invoice-receipts\page.tsx
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import BreadCrumb from "@/components/BreadCrumb";
 import { AppSidebar } from "@/components/app-sidebar";
 import type { Metadata } from 'next';
-import PaymentReceipts from "./payment-receipts/payment-receipts-list";
+import PaymentReceipts from "./invoice-recipts";
+
 
 export const metadata: Metadata = {
-  title: 'Payment Receipts',
-  description: 'List Of All Payment Receipts',
+  title: 'Invoice Payments',
+  description: 'List Of All Invoice Payment',
 };
 
 export default function Page() {

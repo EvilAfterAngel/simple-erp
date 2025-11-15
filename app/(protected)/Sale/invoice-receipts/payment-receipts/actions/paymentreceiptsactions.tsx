@@ -1,22 +1,25 @@
-// app/Sale/payment-receipts/actions/paymentreceiptsactions.tsx
+// app/(protected)/Sale/invoice-receipts/payment-receipts/actions/paymentreceiptsactions.tsx
 
 'use server';
 
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/paymentreceiptstypes';
-import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
-import { getInvoiceById } from '@/app/(protected)/Sale/invoice/actions/invoiceactions';
 import { PaymentReceiptListQueryParams } from '../types/paymentreceiptstypes';
+import { getInvoiceById,getInvoiceItemsByInvoice,InvoicePrintData,getInvoices } from '@/app/(protected)/Sale/invoice/actions/invoiceactions';
 
 const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
-
 
 export interface PaginatedResponse<T> {
     count: number;
     next: string | null;
     previous: string | null;
     results: T[];
+}
+
+export interface HydratedReceipt extends T.PaymentReceipt {
+    invoice_details: T.Invoice | null;
+    invoice_items: T.InvoiceItem[];
 }
 
 async function handleApiError(response: Response): Promise<never> {
@@ -64,23 +67,20 @@ async function fetchPaginatedData<T>(endpoint: string, params?: URLSearchParams)
 }
 
 // --- API Endpoints ---
-const paymentReceiptsEndpoint = 'pos/payment-receipts/';
-const organizationsEndpoint = 'organizations/';
-
-
+const paymentReceiptsEndpoint = 'pos/payment-receipts/'; // This is correct!
 
 // --- Payment Receipt Actions ---
 
 export const getPaymentReceipts = async (queryParams?: PaymentReceiptListQueryParams): Promise<T.PaymentReceiptListResponse> => {
-const params = new URLSearchParams();
-if (queryParams) {
-Object.entries(queryParams).forEach(([key, value]) => {
-if (value !== undefined && value !== null) {
-params.append(key, String(value));
-}
-});
-}
-return fetchPaginatedData<T.PaymentReceipt>(paymentReceiptsEndpoint, params);
+    const params = new URLSearchParams();
+    if (queryParams) {
+        Object.entries(queryParams).forEach(([key, value]) => {
+            if (value !== undefined && value !== null) {
+                params.append(key, String(value));
+            }
+        });
+    }
+    return fetchPaginatedData<T.PaymentReceipt>(paymentReceiptsEndpoint, params);
 };
 
 export const getPaymentReceiptById = async (id: number): Promise<T.PaymentReceipt> => {
@@ -89,23 +89,39 @@ export const getPaymentReceiptById = async (id: number): Promise<T.PaymentReceip
     return response.json();
 };
 
-export const preparePaymentReceiptPrintData = async (receiptId: number): Promise<T.PaymentReceiptPrintData> => {
+export const getHydratedPaymentReceiptForPrint = async (id: number): Promise<HydratedReceipt> => {
     try {
-        const [receiptData, orgData] = await Promise.all([
-            getPaymentReceiptById(receiptId),
-            getActiveOrganization(),
+        // 1. Fetch the base Payment Receipt
+        const paymentReceipt = await getPaymentReceiptById(id);
+
+        // CORRECTED: Check for `invoice_id` instead of `invoice`
+        if (!paymentReceipt.invoice_id) {
+            // Handle case where receipt is not linked to an invoice
+            return {
+                ...paymentReceipt,
+                invoice_details: null,
+                invoice_items: [],
+            };
+        }
+        
+        // CORRECTED: Use the `invoice_id` property from the receipt object
+        const invoiceId = paymentReceipt.invoice_id;
+
+        // 2. Fetch the associated Invoice details and its line items concurrently
+        const [invoiceDetails, invoiceItems] = await Promise.all([
+            getInvoiceById(invoiceId),
+            getInvoiceItemsByInvoice(invoiceId),
         ]);
-        const invoiceData = await getInvoiceById(receiptData.invoice_id);
-        const printData: T.PaymentReceiptPrintData = {
-            receipt: receiptData,
-            organization: orgData,
-            invoice: invoiceData,
+
+        // 3. Compile and return the hydrated object
+        return {
+            ...paymentReceipt,
+            invoice_details: invoiceDetails,
+            invoice_items: invoiceItems,
         };
 
-        return printData;
-
-    } catch (error: any) {
-        console.error(`Error preparing print data for payment receipt ${receiptId}:`, error);
-        throw new Error(`Failed to prepare print data: ${error.message}`);
+    } catch (error) {
+        console.error(`Failed to fetch hydrated data for receipt ID ${id}:`, error);
+        throw new Error(`Failed to load necessary data for printing: ${error instanceof Error ? error.message : String(error)}`);
     }
 };

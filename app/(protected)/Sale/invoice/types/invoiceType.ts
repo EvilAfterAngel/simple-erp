@@ -34,6 +34,7 @@ export interface MinimalReturn {
 }
 
 export interface InvoiceItem {
+  payment_type: string;
   id: number;
   product: Product;
   quantity: number;

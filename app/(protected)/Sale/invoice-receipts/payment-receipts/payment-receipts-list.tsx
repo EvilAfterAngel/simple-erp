@@ -1,4 +1,4 @@
-// app/Sale/invoice-receipts/payment-receipts/page.tsx
+// C:\Users\ivo_i\Desktop\ERP\frontend\erp\app\(protected)\Sale\invoice-receipts\payment-receipts\payment-receipts-list.tsx
 
 "use client";
 
@@ -14,14 +14,18 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { useRouter } from 'next/navigation';
 import { useDebounce } from 'use-debounce';
 import { toast, Toaster } from "sonner";
-import { getPaymentReceipts } from './actions/paymentreceiptsactions';
+
 import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
+
+
+import { getPaymentReceipts } from './actions/paymentreceiptsactions';
 import { PaymentReceipt, PaymentReceiptListQueryParams } from './types/paymentreceiptstypes';
 import { MinimalCustomer } from '../../invoice/types/invoiceType';
 
+
 const ITEMS_PER_PAGE = 10;
 
-export default function PaymentReceipts() {
+export default function PaymentReceiptsList() { // Renamed to PaymentReceiptsList for clarity
   const router = useRouter();
   const [receipts, setReceipts] = useState<PaymentReceipt[]>([]);
   const [loading, setLoading] = useState(true);
@@ -104,8 +108,11 @@ export default function PaymentReceipts() {
       'cheque': 'destructive',
     };
     
+    // Ensure the `paymentType` is properly lowercased and matched to keys
+    const lowercasedType = paymentType.toLowerCase().replace(/ /g, '_'); // e.g., "Bank Transfer" -> "bank_transfer"
+    
     return (
-      <Badge variant={typeColors[paymentType.toLowerCase()] as any || 'outline'} className="capitalize">
+      <Badge variant={typeColors[lowercasedType] as any || 'outline'} className="capitalize">
         {paymentType.replace('_', ' ')}
       </Badge>
     );
@@ -249,7 +256,7 @@ export default function PaymentReceipts() {
                       </TableCell>
                       
                       <TableCell className="text-right">
-                        <div className="flex justify-end">
+                        <div className="flex justify-end gap-2">
                           <Button 
                             variant="ghost" 
                             size="sm" 
@@ -259,6 +266,8 @@ export default function PaymentReceipts() {
                             <Eye className="h-4 w-4" />
                             <span className="sr-only">View details</span>
                           </Button>
+                          
+                          {/* --- RECEIPTACTIONS COMPONENT HERE --- */}
                         </div>
                       </TableCell>
                     </TableRow>

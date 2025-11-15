@@ -198,7 +198,7 @@ export const fetchAllPaginatedData = async (
                 console.warn("Unexpected API response format: 'results' is not an array. Full response:", data);
                 throw new Error("Unexpected API response format: 'results' is not an array.");
             }
-            allResults = allResults.concat(data.results as T.Invoice[]);
+            allResults = allResults.concat(data.results as unknown as T.Invoice[]);
             nextUrl = data.next;
         } catch (error) {
             console.error("Error fetching paginated data:", error);

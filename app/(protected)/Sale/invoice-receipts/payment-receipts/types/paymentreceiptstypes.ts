@@ -1,7 +1,8 @@
-//app\v1\payment-receipts\types\paymentreceiptstypes.ts
+//app\(protected)\Sale\invoice-receipts\payment-receipts\types\paymentreceiptstypes.ts
 
 // Import necessary types from other modules
-import { MinimalCustomer, MinimalBranch, MinimalUser, Invoice } from "@/app/(protected)/Sale/invoice/types/invoiceType";
+import { MinimalCustomer, MinimalBranch, MinimalUser, MinimalReturn } from "@/app/(protected)/Sale/invoice/types/invoiceType";
+import { Product } from "@/app/(protected)/Inventory/product-catalogs/ProductTypes/ProductType";
 import { Organization } from "@/app/Settings/organization/types/organization";
 
 // --- Account Details Types ---
@@ -25,6 +26,7 @@ export interface AccountDetails {
 
 // --- Payment Receipt Types ---
 export interface PaymentReceipt {
+    invoice: any;
     id: number;
     receipt_number: string;
     invoice_number: string;
@@ -60,3 +62,37 @@ export type PaymentReceiptListQueryParams = {
     search?: string;
     ordering?: 'issued_at' | '-issued_at' | 'amount' | '-amount';
 };
+
+export interface InvoiceItem {
+  id: number;
+  product: Product;
+  quantity: number;
+  returned_quantity: number;
+  unit_cost: string;
+  total_price: string;
+  payment_status: string;
+  challan_item_status: string;
+  can_be_returned: boolean;
+  returnable_quantity: number;
+}
+
+export interface Invoice {
+  id: number;
+  invoice_number: string;
+  invoice_date: string;
+  status: 'pending' | 'processing' | 'completed' | 'cancelled';
+  customer: MinimalCustomer;
+  branch: MinimalBranch;
+  created_by: MinimalUser;
+  created_at: string;
+  
+  total_amount: string;
+  original_total_amount: string;
+  returned_amount: string;
+  adjusted_total_amount: string;
+  paid_amount: string;
+  due_amount: string;
+  
+  items: InvoiceItem[];
+  returns: MinimalReturn[];
+}

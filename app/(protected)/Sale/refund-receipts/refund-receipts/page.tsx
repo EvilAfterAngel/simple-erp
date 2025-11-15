@@ -7,8 +7,8 @@ import PaymentReceipts from "./refund-payment-receipts-list";
 
 
 export const metadata: Metadata = {
-  title: 'Payment Receipts',
-  description: "List Of All Payment Receipts",
+  title: 'Refund Payment',
+  description: "List Of All Refund Payment",
 };
 
 
