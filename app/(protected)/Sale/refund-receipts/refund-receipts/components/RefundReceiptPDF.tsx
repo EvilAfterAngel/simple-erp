@@ -6,11 +6,14 @@ import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
 import type { HydratedRefundReceipt } from '../actions/refundreceiptsactions';
 import { CompanyLogo } from '@/app/(protected)/PrintData/componentsforprint/CompanyLogo';
 import type { LogoData as TLogoData } from '@/app/(protected)/PrintData/types';
+import { numberToWords } from '@/lib/utils/formatters';
 
 // --- COMPLETE STYLES ---
 const BORDER_COLOR = '#e0e0e0';
+const ACCENT_COLOR_LIGHT = '#f0f0f0';
 const SECONDARY_TEXT_COLOR = '#555';
-const REFUND_COLOR = '#dc2626';
+const REFUND_COLOR = '#dc2626'; // Red for Refund-specific elements
+const WARNING_COLOR = '#dc2626'; // Red for Payables/Dues
 
 const styles = StyleSheet.create({
   page: {
@@ -27,7 +30,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     marginBottom: 25,
     paddingBottom: 10,
-    borderBottom: `1pt solid ${REFUND_COLOR}`
+    borderBottom: `1pt solid #000`
   },
   companyInfo: {
     flex: 1,
@@ -59,8 +62,7 @@ const styles = StyleSheet.create({
   titleSection: {
     alignItems: 'center',
     marginBottom: 15,
-    borderRadius: 4,
-    padding: 10,
+    borderRadius: 4
   },
   titleText: {
     fontSize: 18,
@@ -126,6 +128,7 @@ const styles = StyleSheet.create({
     borderBottom: `1pt solid ${BORDER_COLOR}`
   },
   tableHeader: {
+    backgroundColor: ACCENT_COLOR_LIGHT,
     fontWeight: 'bold',
     fontSize: 9,
     color: '#000'
@@ -145,48 +148,67 @@ const styles = StyleSheet.create({
   colBranchName: { width: '30%' },
   colInvoiceTotal: { width: '28%', textAlign: 'right' },
 
-  // Summary Section
+  // Summary Section (for side by side layout)
   summarySection: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 10,
     marginTop: 10,
   },
+  
+  // Payment Method Card
   paymentMethodCard: {
-    width: '38%',
-    border: `1pt solid ${REFUND_COLOR}`,
+    width: '55%',
+    border: `1pt solid ${BORDER_COLOR}`,
     borderRadius: 3
   },
+  
+  // Financial Summary Card
   paymentSummaryCard: {
-    width: '60%',
-    border: `1pt solid ${REFUND_COLOR}`,
+    width: '40%',
+    border: `1pt solid ${BORDER_COLOR}`,
     borderRadius: 3
   },
+  
+  // Card Styles
   cardHeader: {
+    backgroundColor: ACCENT_COLOR_LIGHT,
     fontWeight: 'bold',
     fontSize: 10,
-    color: REFUND_COLOR,
+    color: '#000',
     padding: 6,
-    borderBottom: `1pt solid ${REFUND_COLOR}`
+    borderBottom: `1pt solid ${BORDER_COLOR}`
   },
   cardRow: {
     flexDirection: 'row',
     padding: 6,
-    borderBottom: `1pt solid ${BORDER_COLOR}`
+    borderBottom: `1pt solid ${BORDER_COLOR}`,
+    fontSize: 9,
   },
   cardRowLast: {
-    borderBottomWidth: 0
+    borderBottomWidth: 0,
   },
   cardLabel: {
-    fontSize: 9,
-    color: SECONDARY_TEXT_COLOR,
-    width: '40%'
+    color: SECONDARY_TEXT_COLOR, // Default light grey text
+    width: '60%'
   },
   cardValue: {
-    fontSize: 9,
     color: '#000',
-    width: '60%',
-    fontWeight: 'bold'
+    width: '40%',
+    fontWeight: 'bold',
+    textAlign: 'right'
+  },
+  
+  // In Words Box
+  inWordsBox: {
+    border: `1pt solid ${BORDER_COLOR}`,
+    padding: 8,
+    marginBottom: 5,
+    borderRadius: 3,
+  },
+  inWordsText: {
+    fontSize: 9,
+    color: SECONDARY_TEXT_COLOR,
   },
 
   // Notes Section
@@ -328,11 +350,14 @@ const DetailRow = ({ label, value }: { label: string; value: string | null }) =>
 );
 
 // --- REFUND-SPECIFIC COMPONENTS ---
-const RefundSummaryTable: React.FC<{
+const FinancialSummaryCardForRefund: React.FC<{
   originalAmount: string;
   refundAmount: string;
   refundMethod: string;
 }> = ({ originalAmount, refundAmount, refundMethod }) => {
+  const refundAmountValue = parseFloat(refundAmount);
+  const isPositiveRefund = refundAmountValue > 0;
+
   return (
     <View style={styles.paymentSummaryCard}>
       <View style={styles.cardHeader}><Text>Refund Summary</Text></View>
@@ -345,7 +370,7 @@ const RefundSummaryTable: React.FC<{
         <Text style={[styles.cardValue, { color: REFUND_COLOR }]}>{formatCurrency(refundAmount)}</Text>
       </View>
       <View style={[styles.cardRow, styles.cardRowLast]}>
-        <Text style={[styles.cardLabel, { fontWeight: 'bold' }]}>Refund Method:</Text>
+        <Text style={[styles.cardLabel, { fontWeight: 'bold', color: '#000' }]}>Refund Method:</Text>
         <Text style={[styles.cardValue, { fontWeight: 'bold' }]}>
           {refundMethod?.charAt(0).toUpperCase() + refundMethod?.slice(1) || 'N/A'}
         </Text>
@@ -354,18 +379,34 @@ const RefundSummaryTable: React.FC<{
   );
 };
 
-const RefundMethodCard: React.FC<{ receipt: HydratedRefundReceipt }> = ({ receipt }) => (
+const RefundMethodCard: React.FC<{
+  amountInWords: string;
+  refundType: string;
+  refundMethod: string;
+  issuedAt: string;
+}> = ({ amountInWords, refundType, refundMethod, issuedAt }) => (
   <View style={styles.paymentMethodCard}>
     <View style={styles.cardHeader}><Text>Refund Details</Text></View>
+    
+    {/* In Words Section */}
+    <View style={styles.inWordsBox}>
+      <Text style={styles.inWordsText}>In Words: {amountInWords}</Text>
+    </View>
+    
+    {/* Refund Details */}
     <View style={styles.cardRow}>
       <Text style={styles.cardLabel}>Refund Type:</Text>
-      <Text style={styles.cardValue}>{receipt.payment_type_name || 'N/A'}</Text>
+      <Text style={styles.cardValue}>{refundType || 'N/A'}</Text>
     </View>
-    <View style={[styles.cardRow, styles.cardRowLast]}>
+    <View style={styles.cardRow}>
       <Text style={styles.cardLabel}>Method:</Text>
       <Text style={styles.cardValue}>
-        {receipt.refund_method?.charAt(0).toUpperCase() + receipt.refund_method?.slice(1) || 'N/A'}
+        {refundMethod?.charAt(0).toUpperCase() + refundMethod?.slice(1) || 'N/A'}
       </Text>
+    </View>
+    <View style={[styles.cardRow, styles.cardRowLast]}>
+      <Text style={styles.cardLabel}>Issued At:</Text>
+      <Text style={styles.cardValue}>{issuedAt}</Text>
     </View>
   </View>
 );
@@ -393,11 +434,12 @@ export const RefundReceiptPDF = ({ receipt, logoData }: RefundReceiptPDFProps) =
 
   const issuedByName = typeof receipt.issued_by === 'string' ? extractName(receipt.issued_by) : (receipt.issued_by as any)?.full_name || 'N/A';
 
-  const headerAddress = branchAddress !== 'N/A' ? branchAddress : logoData?.companyAddress || 'Default Address';
-  const headerPhone = branchPhone !== 'N/A' ? branchPhone : logoData?.companyPhone || 'Default Phone';
+  const headerAddress = branchAddress !== 'N/A' ? branchAddress : logoData?.companyAddress || 'N/A';
+  const headerPhone = branchPhone !== 'N/A' ? branchPhone : logoData?.companyPhone || 'N/A';
 
   const originalAmount = invoiceDetails?.adjusted_total_amount || '0.00';
   const refundAmount = receipt.amount || '0.00';
+  const amountInWords = numberToWords(parseFloat(refundAmount));
 
   return (
     <Document>
@@ -439,7 +481,7 @@ export const RefundReceiptPDF = ({ receipt, logoData }: RefundReceiptPDFProps) =
           <View style={styles.detailsColumn}>
             <Text style={styles.sectionTitle}>Refund Details</Text>
             <DetailRow label="Refund No" value={receipt.receipt_number} />
-            <DetailRow label="Refund Date" value={formatDateTime(receipt.issued_at)} />
+            <DetailRow label="Refund Date" value={receipt.issued_at} />
             <DetailRow label="Processed By" value={issuedByName} />
           </View>
         </View>
@@ -454,8 +496,13 @@ export const RefundReceiptPDF = ({ receipt, logoData }: RefundReceiptPDFProps) =
 
         {/* Refund Summary Section */}
         <View style={styles.summarySection}>
-          <RefundMethodCard receipt={receipt} />
-          <RefundSummaryTable
+          <RefundMethodCard 
+            amountInWords={amountInWords}
+            refundType={receipt.payment_type_name}
+            refundMethod={receipt.refund_method}
+            issuedAt={receipt.issued_at}
+          />
+          <FinancialSummaryCardForRefund
             originalAmount={originalAmount}
             refundAmount={refundAmount}
             refundMethod={receipt.refund_method}
@@ -484,7 +531,11 @@ export const RefundReceiptPDF = ({ receipt, logoData }: RefundReceiptPDFProps) =
 
         {/* Footer */}
         <View style={styles.fixedFooter} fixed>
-          <Text style={styles.pageNumber} render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
+          <Text style={styles.pageNumber}>
+          </Text>
+          <Text style={styles.pageNumber} render={({ pageNumber, totalPages }) => 
+            `Page ${pageNumber} of ${totalPages}`
+          } />
         </View>
       </Page>
     </Document>

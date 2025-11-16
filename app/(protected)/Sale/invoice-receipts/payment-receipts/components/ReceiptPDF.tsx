@@ -1,7 +1,7 @@
 "use client";
 
 import { Document, Page, Text, View, StyleSheet, Svg, Path, Circle } from '@react-pdf/renderer';
-import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils/utils';
+import { formatCurrency } from '@/lib/utils/utils';
 import type { HydratedReceipt } from '../actions/paymentreceiptsactions';
 import { CompanyLogo } from '@/app/(protected)/PrintData/componentsforprint/CompanyLogo';
 import type { LogoData as TLogoData } from '@/app/(protected)/PrintData/types';
@@ -413,7 +413,7 @@ const PaymentMethodCard: React.FC<{
     </View>
     <View style={[styles.cardRow, styles.cardRowLast]}>
       <Text style={styles.cardLabel}>Date Paid:</Text>
-      <Text style={styles.cardValue}>{formatDateTime(paymentDate, { timeStyle: 'short' })}</Text>
+      <Text style={styles.cardValue}>{paymentDate}</Text>
     </View>
   </View>
 );
@@ -449,17 +449,17 @@ export const ReceiptPDF = ({ receipt, logoData }: ReceiptPDFProps) => {
         <View style={styles.headerContainer}>
           <CompanyLogo logoData={logoData} />
           <View style={styles.companyInfo}>
-            <Text style={styles.companyName}>{logoData?.companyName || 'Harrington'}</Text>
+            <Text style={styles.companyName}>{logoData?.companyName || 'N/A'}</Text>
             <View style={styles.companyDetailRow}>
               <MapPinMinusIcon style={styles.iconStyle} />
               <Text style={styles.companyDetails}>
-                {headerAddress || 'Test Showroom Address'}
+                {headerAddress || 'N/A'}
               </Text>
             </View>
             <View style={styles.companyDetailRow}>
               <PhoneIcon style={styles.iconStyle} />
               <Text style={styles.companyDetails}>
-                {headerPhone || '01648686424'}
+                {headerPhone || 'NA'}
               </Text>
             </View>
           </View>
@@ -482,7 +482,7 @@ export const ReceiptPDF = ({ receipt, logoData }: ReceiptPDFProps) => {
           <View style={styles.detailsColumn}>
             <Text style={styles.sectionTitle}>Receipt Details</Text>
             <DetailRow label="Receipt No" value={receipt.receipt_number} />
-            <DetailRow label="Date Paid" value={formatDate(receipt.issued_at)} />
+            <DetailRow label="Date Paid" value={receipt.issued_at} />
             <DetailRow label="Processed By" value={issuedByName} />
           </View>
         </View>

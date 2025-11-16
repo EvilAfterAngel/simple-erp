@@ -45,7 +45,7 @@ export default function Page({ params }: PageProps) {
           <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 md:min-h-min">
             {/* Render your Client Component list here */}
 
-            <ReceiptDetailPage params={{id: id}} />;
+            <ReceiptDetailPage params={{id: id}} />
           </div>
         </div>
       </SidebarInset>

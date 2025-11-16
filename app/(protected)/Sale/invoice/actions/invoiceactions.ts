@@ -323,7 +323,7 @@ export const updateInvoiceItem = async (id: number, data: T.UpdateInvoiceItemPay
     method: 'PATCH',
     body: JSON.stringify(validatedData)
   });
-  revalidatePath(`/pos/invoices/${itemToUpdate.invoice}`);
+  revalidatePath(`/pos/invoices/${itemToUpdate.invoice.id}`);
   revalidatePath(`/pos/invoice-items/${id}`);
   return response.json();
 };
@@ -332,7 +332,7 @@ export const deleteInvoiceItem = async (id: number): Promise<void> => {
   const item = await fetchItemById<T.InvoiceItem>(invoiceItemsEndpoint, id);
   const formattedEndpoint = ensureTrailingSlash(invoiceItemsEndpoint);
   await apiFetch(`${formattedEndpoint}${id}/`, { method: 'DELETE' });
-  revalidatePath(`/pos/invoices/${item.invoice}`);
+  revalidatePath(`/pos/invoices/${item.invoice.id}`);
 };
 
 const createInvoicePaymentSchema = z.object({

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, RotateCcw, User, FileText } from 'lucide-react';
 import Link from 'next/link';
 import { getRefundReceiptById } from "../actions/refundreceiptsactions";
-import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
+import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils/utils';
 
 // Import Table components
 import {
@@ -19,14 +19,25 @@ import {
 } from "@/components/ui/table";
 
 // --- HELPER FUNCTIONS ---
-const extractName = (str: string) => str.split(' (')[0];
-const extractEmail = (str: string) => {
-  const match = str.match(/\(([^)]+)\)/);
-  return match ? match[1] : '';
+const extractName = (str: string) => {
+  if (!str) return 'N/A';
+  // Get everything before the first comma
+  return str.split(',')[0]?.trim() || 'N/A';
 };
+
+const extractEmail = (str: string) => {
+  if (!str) return '';
+  const parts = str.split(',');
+  // Return the second part if it exists and looks like an email
+  const potentialEmail = parts[1]?.trim() || '';
+  return potentialEmail.includes('@') ? potentialEmail : '';
+};
+
 const extractEmployeeId = (str: string) => {
-  const matches = str.match(/\(([^)]+)\)/g);
-  return matches && matches.length > 1 ? matches[1].slice(1, -1) : '';
+  if (!str) return '';
+  const parts = str.split(',');
+  // Return the third part if it exists
+  return parts[2]?.trim() || '';
 };
 // --- END HELPER FUNCTIONS ---
 
@@ -57,15 +68,17 @@ export default async function RefundReceiptDetailPage({ params }: ReceiptDetailP
     };
   };
 
-  const getIssuedByDisplay = (issuedBy: string | null | undefined) => {
-    if (!issuedBy) return { name: 'N/A', email: '', employeeId: '' };
-    
-    return {
-      name: extractName(issuedBy),
-      email: extractEmail(issuedBy),
-      employeeId: extractEmployeeId(issuedBy)
-    };
+const getIssuedByDisplay = (issuedBy: string | null | undefined) => {
+  if (!issuedBy) return { name: 'N/A', email: '', employeeId: '' };
+  
+  const parts = issuedBy.split(',').map(part => part.trim());
+  
+  return {
+    name: parts[0] || 'N/A',
+    email: parts[1] || '',
+    employeeId: parts[2] || ''
   };
+};
 
   const customerDisplay = getCustomerDisplay(receipt.customer);
   const issuedByDisplay = getIssuedByDisplay(receipt.issued_by);
@@ -115,7 +128,7 @@ export default async function RefundReceiptDetailPage({ params }: ReceiptDetailP
             </TableRow>
             <TableRow>
               <TableCell className="font-medium">Issued At</TableCell>
-              <TableCell>{formatDateTime(receipt.issued_at)}</TableCell>
+              <TableCell>{formatDate(receipt.issued_at)}</TableCell>
             </TableRow>
             <TableRow>
               <TableCell className="font-medium">Invoice Number</TableCell>

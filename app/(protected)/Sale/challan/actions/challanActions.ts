@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/challanTypes';
+import { getBranchById } from '@/app/pos/branch/actions/Branchactions';
 
 export interface PaginatedResponse<T> {
     count: number;
@@ -12,6 +13,7 @@ export interface PaginatedResponse<T> {
     previous: string | null;
     results: T[];
 }
+
 const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
 
 async function handleApiError(response: Response): Promise<never> {
@@ -164,53 +166,6 @@ export const getChallanItemsByChallan = async (challanId: number): Promise<T.Cha
   return getChallanItems({ challan: challanId, page_size: 1000 });
 };
 
-import { getInvoiceById } from '@/app/(protected)/Sale/invoice/actions/invoiceactions';
-import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
-import { Organization } from '@/app/Settings/organization/types/organization';
-import { Invoice } from '@/app/(protected)/Sale/invoice/types/invoiceType';
-import { Customer } from '@/app/(protected)/Sale/customers/types/CustomerTypes';
-import { getCustomer } from '@/app/(protected)/Sale/customers/actions/customers';
-
-
-export interface ChallanPrintData {
-  company: Organization;
-  invoice: Invoice;
-  challan: T.Challan;
-  items: T.ChallanItem[];
-  customer: Customer;
-}
-
-export const prepareChallanPrintData = async (challanId: number): Promise<ChallanPrintData> => {
-  try {
-    const challanData = await getChallanById(challanId);
-    // --- FIX START ---
-    const invoiceId = challanData.invoice.id; // <-- Access the 'id' property
-    // --- FIX END ---
-    
-    const [invoiceData, itemsData, orgData] = await Promise.all([
-      getInvoiceById(invoiceId), // <-- Now passing the correct 'number' type
-      getChallanItemsByChallan(challanId),
-      getActiveOrganization(),
-    ]);
-
-    // Get customer data using existing getCustomer function
-    const customerData = await getCustomer(invoiceData.customer.id);
-    
-    const printData: ChallanPrintData = {
-      company: orgData,
-      invoice: invoiceData,
-      challan: challanData,
-      items: itemsData,
-      customer: customerData,
-    };
-
-    return printData;
-
-  } catch (error: any) {
-    console.error(`Error preparing challan print data for ID ${challanId}:`, error);
-    throw new Error(`Failed to prepare print data for challan ${challanId}: ${error.message}`);
-  }
-};
 
 export const getChallanItems = async (
   queryParams?: T.ChallanItemListQueryParams
@@ -225,4 +180,24 @@ export const getChallanItems = async (
   }
   const response = await fetchPaginatedData<T.ChallanItem>(challanItemsEndpoint, params);
   return response.results;
+};
+
+export const getHydratedChallanForPrint = async (id: number): Promise<T.HydratedChallanForPrint> => {
+  try {
+    const challan = await getChallanById(id);
+    const [items, branchDetails] = await Promise.all([
+      getChallanItemsByChallan(challan.id),
+      challan.branch ? getBranchById(challan.branch as number) : Promise.resolve(null),
+    ]);
+
+    return {
+      ...challan,
+      items: items,
+      branch: branchDetails,
+    };
+
+  } catch (error) {
+    console.error(`Failed to fetch hydrated data for challan ID ${id}:`, error);
+    throw new Error(`Failed to load necessary data for printing: ${error instanceof Error ? error.message : String(error)}`);
+  }
 };

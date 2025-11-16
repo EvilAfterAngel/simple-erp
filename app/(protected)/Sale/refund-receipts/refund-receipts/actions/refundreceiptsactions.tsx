@@ -83,32 +83,21 @@ export interface HydratedRefundReceipt extends T.RefundReceipt {
     invoice_items: T.InvoiceItem[];
 }
 
-// ADD THIS: Hydration function for refund receipts
 export const getHydratedRefundReceiptForPrint = async (id: number): Promise<HydratedRefundReceipt> => {
     try {
-        // 1. Fetch the base Refund Receipt
         const refundReceipt = await getRefundReceiptById(id);
-
-        // Check for `invoice_id` (adjust property name if different)
         if (!refundReceipt.invoice_id) {
-            // Handle case where refund receipt is not linked to an invoice
             return {
                 ...refundReceipt,
                 invoice_details: null,
                 invoice_items: [],
             };
         }
-        
-        // Use the `invoice_id` property from the refund receipt object
         const invoiceId = refundReceipt.invoice_id;
-
-        // 2. Fetch the associated Invoice details and its line items concurrently
         const [invoiceDetails, invoiceItems] = await Promise.all([
             getInvoiceById(invoiceId),
             getInvoiceItemsByInvoice(invoiceId),
         ]);
-
-        // 3. Compile and return the hydrated object
         return {
             ...refundReceipt,
             invoice_details: invoiceDetails,

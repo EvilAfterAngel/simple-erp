@@ -39,7 +39,14 @@ export interface MinimalInvoicePayment {
   payment_date: string;
 }
 
+export interface SimpleInvoice {
+  id: number;
+  invoice_number: string;
+  customer: MinimalCustomer;
+}
+
 export interface InvoiceItem {
+  invoice: SimpleInvoice;
   payment_type: string;
   id: number;
   product: Product;
@@ -139,4 +146,20 @@ export type CreateInvoiceWithItemsPayload = {
     branch_id: number;
     notes?: string;
     items: CreateInvoiceItemSubPayload[];
-}
+};
+
+export type CreateInvoiceItemPayload = {
+  invoice: number;
+  product_id: number;
+  quantity: number;
+  discount?: string;
+  tax?: string;
+  vat?: string;
+};
+
+export type UpdateInvoiceItemPayload = {
+  quantity?: number;
+  discount?: string;
+  tax?: string;
+  vat?: string;
+};

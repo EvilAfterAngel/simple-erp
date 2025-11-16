@@ -74,7 +74,7 @@ export default async function Page({ params }: PageProps) {
           </div>
         </header>
         <div className="flex-1">
-          <ChallanDetailPage challanId={challanId} />
+          <ChallanDetailPage challanData={challanData} />
         </div>
       </SidebarInset>
     </SidebarProvider>

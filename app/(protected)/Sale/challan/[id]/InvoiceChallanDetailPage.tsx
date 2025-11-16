@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Edit, Loader2, AlertCircle, PlusCircle, ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, PlusCircle, FileText, Loader2, AlertCircle, Edit } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import Link from 'next/link';
 import { cn } from "@/lib/utils";
@@ -17,7 +17,6 @@ import { Challan, ChallanItem } from '../types/challanTypes';
 import { Invoice, InvoiceItem } from '@/app/(protected)/Sale/invoice/types/invoiceType';
 import ChallanItemUpdateModal from '../ChallanItemUpdateModal';
 import CreateChallanItemModal from '../CreateChallanItemModal';
-import PrintChallan from './PrintChallan';
 
 // Updated type for the summary object
 interface InvoiceItemSummary extends InvoiceItem {
@@ -38,9 +37,12 @@ const getItemStatusBadgeClasses = (status: ChallanItem['status']) => {
     }
 };
 
-const ChallanDetailPage = ({ challanId }: { challanId: number }) => {
+interface ChallanDetailPageProps {
+  challanData: Challan;
+}
+
+const ChallanDetailPage = ({ challanData: challan }: ChallanDetailPageProps) => {
   const router = useRouter();
-  const [challan, setChallan] = useState<Challan | null>(null);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [challanItems, setChallanItems] = useState<ChallanItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -48,7 +50,6 @@ const ChallanDetailPage = ({ challanId }: { challanId: number }) => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedChallanItem, setSelectedChallanItem] = useState<ChallanItem | null>(null);
   const [selectedInvoiceItem, setSelectedInvoiceItem] = useState<InvoiceItem | null>(null);
-  const [isPrinting, setIsPrinting] = useState(false);
   const [maxDeliverableQuantities, setMaxDeliverableQuantities] = useState<Record<number, number>>({});
 
   const calculateMaxDeliverable = useCallback((invoiceData: Invoice, currentChallanItems: ChallanItem[], paidAmount: number) => {
@@ -96,17 +97,14 @@ const ChallanDetailPage = ({ challanId }: { challanId: number }) => {
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const challanData = await getChallanById(challanId);
-      setChallan(challanData);
-      
       const [invoiceData, itemsData] = await Promise.all([
-        getInvoiceById(challanData.invoice.id),
-        getChallanItemsByChallan(challanId),
+        getInvoiceById(challan.invoice.id),
+        getChallanItemsByChallan(challan.id),
       ]);
       setInvoice(invoiceData);
       setChallanItems(itemsData);
 
-      const paidAmount = parseFloat(challanData.invoice_paid_amount);
+      const paidAmount = parseFloat(challan.invoice_paid_amount);
       calculateMaxDeliverable(invoiceData, itemsData, paidAmount);
 
     } catch (error) {
@@ -114,11 +112,13 @@ const ChallanDetailPage = ({ challanId }: { challanId: number }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [challanId, calculateMaxDeliverable]);
+  }, [challan, calculateMaxDeliverable]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (challan) {
+      fetchData();
+    }
+  }, [fetchData, challan]);
 
   const handleOpenUpdateModal = (item: ChallanItem) => {
     setSelectedChallanItem(item);
@@ -171,16 +171,19 @@ const ChallanDetailPage = ({ challanId }: { challanId: number }) => {
       <div className="container mx-auto py-8">
         <Toaster richColors position="top-right" />
         
-        <div className="flex items-center justify-between mb-4">
-            <Button variant="outline" size="sm" asChild>
-                <Link href="/Sale/challan">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> Back to Challan List
-                </Link>
-            </Button>
-            <Button variant="default" size="sm" onClick={() => setIsPrinting(true)}>
-                <Printer className="mr-2 h-4 w-4" /> Print Challan
-            </Button>
-        </div>
+<div className="mb-4 flex justify-between items-center">
+        <Button asChild variant="outline">
+          <Link href="/Sale/challan">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Challans
+          </Link>
+        </Button>
+        <Button asChild>
+          <Link href={`/Sale/challan/${challan.id}/pdf-viewer`}>
+            <FileText className="mr-2 h-4 w-4" /> Print / Save
+          </Link>
+        </Button>
+      </div>
 
         {isPartiallyPaid && (
             <div className="mb-4 p-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 rounded-md flex items-center">
@@ -265,16 +268,9 @@ const ChallanDetailPage = ({ challanId }: { challanId: number }) => {
             isOpen={isCreateModalOpen}
             onClose={handleModalClose}
             invoiceItem={selectedInvoiceItem}
-            challanId={challanId}
+            challanId={challan.id}
             maxQuantity={maxDeliverableQuantities[selectedInvoiceItem.id] || 0}
             onSuccess={handleSuccess}
-        />
-      )}
-      
-      {isPrinting && (
-        <PrintChallan
-          params={{ challanId: String(challanId) }}
-          onClose={() => setIsPrinting(false)}
         />
       )}
     </>

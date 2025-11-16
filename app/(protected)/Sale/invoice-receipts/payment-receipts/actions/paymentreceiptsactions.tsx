@@ -6,7 +6,7 @@ import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/paymentreceiptstypes';
 import { PaymentReceiptListQueryParams } from '../types/paymentreceiptstypes';
-import { getInvoiceById,getInvoiceItemsByInvoice,InvoicePrintData,getInvoices } from '@/app/(protected)/Sale/invoice/actions/invoiceactions';
+import { getInvoiceById,getInvoiceItemsByInvoice } from '@/app/(protected)/Sale/invoice/actions/invoiceactions';
 
 const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
 
@@ -91,29 +91,19 @@ export const getPaymentReceiptById = async (id: number): Promise<T.PaymentReceip
 
 export const getHydratedPaymentReceiptForPrint = async (id: number): Promise<HydratedReceipt> => {
     try {
-        // 1. Fetch the base Payment Receipt
         const paymentReceipt = await getPaymentReceiptById(id);
-
-        // CORRECTED: Check for `invoice_id` instead of `invoice`
         if (!paymentReceipt.invoice_id) {
-            // Handle case where receipt is not linked to an invoice
             return {
                 ...paymentReceipt,
                 invoice_details: null,
                 invoice_items: [],
             };
         }
-        
-        // CORRECTED: Use the `invoice_id` property from the receipt object
         const invoiceId = paymentReceipt.invoice_id;
-
-        // 2. Fetch the associated Invoice details and its line items concurrently
         const [invoiceDetails, invoiceItems] = await Promise.all([
             getInvoiceById(invoiceId),
             getInvoiceItemsByInvoice(invoiceId),
         ]);
-
-        // 3. Compile and return the hydrated object
         return {
             ...paymentReceipt,
             invoice_details: invoiceDetails,

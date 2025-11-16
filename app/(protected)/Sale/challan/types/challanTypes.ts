@@ -1,5 +1,7 @@
 // app/Sale/challan/types/challanTypes.ts
 
+import { Branch } from "@/app/(protected)/Inventory/brand/types/BrandTypes";
+
 interface SimpleCustomer {
   id: number;
   customer_name: string;
@@ -8,10 +10,14 @@ interface SimpleCustomer {
   total_due: string;
 }
 
+// UPDATE: Add missing properties to SimpleInvoice
 interface SimpleInvoice {
     id: number;
     invoice_number: string;
-    customer: SimpleCustomer; // Add this line
+    customer: SimpleCustomer;
+    delivery_method?: string; // ADD THIS
+    shipping_address?: string; // ADD THIS
+    notes?: string; // ADD THIS
 }
 
 export type ChallanStatus = 'in_progress' | 'delivered' | 'booking' | 'returned' | 'exchanged' | 'cancelled';
@@ -101,4 +107,9 @@ export type ChallanItemListQueryParams = {
     | 'status' | '-status' 
     | 'challan__id' | '-challan__id';
   challan?: number;
+};
+
+export type HydratedChallanForPrint = Omit<Challan, 'branch'> & {
+  items: ChallanItem[];
+  branch: Branch | null;
 };

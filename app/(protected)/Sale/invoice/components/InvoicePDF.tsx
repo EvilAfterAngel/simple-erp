@@ -291,14 +291,13 @@ const PaymentMethodCard: React.FC<{
       <Text style={styles.inWordsText}>In Words: {amountInWords}</Text>
     </View>
     
-    {/* Payment Details */}
-    {paymentDetails.map((payment, index) => (
-      <View key={index} style={styles.cardRow}>
-        <Text style={styles.cardLabel}>Paid via {payment.payment_type_name}:</Text>
-        <Text style={styles.cardValue}>Tk {formatCurrency(parseFloat(payment.amount))}</Text>
-      </View>
-    ))}
-    
+        {/* Payment Details */}
+        {paymentDetails.map((payment, index) => (
+          <View key={index} style={styles.cardRow}>
+            <Text style={styles.cardLabel}>Paid via {payment.payment_type_name} on {payment.payment_date}:</Text>
+            <Text style={styles.cardValue}>Tk {formatCurrency(parseFloat(payment.amount))}</Text>
+          </View>
+        ))}    
     {/* Payment Method and Delivery Date */}
     <View style={[styles.cardRow, styles.cardRowLast]}>
       <Text style={styles.cardLabel}>Payment Status:</Text>
@@ -422,7 +421,7 @@ export const InvoicePDF = ({ invoice, logoData }: InvoicePDFProps) => {
 
         {/* Title */}
         <View style={styles.titleContainer}>
-          <Text style={styles.title}>TAX INVOICE</Text>
+          <Text style={styles.title}>INVOICE</Text>
           <View style={styles.titleUnderline} />
         </View>
 
@@ -449,7 +448,7 @@ export const InvoicePDF = ({ invoice, logoData }: InvoicePDFProps) => {
             </View>
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Date</Text>
-              <Text style={styles.infoValue}>: {formatDateTime(invoice.invoice_date, { timeStyle: 'short' })}</Text>
+              <Text style={styles.infoValue}>: {invoice.invoice_date}</Text>
             </View>
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Sold By</Text>
@@ -494,7 +493,7 @@ export const InvoicePDF = ({ invoice, logoData }: InvoicePDFProps) => {
             amountInWords={amountInWords}
             paymentDetails={invoice.payment_details}
             paymentMethod={paymentMethod}
-            deliveryDate={formatDateTime(invoice.invoice_date, { timeStyle: 'short' })}
+            deliveryDate={invoice.invoice_date}
           />
           <FinancialSummaryCard
             grandTotal={grandTotal.toString()}
