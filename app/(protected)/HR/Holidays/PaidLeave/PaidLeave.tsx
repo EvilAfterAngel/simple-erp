@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { 
     MoreHorizontal, Edit, Trash2, Plus, Check, X, Search, 
-    ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight 
+    ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight, Loader2, ShieldX
 } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
@@ -16,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDebounce } from "use-debounce";
+import { usePermissions } from "@/context/PermissionContext";
 
 import { PaidLeave, PaidLeaveFormData, EmployeeListItem } from "./types/PaidLeaveTypes";
 import {
@@ -44,6 +46,7 @@ export default function PaidLeaveManagement() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const { can, isLoading: permissionsLoading } = usePermissions();
   
   const [formData, setFormData] = useState<PaidLeaveFormData>({
     employee: null,
@@ -73,8 +76,6 @@ export default function PaidLeaveManagement() {
     setPageLoading(true);
     try {
       const queryParams: Record<string, string | number> = { page, page_size: ITEMS_PER_PAGE };
-      // The backend PaidLeaveViewSet doesn't have a 'search' field yet, but we'll prepare for it.
-      // For now, it will just filter by page.
       if (search) queryParams.search = search;
 
       const paginatedResponse = await fetchPaidLeaves(queryParams);
@@ -89,20 +90,24 @@ export default function PaidLeaveManagement() {
   }, []);
 
   useEffect(() => {
-    fetchEntitlements(currentPage, debouncedSearchTerm);
-  }, [currentPage, debouncedSearchTerm, fetchEntitlements]);
+    if (!permissionsLoading) {
+        fetchEntitlements(currentPage, debouncedSearchTerm);
+    }
+  }, [currentPage, debouncedSearchTerm, fetchEntitlements, permissionsLoading]);
 
   useEffect(() => {
-    const loadEmployees = async () => {
-        try {
-            const employeeList = await fetchEmployees();
-            setEmployees(employeeList);
-        } catch (error: any) {
-            toast.error(`Failed to load employees: ${error.message}`);
-        }
-    };
-    loadEmployees();
-  }, []);
+    if (!permissionsLoading) {
+        const loadEmployees = async () => {
+            try {
+                const employeeList = await fetchEmployees();
+                setEmployees(employeeList);
+            } catch (error: any) {
+                toast.error(`Failed to load employees: ${error.message}`);
+            }
+        };
+        loadEmployees();
+    }
+  }, [permissionsLoading]);
 
   const refetchCurrentPage = () => {
     fetchEntitlements(currentPage, debouncedSearchTerm);
@@ -110,6 +115,10 @@ export default function PaidLeaveManagement() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!can('add_paidleave')) {
+        toast.error("You don't have permission to add entitlements.");
+        return;
+    }
     if (!formData.employee) {
         toast.error("Please select an employee.");
         return;
@@ -129,6 +138,10 @@ export default function PaidLeaveManagement() {
   };
 
   const handleUpdate = async (id: number) => {
+    if (!can('change_paidleave')) {
+        toast.error("You don't have permission to update entitlements.");
+        return;
+    }
     setIsSubmitting(true);
     try {
       await updatePaidLeave(id, editData);
@@ -143,6 +156,10 @@ export default function PaidLeaveManagement() {
   };
 
   const handleDelete = async (id: number) => {
+    if (!can('delete_paidleave')) {
+        toast.error("You don't have permission to delete entitlements.");
+        return;
+    }
     try {
       await deletePaidLeave(id);
       toast.success("Entitlement deleted successfully!");
@@ -157,6 +174,10 @@ export default function PaidLeaveManagement() {
   };
   
   const handleAddClick = () => {
+    if (!can('add_paidleave')) {
+        toast.error("You don't have permission to add entitlements.");
+        return;
+    }
     setShowForm(true);
     setEditingId(null);
     setFormData({
@@ -168,6 +189,10 @@ export default function PaidLeaveManagement() {
   };
 
   const handleStartEditing = (entitlement: PaidLeave) => {
+    if (!can('change_paidleave')) {
+        toast.error("You don't have permission to edit entitlements.");
+        return;
+    }
     setEditingId(entitlement.id);
     setShowForm(false);
     setEditData({
@@ -185,6 +210,31 @@ export default function PaidLeaveManagement() {
   };
   
   const pageNumbers = generatePagination(currentPage, totalPages);
+  
+  if (permissionsLoading) {
+    return (
+        <div className="flex items-center justify-center h-screen">
+            <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+    );
+  }
+
+  if (!can('view_paidleave')) {
+      return (
+          <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+              <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+                  <div className="flex flex-col items-center gap-4">
+                      <ShieldX className="h-12 w-12 text-red-600" />
+                      <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                      <p className="text-red-600">You do not have permission to view paid leave entitlements.</p>
+                      <Link href="/HR/dashboard">
+                          <Button variant="outline">Go to HR Dashboard</Button>
+                      </Link>
+                  </div>
+              </Card>
+          </div>
+      );
+  }
 
   return (
     <div className="container mx-auto py-8">
@@ -196,14 +246,14 @@ export default function PaidLeaveManagement() {
               <CardTitle>Employee Leave Entitlements</CardTitle>
               <CardDescription>Manage annual leave balances for all employees.</CardDescription>
             </div>
-            {!showForm && <Button size="sm" onClick={handleAddClick}><Plus className="mr-2 h-4 w-4" /> Add Entitlement</Button>}
+            {!showForm && can('add_paidleave') && <Button size="sm" onClick={handleAddClick}><Plus className="mr-2 h-4 w-4" /> Add Entitlement</Button>}
           </div>
           <div className="relative pt-4">
               <Search className="absolute left-3 top-1/2 h-4 w-4 text-muted-foreground" />
               <Input placeholder="Search by employee email..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-10" />
           </div>
         </CardHeader>
-        {showForm && (
+        {showForm && can('add_paidleave') && (
             <form onSubmit={handleSubmit}>
               <CardContent className="space-y-4 border-t pt-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -262,7 +312,7 @@ export default function PaidLeaveManagement() {
                             <div className="font-medium">{item.employee_email}</div>
                         </TableCell>
                         <TableCell>{item.year}</TableCell>
-                        {editingId === item.id ? (
+                        {editingId === item.id && can('change_paidleave') ? (
                             <>
                                 <TableCell><Input className="h-8 w-20" type="number" value={editData.max_sick_leave} onChange={e => handleInputChange(e, setEditData)} name="max_sick_leave" /></TableCell>
                                 <TableCell><Input className="h-8 w-20" type="number" value={editData.max_annual_leave} onChange={e => handleInputChange(e, setEditData)} name="max_annual_leave" /></TableCell>
@@ -289,14 +339,16 @@ export default function PaidLeaveManagement() {
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                    <DropdownMenuItem onClick={() => handleStartEditing(item)}><Edit className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>
-                                    <AlertDialog>
-                                        <AlertDialogTrigger asChild><DropdownMenuItem className="text-destructive" onSelect={e => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem></AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader><AlertDialogTitle>Delete entitlement for {item.employee_email} ({item.year})?</AlertDialogTitle><AlertDialogDescription>This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
-                                            <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive" onClick={() => handleDelete(item.id)}>Delete</AlertDialogAction></AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
+                                    {can('change_paidleave') && <DropdownMenuItem onClick={() => handleStartEditing(item)}><Edit className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>}
+                                    {can('delete_paidleave') && 
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild><DropdownMenuItem className="text-destructive" onSelect={e => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem></AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader><AlertDialogTitle>Delete entitlement for {item.employee_email} ({item.year})?</AlertDialogTitle><AlertDialogDescription>This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
+                                                <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive" onClick={() => handleDelete(item.id)}>Delete</AlertDialogAction></AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    }
                                 </DropdownMenuContent>
                             </DropdownMenu>
                         )}

@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Toaster, toast } from "sonner";
-import { Loader2, MoreHorizontal, Edit, CreditCard, XCircle, Search, ArrowUpDown, PlusCircle, Eye } from "lucide-react";
+import { Loader2, MoreHorizontal, Edit, CreditCard, XCircle, Search, ArrowUpDown, PlusCircle, Eye, ArrowLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { useDebounce } from "use-debounce";
@@ -18,14 +18,12 @@ import PurchasePaymentForm from "./PurchasePaymentForm";
 import { getPurchaseOrders, updatePurchaseOrder, cancelPurchaseOrder } from "./actions/POactions";
 import { getAllProducts } from "../product-catalogs/actions/products";
 import { getSuppliers } from "../supplier/actions/Supplieractions";
-import { getWarehouses } from "../warehouse/actions/Warehouseactions";
+import { getWarehouses } from "@/app/(protected)/Settings/warehouse/actions/Warehouseactions";
 import { PurchaseOrder, UpdatePurchaseOrderPayload } from "./types/POtype";
 import { Product } from "../product-catalogs/ProductTypes/ProductType";
 import { Supplier } from "../supplier/types/SupplierTypes";
-import { Warehouse } from "../warehouse/types/WarehouseTypes";
+import { Warehouse } from "@/app/(protected)/Settings/warehouse/types/WarehouseTypes";
 import { formatCurrency } from "@/lib/utils/utils";
-import { usePurchaseOrderPermissions } from "@/hooks/use-purchase-order-permissions";
-import { PermissionGuard } from "@/components/permission-guard";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -43,7 +41,7 @@ const getStatusBadgeVariant = (
     case "completed": return "destructive";
     case "draft": return "secondary";
     case "cancelled": return "outline";
-    default: "secondary";
+    default: return "secondary";
   }
 };
 
@@ -62,7 +60,6 @@ const PurchaseOrderList: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
   const [ordering, setOrdering] = useState<string>('-created_at');
-  const { purchaseOrderPermissions, loading: userLoading } = usePurchaseOrderPermissions();
 
   const fetchOrders = useCallback(async (page: number, search: string, order: string) => {
     setIsLoading(true);
@@ -188,43 +185,31 @@ const PurchaseOrderList: React.FC = () => {
   
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
 
-  // Show loading skeleton while checking permissions or initial data
-  if (userLoading && orders.length === 0) {
-    return (
-      <div className="w-full max-w-7xl mx-auto mt-8 bg-background text-foreground">
-        <div className="flex items-center justify-between mb-6">
-          <div className="h-10 w-48 bg-muted rounded animate-pulse"></div>
-          <div className="h-10 w-40 bg-muted rounded animate-pulse"></div>
-        </div>
-        <Card className="bg-card text-card-foreground shadow-sm border rounded-lg overflow-hidden">
-          <CardHeader>
-            <div className="h-7 w-40 bg-muted rounded animate-pulse"></div>
-          </CardHeader>
-          <div className="px-6 pb-4">
-            <div className="h-10 w-full bg-muted rounded animate-pulse"></div>
-          </div>
-          <CardContent className="p-0">
-            <div className="h-64 bg-muted animate-pulse"></div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
   return (
-    <div className="w-full max-w-7xl mx-auto mt-8 bg-background text-foreground">
+    <div className="w-full max-w-7xl mx-auto mt-8 space-y-6">
       <Toaster richColors position="top-right" />
+
+      <div className="flex items-center justify-between">
+        <Button variant="outline" size="sm" asChild className="mb-4">
+            <Link href="/Inventory/dashboard">
+                <span className="flex items-center">
+                    <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
+                </span>
+            </Link>
+        </Button>
+      </div>
       
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold">Purchase Orders</h1>
-        <PermissionGuard permissions={purchaseOrderPermissions} action="create">
-  <Link href="/Inventory/purchaseorder/create" passHref>
-    <Button>
-      <PlusCircle className="mr-2 h-4 w-4" />
-      Create Purchase Order
-    </Button>
-  </Link>
-</PermissionGuard>
+        
+        <div className="flex items-center gap-2">
+            <Link href="/Inventory/purchaseorder/create" passHref>
+                <Button>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Create Purchase Order
+                </Button>
+            </Link>
+        </div>
       </div>
 
       <Card className="bg-card text-card-foreground shadow-sm border rounded-lg overflow-hidden">
@@ -277,14 +262,9 @@ const PurchaseOrderList: React.FC = () => {
                   <TableRow key={order.id} className="border-b hover:bg-muted/50 transition-colors">
                     <TableCell className="text-center font-medium">{startIndex + index + 1}</TableCell>
                     <TableCell className="font-medium">
-                      <PermissionGuard permissions={purchaseOrderPermissions} action="view_details">
-                        <Link href={`/Inventory/purchaseorder/${order.id}`} className="hover:underline text-blue-600">
-                          {order.order_number}
-                        </Link>
-                      </PermissionGuard>
-                      {!purchaseOrderPermissions.canViewDetails && (
-                        <span>{order.order_number}</span>
-                      )}
+                      <Link href={`/Inventory/purchaseorder/${order.id}`} className="hover:underline text-blue-600">
+                        {order.order_number}
+                      </Link>
                     </TableCell>
                     <TableCell>{order.supplier.supplier_name}</TableCell>
                     <TableCell><Badge variant={getStatusBadgeVariant(order.status)}>{order.status}</Badge></TableCell>
@@ -304,66 +284,62 @@ const PurchaseOrderList: React.FC = () => {
                           <DropdownMenuLabel>Actions</DropdownMenuLabel>
                           <DropdownMenuSeparator />
                           
-                          <PermissionGuard permissions={purchaseOrderPermissions} action="view_details">
-                            <DropdownMenuItem asChild>
-                              <Link href={`/Inventory/purchaseorder/${order.id}`}>
-                                <Eye className="mr-2 h-4 w-4" />
-                                <span>View Details</span>
-                              </Link>
-                            </DropdownMenuItem>
-                          </PermissionGuard>
+                          {/* View Details */}
+                          <DropdownMenuItem asChild>
+                            <Link href={`/Inventory/purchaseorder/${order.id}`}>
+                              <Eye className="mr-2 h-4 w-4" />
+                              <span>View Details</span>
+                            </Link>
+                          </DropdownMenuItem>
 
-                          <PermissionGuard permissions={purchaseOrderPermissions} action="edit">
-                            <DropdownMenuItem 
-                              onClick={() => openUpdateForm(order.id)} 
-                              disabled={order.status === "completed" || order.status === "cancelled"}
-                            >
-                              <Edit className="mr-2 h-4 w-4" />
-                              <span>Update Order</span>
-                            </DropdownMenuItem>
-                          </PermissionGuard>
+                          {/* Update Order */}
+                          <DropdownMenuItem 
+                            onClick={() => openUpdateForm(order.id)} 
+                            disabled={order.status === "completed" || order.status === "cancelled"}
+                          >
+                            <Edit className="mr-2 h-4 w-4" />
+                            <span>Update Order</span>
+                          </DropdownMenuItem>
 
-                          <PermissionGuard permissions={purchaseOrderPermissions} action="edit">
-                            <DropdownMenuItem 
-                              onClick={() => openPaymentForm(order.id)} 
-                              disabled={(order.status === "completed" && order.dueAmount > 0) ? false : (order.status !== "ordered" || order.dueAmount < 0.01)}
-                            >
-                              <CreditCard className="mr-2 h-4 w-4" />
-                              <span>Add Payment</span>
-                            </DropdownMenuItem>
-                          </PermissionGuard>
+                          {/* Add Payment */}
+                          <DropdownMenuItem 
+                            onClick={() => openPaymentForm(order.id)} 
+                            disabled={order.status !== "ordered" || order.dueAmount < 0.01}
+                          >
+                            <CreditCard className="mr-2 h-4 w-4" />
+                            <span>Add Payment</span>
+                          </DropdownMenuItem>
 
-                          <PermissionGuard permissions={purchaseOrderPermissions} action="cancel">
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <DropdownMenuItem 
-                                  onSelect={(e) => e.preventDefault()} 
-                                  disabled={order.status !== "ordered"} 
-                                  className="text-red-600 focus:text-red-600"
+                          {/* Cancel Order */}
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <DropdownMenuItem 
+                                onSelect={(e) => e.preventDefault()} 
+                                disabled={order.status !== "ordered"} 
+                                className="text-red-600 focus:text-red-600"
+                              >
+                                <XCircle className="mr-2 h-4 w-4" />
+                                <span>Cancel Order</span>
+                              </DropdownMenuItem>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Are you sure you want to cancel?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  This will cancel purchase order <strong>{order.order_number}</strong>. This action cannot be undone.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Close</AlertDialogCancel>
+                                <AlertDialogAction 
+                                  onClick={() => handleCancelOrder(order.id)} 
+                                  className="bg-red-600 hover:bg-red-700"
                                 >
-                                  <XCircle className="mr-2 h-4 w-4" />
-                                  <span>Cancel Order</span>
-                                </DropdownMenuItem>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>Are you sure you want to cancel?</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    This will cancel purchase order <strong>{order.order_number}</strong>. This action cannot be undone.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Close</AlertDialogCancel>
-                                  <AlertDialogAction 
-                                    onClick={() => handleCancelOrder(order.id)} 
-                                    className="bg-red-600 hover:bg-red-700"
-                                  >
-                                    Confirm Cancel
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </PermissionGuard>
+                                  Confirm Cancel
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

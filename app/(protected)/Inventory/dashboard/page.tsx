@@ -76,7 +76,6 @@ const QuickNavigation = ({ isInventorySupport = false }: { isInventorySupport?: 
         <Link href="/Inventory/Inventory-Adjustment" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Adjustments</Link>
         <Link href="/Inventory/Inventory-Audit" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Inventory Audit</Link>
         <Link href="/Inventory/purchasechallan" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Purchase Challans</Link>
-        <Link href="/Inventory/reports" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Inventory Reports</Link>
       </div>
     </div>
   );
@@ -143,7 +142,7 @@ export default async function InventoryDashboardPage() {
   const userRoles = currentUser?.groups?.map(group => group.name) ?? [];
   const userDepartment = currentUser?.department?.department_name;
   
-  const isAdminOrManager = userRoles.includes('Admin') || userRoles.includes('Manager');
+  const isAdminOrManager = userRoles.includes('Administrator Admin') || userRoles.includes('Manager');
   const isInventorySupport = userDepartment === 'Inventory Support';
 
   if (isInventorySupport) {

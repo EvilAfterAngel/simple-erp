@@ -10,8 +10,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { format, subDays } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { getAllBranches } from '@/app/pos/branch/actions/Branchactions';
-import type { Branch } from '@/app/pos/branch/types/branchtypes';
+import { getAllBranches } from '@/app/(protected)/Settings/branch/actions/Branchactions';
+import type { Branch } from '@/app/(protected)/Settings/branch/types/branchtypes';
 import { getFinancialSummary } from '../actions/ReportActions';
 import { FinancialSummary } from '../types/ReportTypes';
 

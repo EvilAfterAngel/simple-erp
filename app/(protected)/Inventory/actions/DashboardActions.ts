@@ -4,8 +4,7 @@
 
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import { InventoryDashboardData } from '../types/InventoryDashboardTypes';
-import { UserData } from '@/lib/permissions';
+import { InventoryDashboardData, UserData } from '../types/InventoryDashboardTypes';
 
 
 async function handleApiError(response: Response): Promise<never> {

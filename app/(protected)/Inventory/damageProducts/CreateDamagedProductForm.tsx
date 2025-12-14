@@ -18,8 +18,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getWarehouses } from '../warehouse/actions/Warehouseactions';
-import { Warehouse } from '../warehouse/types/WarehouseTypes';
+import { getWarehouses } from '@/app/(protected)/Settings/warehouse/actions/Warehouseactions';
+import { Warehouse } from '@/app/(protected)/Settings/warehouse/types/WarehouseTypes';
 
 // Define the form values type explicitly
 type FormValues = {

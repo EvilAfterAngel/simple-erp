@@ -77,7 +77,6 @@ export const getEmployeeSummaries = async (
   try {
     const queryParams = new URLSearchParams();
     
-    // Append all filters if they exist
     if (filters.start_date) queryParams.append('start_date', filters.start_date);
     if (filters.end_date) queryParams.append('end_date', filters.end_date);
     if (filters.page) queryParams.append('page', filters.page.toString());
@@ -85,21 +84,38 @@ export const getEmployeeSummaries = async (
     if (filters.branch) queryParams.append('branch', filters.branch);
     if (filters.search) queryParams.append('search', filters.search);
 
-
     const url = `${EMPLOYEE_SUMMARIES_ENDPOINT}?${queryParams.toString()}`;
-    const response = await apiFetch(url, {
-      method: 'GET',
-    });
+    const response = await apiFetch(url, { method: 'GET' });
 
-    // The handleApiError function will throw on non-ok responses
     const data: PaginatedEmployeeSummaryResponse = await response.json();
     return data;
-
   } catch (error) {
     console.error('Error fetching employee summaries:', error);
-    // Re-throw the error so the component can catch it
     throw error;
   }
+};
+
+export const getEmployeeSummariesCsvExportUrl = async (
+    filters: Omit<EmployeeSummaryFilters, 'page' | 'page_size'> = {}
+): Promise<string> => {
+    // NOTE: We don't need the access token in the URL if the browser's request
+    // to this URL can be authenticated via cookies (e.g., httpOnly session cookie).
+    // If you rely solely on Bearer tokens, the token must be sent in the header,
+    // which is not possible with a simple link click. A common workaround is a temporary
+    // token in the URL, but a better approach is a server-side proxy or fetching the blob via JS.
+    // For simplicity, we'll construct the URL. The client-side will need to handle the fetch.
+    
+    const queryParams = new URLSearchParams();
+    if (filters.start_date) queryParams.append('start_date', filters.start_date);
+    if (filters.end_date) queryParams.append('end_date', filters.end_date);
+    if (filters.branch) queryParams.append('branch', filters.branch);
+    if (filters.search) queryParams.append('search', filters.search);
+
+    const queryString = queryParams.toString();
+    const endpoint = `${EMPLOYEE_SUMMARIES_ENDPOINT}export-csv/`;
+    
+    // Returns the relative URL; the client can construct the full URL and fetch it.
+    return `${API_BASE_URL}${endpoint}?${queryString}`;
 };
 
 export const getEmployeeAttendanceLog = async (
@@ -129,22 +145,14 @@ export const getEmployeeLogCsvExportUrl = async (
   startDate?: string,
   endDate?: string
 ): Promise<string> => {
-    const accessToken = await getValidAccessToken();
-    if (!accessToken) {
-        throw new Error("Authentication failed: No access token.");
-    }
-
     const queryParams = new URLSearchParams();
     if (startDate) queryParams.append('start_date', startDate);
     if (endDate) queryParams.append('end_date', endDate);
-    queryParams.append('access_token', accessToken); 
-
+    
     const queryString = queryParams.toString();
     const endpoint = `attendance/manager/employee-attendance/${employeeId}/export-csv/`;
     
-    const fullUrl = `${API_BASE_URL}${endpoint}?${queryString}`;
-    
-    return fullUrl;
+    return `${API_BASE_URL}${endpoint}?${queryString}`;
 };
 
 export const revalidateEmployeeSummaries = async (): Promise<void> => {

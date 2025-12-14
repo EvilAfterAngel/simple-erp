@@ -38,7 +38,7 @@ import {
   MFSAccount,
   CashAccount
 } from './types/types';
-import { formatCurrency, formatBusinessDateTime, formatDateTime } from '@/lib/utils/utils';
+import { formatCurrency, formatDate } from '@/lib/utils/utils';
 
 const STATUS_CONFIG: Record<ReturnStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
   pending_approval: { label: 'Pending Approval', variant: 'secondary' },
@@ -319,7 +319,7 @@ export default function ReturnManagementPage() {
                       <TableCell>{formatCurrency(returnItem.total_returned_value)}</TableCell>
                       <TableCell>{REFUND_METHOD_CONFIG[returnItem.refund_method]}</TableCell>
                       <TableCell><Badge variant={STATUS_CONFIG[returnItem.status].variant}>{STATUS_CONFIG[returnItem.status].label}</Badge></TableCell>
-                      <TableCell>{formatBusinessDateTime(returnItem.return_date)}</TableCell>
+                      <TableCell>{formatDate(returnItem.return_date)}</TableCell>
                       <TableCell>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
@@ -369,7 +369,7 @@ export default function ReturnManagementPage() {
                 <div>
                   <h4 className="font-semibold">Return Information</h4>
                   <p>Status: <Badge variant={STATUS_CONFIG[selectedReturn.status].variant}>{STATUS_CONFIG[selectedReturn.status].label}</Badge></p>
-                  <p>Return Date: {formatBusinessDateTime(selectedReturn.return_date)}</p>
+                  <p>Return Date: {formatDate(selectedReturn.return_date)}</p>
                 </div>
                 <div>
                   <h4 className="font-semibold">Invoice Information</h4>
@@ -489,7 +489,7 @@ export default function ReturnManagementPage() {
                 <div><strong>Payment Type:</strong> {receiptData.payment_type_name || 'N/A'}</div>
                 <div><strong>Refund Method:</strong> {REFUND_METHOD_CONFIG[receiptData.refund_method as RefundMethod] || receiptData.refund_method}</div>
                 <div><strong>Issued By:</strong> {receiptData.issued_by || 'N/A'}</div>
-                <div><strong>Issued At:</strong> {formatDateTime(receiptData.issued_at || receiptData.processed_at)}</div>
+                <div><strong>Issued At:</strong> {formatDate(receiptData.issued_at || receiptData.processed_at)}</div>
               </div>
               <div className="border-t pt-4">
                 <p><strong>Return for Invoice:</strong> {receiptData.invoice_number}</p>

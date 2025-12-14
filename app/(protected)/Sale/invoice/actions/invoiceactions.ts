@@ -6,11 +6,12 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { numberToWords } from '@/lib/utils/formatters';
-import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
+import { getActiveOrganization } from '@/app/(protected)/PrintData/actions';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/invoiceType';
 import { getCustomer } from '../../customers/actions/customers';
 import { Customer } from '../../customers/types/CustomerTypes';
+import { MinimalInvoiceSchema, MinimalInvoice } from '../../CustomerFollowUp/types/types';
 
 
 const paginatedInvoiceSchema = z.object({
@@ -99,13 +100,21 @@ export const prepareInvoicePrintData = async (invoiceId: number): Promise<Invoic
       paymentMethod = 'Partial';
     }
 
+    // Handle null orgData - provide default values
+    const companyData = orgData ? {
+      name: orgData.name,
+      address: orgData.address,
+      phone: orgData.phone,
+      logo: orgData.logo !== undefined ? orgData.logo : null,
+    } : {
+      name: 'Company Name',
+      address: 'Company Address',
+      phone: 'Phone Number',
+      logo: null,
+    };
+
     const printData: InvoicePrintData = {
-      company: {
-        name: orgData.name,
-        address: orgData.address,
-        phone: orgData.phone,
-        logo: orgData.logo !== undefined ? orgData.logo : null,
-      },
+      company: companyData,
       invoice: invoiceData,
       items: itemsData,
       customer: customerData,
@@ -381,6 +390,15 @@ export const getCashAccounts = async (branchId?: number): Promise<T.CashAccount[
     return fetchAllData<T.CashAccount>('transactions/cash-accounts/', params);
 }
 
+export const getInvoicesByCustomer = async (customerId: number): Promise<MinimalInvoice[]> => {
+  const params = new URLSearchParams();
+  params.append('customer', customerId.toString());
+  // Assuming the backend endpoint for invoices is still 'pos/invoices/'
+  const data = await fetchPaginatedData<MinimalInvoice>(invoicesEndpoint, params);
+  // Filter out invoices that have null id or invoice_number, though Zod should catch this
+  return data.results.map(invoice => MinimalInvoiceSchema.parse(invoice));
+}
+
 export async function fetchAllPaginatedResults<T>(
     baseUrl: string,
     initialParams?: URLSearchParams
@@ -446,4 +464,18 @@ export const cancelInvoice = async (invoiceId: number): Promise<{ status: string
     revalidatePath(`/pos/invoice/${invoiceId}`);
 
     return response.json();
+};
+
+export const updateInvoiceDelivery = async (
+  invoiceId: number,
+  deliveryData: { delivery_charge: string; delivery_status: string }
+): Promise<T.Invoice> => {
+  const formattedEndpoint = ensureTrailingSlash(invoicesEndpoint);
+  const response = await apiFetch(`${formattedEndpoint}${invoiceId}/`, {
+    method: 'PATCH',
+    body: JSON.stringify(deliveryData),
+  });
+  revalidatePath('/pos/invoices'); // Revalidate the list page
+  revalidatePath(`/pos/invoices/${invoiceId}`); // Revalidate the detail page
+  return response.json();
 };

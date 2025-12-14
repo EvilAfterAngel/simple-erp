@@ -5,12 +5,6 @@ import { VALID_ACCOUNT_TYPES } from '../types/AllAccounts.types';
 // Zod schema for account type validation
 export const accountTypeSchema = z.enum(VALID_ACCOUNT_TYPES);
 
-// Schema for account objects used in transfers
-export const transferAccountSchema = z.object({
-  account_type: accountTypeSchema,
-  account_name: z.string().optional(),
-  account_number: z.string().optional(),
-});
 
 // --- Simplified Workflows ---
 export const createExpenseSchema = z.object({
@@ -59,12 +53,13 @@ const centralCashPayloadSchema = z.object({
 const bankAccountPayloadSchema = z.object({
   account_type: z.literal('Bank Transfer'),
   account_name: z.string().min(1, "Account name is required."),
+  account_number: z.string().optional(), // Optional in schema
 });
 
 const mfsAccountPayloadSchema = z.object({
   account_type: z.literal('Mobile Payment'),
   account_number: z.string().min(1, "Account number is required."),
-  provider_name: z.string().min(1, "Provider name is required for MFS."),
+  provider_name: z.string().min(1, "Provider name is required."),
 });
 
 const cashAccountPayloadSchema = z.object({
@@ -76,11 +71,11 @@ const pettyCashAccountPayloadSchema = z.object({
 });
 
 const accountPayloadSchema = z.discriminatedUnion('account_type', [
+  cashAccountPayloadSchema,
+  pettyCashAccountPayloadSchema,
   centralCashPayloadSchema,
   bankAccountPayloadSchema,
   mfsAccountPayloadSchema,
-  cashAccountPayloadSchema,
-  pettyCashAccountPayloadSchema,
 ]);
 
 export const createTransactionSchema = baseTransactionSchema.refine(data => {

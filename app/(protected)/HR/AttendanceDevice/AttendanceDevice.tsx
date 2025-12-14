@@ -7,13 +7,13 @@ import { PlusCircle, AlertCircle } from 'lucide-react';
 import { getKioskDevices } from './actions/AttendanceDeviceAvtions';
 import { KioskDeviceTable } from './KioskDeviceTable';
 import { KioskDeviceDialog } from './KioskDeviceDialog';
-import { getAllBranches } from '@/app/pos/branch/actions/Branchactions';
 import { KioskDevice } from './types/AttendanceDeviceTypes';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Pagination, PaginationContent, PaginationItem, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
+import { getAllBranches } from '../../Settings/branch/actions/Branchactions';
 
 
 

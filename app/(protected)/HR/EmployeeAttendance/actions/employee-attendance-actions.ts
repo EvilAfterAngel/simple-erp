@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import {PaginatedEmployeeList,EmployeeAttendanceReport,} from '@/app/HR-Department/EmployeeAttendance/types/employee-attendance-types';
+import { EmployeeAttendanceReport, PaginatedEmployeeList } from '../types/employee-attendance-types';
+
 
 
 async function handleApiError(response: Response): Promise<never> {

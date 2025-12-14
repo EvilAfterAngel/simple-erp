@@ -18,11 +18,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { MoreHorizontal, Trash2, Plus, X, Search, UploadCloud, Star, CheckCircle, ArrowUpDown } from "lucide-react";
+import { MoreHorizontal, Trash2, Plus, X, Search, UploadCloud, Star, CheckCircle, ArrowUpDown, Loader2, ShieldX } from "lucide-react";
 import { getProducts, updateProduct, deleteProduct, createProduct, uploadProductImage, deleteProductImage, updateProductImage, createProductPrice, updateProductPrice, getProductPriceById } from "../product-catalogs/actions/products";
 import { getAllBrands } from '../brand/actions/Brandsactions';
 import { getAllCategories } from '../category/actions/Categoryactions';
 import * as T from "../product-catalogs/ProductTypes/ProductType";
+import { usePermissions } from "@/context/PermissionContext";
+import Link from "next/link";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -80,6 +82,7 @@ export default function ProductsPage() {
     const [ordering, setOrdering] = useState<string>('');
     const [searchTerm, setSearchTerm] = useState('');
     const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
+    const { can, isLoading: permissionsLoading } = usePermissions();
 
     useEffect(() => {
         const fetchDropdownData = async () => {
@@ -198,6 +201,10 @@ export default function ProductsPage() {
 
     const handleAddSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!can('add_product')) {
+            toast.error("You don't have permission to add products.");
+            return;
+        }
         setIsSubmitting(true);
 
         try {
@@ -251,6 +258,10 @@ export default function ProductsPage() {
     };
 
     const startEditing = (product: T.Product) => {
+        if (!can('change_product')) {
+            toast.error("You don't have permission to edit products.");
+            return;
+        }
         setEditFormData({
             id: product.id,
             product_sku: product.product_sku || "",
@@ -360,6 +371,10 @@ export default function ProductsPage() {
 
     const handleUpdateSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!can('change_product')) {
+            toast.error("You don't have permission to update products.");
+            return;
+        }
         setIsSubmitting(true);
 
         try {
@@ -468,6 +483,10 @@ export default function ProductsPage() {
     };
 
     const handleDelete = async (id: number) => {
+        if (!can('delete_product')) {
+            toast.error("You don't have permission to delete products.");
+            return;
+        }
         setIsSubmitting(true);
         try {
             await deleteProduct(id);
@@ -546,6 +565,31 @@ export default function ProductsPage() {
 
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
 
+    if (permissionsLoading) {
+        return (
+            <div className="flex items-center justify-center h-screen">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        );
+    }
+
+    if (!can('view_product')) {
+        return (
+            <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+                <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+                    <div className="flex flex-col items-center gap-4">
+                        <ShieldX className="h-12 w-12 text-red-600" />
+                        <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                        <p className="text-red-600">You do not have permission to view products.</p>
+                        <Link href="/Inventory/dashboard">
+                            <Button variant="outline">Go to Inventory Dashboard</Button>
+                        </Link>
+                    </div>
+                </Card>
+            </div>
+        );
+    }
+
     return (
         <div className="w-full max-w-7xl mx-auto mt-8">
             <Toaster />
@@ -555,11 +599,11 @@ export default function ProductsPage() {
                     <div className="flex justify-between items-center">
                         <CardTitle>Products ({totalCount})</CardTitle>
                         <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-                            <DialogTrigger asChild>
+                            {can('add_product') && <DialogTrigger asChild>
                                 <Button size="sm" onClick={() => resetAddForm()}>
                                     <Plus className="mr-2 h-4 w-4" /> Add New Product
                                 </Button>
-                            </DialogTrigger>
+                            </DialogTrigger>}
                             <DialogContent className="sm:max-w-full md:max-w-full lg:max-w-5xl xl:max-w-7xl w-[95vw] h-[95vh] flex flex-col">
                                 <DialogHeader>
                                     <DialogTitle>Add a New Product</DialogTitle>
@@ -748,8 +792,8 @@ export default function ProductsPage() {
                                                     </Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end" className="w-48">
-                                                    <DropdownMenuItem onClick={() => startEditing(product)}>Edit</DropdownMenuItem>
-                                                    <AlertDialog>
+                                                    {can('change_product') && <DropdownMenuItem onClick={() => startEditing(product)}>Edit</DropdownMenuItem>}
+                                                    {can('delete_product') && <AlertDialog>
                                                         <AlertDialogTrigger asChild>
                                                             <DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}>
                                                                 Delete
@@ -769,7 +813,7 @@ export default function ProductsPage() {
                                                                 </AlertDialogAction>
                                                             </AlertDialogFooter>
                                                         </AlertDialogContent>
-                                                    </AlertDialog>
+                                                    </AlertDialog>}
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
                                         </TableCell>

@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Calendar, Search, Package } from "lucide-react";
+import { Calendar, Search, Package, Loader2, ShieldX } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -11,6 +12,8 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { useDebounce } from "use-debounce";
 import { InventoryAudit } from "./types/AuditTypes";
 import { getInventoryAudits } from "./actions/audits";
+import { usePermissions } from "@/context/PermissionContext";
+import { Button } from "@/components/ui/button";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -22,6 +25,7 @@ export default function InventoryAuditsPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
+  const { can, isLoading: permissionsLoading } = usePermissions();
 
   const fetchAudits = useCallback(async (page: number, search: string) => {
     setPageLoading(true);
@@ -47,8 +51,10 @@ export default function InventoryAuditsPage() {
   }, []);
 
   useEffect(() => {
-    fetchAudits(currentPage, debouncedSearchTerm);
-  }, [currentPage, debouncedSearchTerm, fetchAudits]);
+    if (!permissionsLoading) {
+        fetchAudits(currentPage, debouncedSearchTerm);
+    }
+  }, [currentPage, debouncedSearchTerm, fetchAudits, permissionsLoading]);
 
   useEffect(() => {
     if (currentPage !== 1) {
@@ -109,6 +115,31 @@ export default function InventoryAuditsPage() {
     }
     return pages;
   };
+  
+  if (permissionsLoading) {
+      return (
+          <div className="flex items-center justify-center h-screen">
+              <Loader2 className="h-8 w-8 animate-spin" />
+          </div>
+      );
+  }
+
+  if (!can('view_inventoryaudit')) {
+      return (
+          <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+              <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+                  <div className="flex flex-col items-center gap-4">
+                      <ShieldX className="h-12 w-12 text-red-600" />
+                      <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                      <p className="text-red-600">You do not have permission to view inventory audits.</p>
+                      <Link href="/Inventory/dashboard">
+                          <Button variant="outline">Go to Inventory Dashboard</Button>
+                      </Link>
+                  </div>
+              </Card>
+          </div>
+      );
+  }
 
   return (
     <div className="w-full max-w-7xl mx-auto mt-8">

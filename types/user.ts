@@ -1,20 +1,26 @@
 // src/types/user.ts
 import { Branch } from "./inventory";
 import { Department } from "./inventory";
-import { Group } from "./groupsAndpermissions";
+import { GroupWithFullPermissions } from "./groupsAndpermissions";
+
+export interface Permission {
+  id: number;
+  name: string;
+  codename: string;
+}
 
 export interface User {
-  basic_salary: number;
+  basic_salary?: string;
   id: number;
-  full_name: string;
+  full_name?: string;
   image?: string | File | null;
   avatar?: string | null;
   email: string;
-  first_name: string;
-  last_name: string;
+  first_name?: string;
+  last_name?: string;
   is_active?: boolean;
   is_staff?: boolean;
-  groups: number[] | Group[];
+  groups?: number[] | GroupWithFullPermissions[]; 
   branch?: Branch;
   department?: Department;
   last_login?: Date | null;
@@ -39,6 +45,8 @@ export interface User {
   originalBranchId?: number;
   originalDepartmentId?: number;
   password?: string;
+  is_superuser: boolean;
+  allowedRoutes?: string[];
 }
 
 export interface ChangePasswordData {

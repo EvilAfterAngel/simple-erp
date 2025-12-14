@@ -62,6 +62,8 @@ export interface InvoiceItem {
 }
 
 export interface Invoice {
+  delivery_status: string;
+  delivery_charge: number;
   id: number;
   invoice_number: string;
   invoice_date: string;

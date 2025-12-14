@@ -2,32 +2,34 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { Moon, Sun, LogOut, BadgeCheck } from "lucide-react"
+import { Moon, Sun, LogOut, BadgeCheck, Palette, Check } from "lucide-react"
 import { useTheme } from "next-themes"
 import { useAuth } from "@/context/AuthContext"
 import { NavigationMenu,NavigationMenuContent,NavigationMenuItem,NavigationMenuLink,NavigationMenuList,NavigationMenuTrigger,navigationMenuTriggerStyle,} from "@/components/ui/navigation-menu"
-import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuLabel,DropdownMenuSeparator,DropdownMenuTrigger,} from "@/components/ui/dropdown-menu"
+import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuLabel,DropdownMenuSeparator,DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { cn } from "@/lib/utils"
+import { THEME_COLORS, useThemeColor } from "@/components/app-theme-provider"
 
 const components: { title: string; href: string; description: string }[] = [
   {
     title: "Point Of Sale",
-    href: "pos",
+    href: "Sale",
     description:
       "For now just Pos Dashboard.",
   },
   {
     title: "Inventory Management System",
-    href: "inventory",
+    href: "Inventory",
     description:
       "For now just Inventory Management Dashboard.",
   },
   {
-    title: "Transactions",
-    href: "transactions",
+    title: "Book Keeping",
+    href: "Accounts",
     description:
-      "All Transactions about money",
+      "All accountant about money",
   },
   {
     title: "Settings",
@@ -36,7 +38,7 @@ const components: { title: string; href: string; description: string }[] = [
   },
   {
     title: "HR Department",
-    href: "HR-Department",
+    href: "HR",
     description:
       "A set of layered sections of content—known as tab panels—that are displayed one at a time.",
   },
@@ -51,6 +53,7 @@ const components: { title: string; href: string; description: string }[] = [
 export function PublicNav() {
   const { user, logout } = useAuth()
   const { theme, setTheme } = useTheme()
+  const { themeColor, setThemeColor } = useThemeColor();
   const [mounted, setMounted] = React.useState(false) // Add this line
   const initials = user?.full_name?.split(" ").map((n) => n[0]).join("") || "U"
 
@@ -164,6 +167,26 @@ export function PublicNav() {
                   Profile
                 </Link>
               </DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <Palette className="mr-2 h-4 w-4" />
+                  Color Selector
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-[180px]">
+                  {THEME_COLORS.map((theme) => (
+                    <DropdownMenuItem key={theme.name} onClick={() => setThemeColor(theme.class)}>
+                      <div className={cn("flex w-full items-center gap-2", theme.class)}>
+                        <span
+                          className="flex h-5 w-5 items-center justify-center rounded-full"
+                          style={{ backgroundColor: `oklch(var(--primary))` }}
+                        />
+                        <span>{theme.name}</span>
+                      </div>
+                      {themeColor === theme.class && <Check className="ml-auto h-4 w-4" />}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
               <DropdownMenuItem onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
                 {theme === 'light' ? (
                   <Moon className="mr-2 h-4 w-4" />

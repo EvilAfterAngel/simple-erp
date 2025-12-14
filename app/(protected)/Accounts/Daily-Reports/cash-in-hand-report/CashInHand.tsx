@@ -14,8 +14,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { getCashInHandReport } from '../actions/ReportActions';
 import { CashInHandEntry } from '../types/ReportTypes';
 import PrintCashInHandReport from './PrintCashInHandReport';
-import { Organization } from '@/app/Settings/organization/types/organization';
-import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
+import { Organization } from '@/app/(protected)/Settings/organization/types/organization';
+import { getActiveOrganization } from '@/app/(protected)/Settings/organization/actions/organization';
 
 
 const formatNumber = (amount: number) => {

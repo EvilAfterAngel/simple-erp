@@ -11,8 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getEmployeeAttendances } from "./actions/employee-attendance-actions";
 import { EmployeeListItem } from "./types/employee-attendance-types";
-import { getAllBranches } from '@/app/pos/branch/actions/Branchactions';
-import { Branch } from '@/app/pos/branch/types/branchtypes';
+import { getAllBranches } from '@/app/(protected)/Settings/branch/actions/Branchactions';
+import { Branch } from '@/app/(protected)/Settings/branch/types/branchtypes';
 
 export default function EmployeeAttendance() {
   const [employees, setEmployees] = useState<EmployeeListItem[]>([]);

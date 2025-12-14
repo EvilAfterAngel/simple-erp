@@ -4,7 +4,7 @@ import StockTransferForm from './StockTransfer';
 import { useState, useEffect } from 'react';
 import { Product, Warehouse } from '@/app/(protected)/Inventory/stock/types/stock';
 import { getProducts } from '../product-catalogs/actions/products';
-import { getWarehouses } from '../warehouse/actions/Warehouseactions';
+import { getWarehouses } from '@/app/(protected)/Settings/warehouse/actions/Warehouseactions';
 import { Skeleton } from "@/components/ui/skeleton"
 
 export default function StockTransferClient() {

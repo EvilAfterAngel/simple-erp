@@ -1,3 +1,5 @@
+// context/AuthContext.tsx - FINAL CORRECTED VERSION
+
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
@@ -6,6 +8,7 @@ import {
   login as authLogin,
   logout as authLogout,
   getUser,
+  getUIRulesForUser,
   verifyRefreshToken,
   refreshAccessToken,
 } from '@/lib/auth';
@@ -63,22 +66,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const loadUserFromCookies = useCallback(async () => {
     setLoading(true);
     try {
-      const userData = await getUser();
+      const [userData, uiRoutes] = await Promise.all([
+        getUser(),
+        getUIRulesForUser()
+      ]);
+
       if (userData) {
+        // Data Normalization (ensuring arrays are present if missing)
         const adaptedUser: User = {
           ...userData,
-          id: String(userData.id),
+          id: userData.id, 
+          // FIX: Ensure groups is always an array to match the User type flexibility
+          groups: userData.groups || [], 
+          allowedRoutes: uiRoutes,
         };
 
         setUser(adaptedUser);
         setIsAuthenticated(true);
       } else {
-        // No user data found - clear auth state
         setIsAuthenticated(false);
         setUser(null);
       }
     } catch (error) {
-      console.error('Error loading user profile:', error);
+      console.error('Error loading user session:', error);
       setIsAuthenticated(false);
       setUser(null);
     } finally {
@@ -95,16 +105,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const response = await authLogin(email, password);
       if (response.user) {
+        const uiRoutes = await getUIRulesForUser();
+
+        // Data Normalization
         const adaptedUser: User = {
           ...response.user,
-          id: String(response.user.id),
+          id: response.user.id,
+          groups: response.user.groups || [], // FIX: Normalize groups here too
+          allowedRoutes: uiRoutes,
         };
         setUser(adaptedUser);
         setIsAuthenticated(true);
       }
 
       router.push('/');
-    } catch (error) {
+    } catch (error) { // FIX: Corrected catch block syntax
       console.error('Login failed:', error);
       throw new Error('Login failed. Please check your credentials.');
     } finally {

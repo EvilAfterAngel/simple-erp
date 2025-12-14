@@ -33,7 +33,7 @@ import {
   MFSAccount,
   CashAccount,
 } from './types/types';
-import { formatCurrency, formatBusinessDateTime } from '@/lib/utils/utils';
+import { formatCurrency, formatDate } from '@/lib/utils/utils';
 
 // Configuration for status badges
 const STATUS_CONFIG: Record<ExchangeStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
@@ -248,7 +248,7 @@ export default function ExchangeListPage() {
                         {formatCurrency(exchange.price_difference)}
                       </TableCell>
                       <TableCell><Badge variant={STATUS_CONFIG[exchange.status].variant}>{STATUS_CONFIG[exchange.status].label}</Badge></TableCell>
-                      <TableCell>{formatBusinessDateTime(exchange.created_at || '')}</TableCell>
+                      <TableCell>{formatDate(exchange.created_at || '')}</TableCell>
                       <TableCell>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>

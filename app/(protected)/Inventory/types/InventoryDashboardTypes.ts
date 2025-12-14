@@ -48,3 +48,16 @@ export interface InventoryDashboardData {
   operational_status: OperationalStatusData;
   insights: InsightsData;
 }
+
+export interface UserData {
+  id: number;
+  email: string;
+  first_name: string;
+  last_name: string;
+  department?: {
+    department_name: string;
+  };
+  groups?: Array<{
+    name: string;
+  }>;
+}

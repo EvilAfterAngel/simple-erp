@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tag, MoreHorizontal, Edit, Trash2, Plus, Check, X, Calendar, ArrowUpDown, Search } from "lucide-react";
+import { Tag, MoreHorizontal, Edit, Trash2, Plus, Check, X, Calendar, ArrowUpDown, Search, Loader2, ShieldX } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger, } from "@/components/ui/alert-dialog";
@@ -15,6 +16,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { getCategories, createCategory, updateCategory, deleteCategory } from "./actions/Categoryactions";
 import { Category } from "./types/CategoryTypes";
 import { useDebounce } from "use-debounce";
+import { usePermissions } from "@/context/PermissionContext";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -32,6 +34,7 @@ export default function Categories() {
   const [ordering, setOrdering] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
+  const { can, isLoading: permissionsLoading } = usePermissions();
 
   const fetchCategories = useCallback(async (page: number, order: string, search: string) => {
     setPageLoading(true);
@@ -61,8 +64,10 @@ export default function Categories() {
   }, []);
 
   useEffect(() => {
-    fetchCategories(currentPage, ordering, debouncedSearchTerm);
-  }, [currentPage, ordering, debouncedSearchTerm, fetchCategories]);
+    if (!permissionsLoading) {
+        fetchCategories(currentPage, ordering, debouncedSearchTerm);
+    }
+  }, [currentPage, ordering, debouncedSearchTerm, fetchCategories, permissionsLoading]);
 
   // When search or sort changes, go back to page 1
   useEffect(() => {
@@ -82,6 +87,10 @@ export default function Categories() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!can('add_category')) {
+        toast.error("You don't have permission to add categories.");
+        return;
+    }
     if (!formData.category_name.trim()) { toast.error("Please enter a category name"); return; }
     setIsSubmitting(true);
     try {
@@ -97,6 +106,10 @@ export default function Categories() {
   };
 
   const handleUpdate = async (id: number) => {
+    if (!can('change_category')) {
+        toast.error("You don't have permission to update categories.");
+        return;
+    }
     if (!editData.category_name.trim()) { toast.error("Please enter a category name"); return; }
     setIsSubmitting(true);
     try {
@@ -111,7 +124,11 @@ export default function Categories() {
     }
   };
 
-  const handleDelete = async (id: number) => { 
+  const handleDelete = async (id: number) => {
+    if (!can('delete_category')) {
+        toast.error("You don't have permission to delete categories.");
+        return;
+    } 
     setIsSubmitting(true); 
     try { 
       await deleteCategory(id); 
@@ -187,6 +204,31 @@ export default function Categories() {
   const handlePageClick = (page: number) => {
       setCurrentPage(page);
   };
+  
+    if (permissionsLoading) {
+        return (
+            <div className="flex items-center justify-center h-screen">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        );
+    }
+
+    if (!can('view_category')) {
+        return (
+            <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+                <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+                    <div className="flex flex-col items-center gap-4">
+                        <ShieldX className="h-12 w-12 text-red-600" />
+                        <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                        <p className="text-red-600">You do not have permission to view categories.</p>
+                        <Link href="/Inventory/dashboard">
+                            <Button variant="outline">Go to Inventory Dashboard</Button>
+                        </Link>
+                    </div>
+                </Card>
+            </div>
+        );
+    }
 
   return (
     <div className="w-full max-w-7xl mx-auto mt-8">
@@ -197,9 +239,11 @@ export default function Categories() {
           <CardHeader>
             <div className="flex justify-between items-center">
               <CardTitle>Categories ({totalCount})</CardTitle>
-              <Button size="sm" onClick={handleAddClick} disabled={isSubmitting}>
-                <Plus className="mr-2 h-4 w-4" /> Add New
-              </Button>
+              {can('add_category') && (
+                <Button size="sm" onClick={handleAddClick} disabled={isSubmitting}>
+                  <Plus className="mr-2 h-4 w-4" /> Add New
+                </Button>
+              )}
             </div>
           </CardHeader>
           <div className="px-6 pb-4">
@@ -216,7 +260,7 @@ export default function Categories() {
               />
             </div>
           </div>
-          {showForm && (
+          {showForm && can('add_category') && (
             <form onSubmit={handleSubmit}>
               <CardContent className="space-y-4 border-t pt-4">
                 <div className="space-y-2">
@@ -277,7 +321,7 @@ export default function Categories() {
                       <TableRow key={category.id}>
                         <TableCell className="text-center font-medium">{startIndex + index + 1}</TableCell>
                         <TableCell className="font-medium">
-                          {editingId === category.id ? (
+                          {editingId === category.id && can('change_category') ? (
                             <div className="space-y-2">
                               <Label htmlFor={`name-${category.id}`} className="text-xs">
                                 Category Name *
@@ -323,11 +367,11 @@ export default function Categories() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem onClick={() => startEditing(category)}>
+                                  {can('change_category') && <DropdownMenuItem onClick={() => startEditing(category)}>
                                     <Edit className="mr-2 h-4 w-4" />
                                     <span>Edit</span>
-                                  </DropdownMenuItem>
-                                  <AlertDialog>
+                                  </DropdownMenuItem>}
+                                  {can('delete_category') && <AlertDialog>
                                     <AlertDialogTrigger asChild>
                                       <DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}>
                                         <Trash2 className="mr-2 h-4 w-4" />
@@ -346,7 +390,7 @@ export default function Categories() {
                                         </AlertDialogAction>
                                       </AlertDialogFooter>
                                     </AlertDialogContent>
-                                  </AlertDialog>
+                                  </AlertDialog>}
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </div>

@@ -38,8 +38,6 @@ interface GoodsReceiptNotesDetailPageProps {
 }
 
 // --- FIX 1: UPDATE VALIDATION LOGIC ---
-// The validation now checks if received + damaged EXCEEDS the ordered quantity,
-// which correctly allows for missing items (where the total is LESS than ordered).
 const createGrnFormSchema = (originalItems: GoodsReceiptNote['items']) => 
   z.object({
     notes: z.string().nullish(),
@@ -57,7 +55,6 @@ const createGrnFormSchema = (originalItems: GoodsReceiptNote['items']) =>
 
       const totalAccountedFor = formItem.quantity_received + formItem.quantity_damaged;
       
-      // Changed from `!==` to `>` to match backend logic and allow for missing items.
       if (totalAccountedFor > originalItem.ordered_quantity) {
         const message = `Total cannot exceed Ordered Qty (${originalItem.ordered_quantity})`;
         ctx.addIssue({
@@ -87,6 +84,10 @@ export default function GoodsReceiptNotesDetailPage({
   const isPending = grn.status === "pending";
   const isReviewed = grn.status === "reviewed";
   const isApproved = grn.status === "approved";
+  
+  // --- CHANGE 1: Define Editability ---
+  // Allow editing if status is pending OR reviewed, but NOT approved.
+  const isEditable = isPending || isReviewed; 
 
   const poNumber = grn.purchase_order.order_number;
   
@@ -112,9 +113,10 @@ export default function GoodsReceiptNotesDetailPage({
   });
 
   const handleSaveChanges: SubmitHandler<FormData> = async (data) => {
-    if (!isPending) {
+    // --- CHANGE 2: Update Save Logic ---
+    if (!isEditable) {
       toast.error("Cannot save changes", {
-        description: "GRN is not in pending status.",
+        description: "GRN must be in 'pending' or 'reviewed' status to edit.",
       });
       return;
     }
@@ -131,7 +133,17 @@ export default function GoodsReceiptNotesDetailPage({
     const toastId = toast.loading("Saving changes...");
     try {
       const updatedGrn = await updateGrn(grn.id, payload);
-      setGrn(updatedGrn);
+      
+      // --- CHANGE 3: Status Reversion Logic ---
+      let newStatus = updatedGrn.status;
+      if (isReviewed && form.formState.isDirty) {
+          // If we saved changes while status was 'reviewed', set it back to 'pending'
+          newStatus = "pending";
+          setGrn((prev) => ({ ...prev, status: "pending" }));
+      } else {
+          setGrn(updatedGrn);
+      }
+      
       form.reset({
         notes: updatedGrn.notes || null,
         items: updatedGrn.items.map((item) => ({
@@ -140,7 +152,13 @@ export default function GoodsReceiptNotesDetailPage({
           quantity_damaged: item.quantity_damaged,
         })),
       });
+      
       toast.success("Changes saved successfully!", { id: toastId });
+      
+      if (newStatus === "pending") {
+        router.refresh(); // Refresh to update button visibility (e.g., Mark as Reviewed)
+      }
+
     } catch (error: any) {
       console.error("Failed to save changes:", error);
       toast.error("Failed to save changes.", {
@@ -308,8 +326,7 @@ export default function GoodsReceiptNotesDetailPage({
           {isPending && (
             <Button
               onClick={() => setIsReviewAlertOpen(true)}
-              // --- FIX 2: UPDATE BUTTON DISABLED LOGIC ---
-              // Removed `!form.formState.isDirty` to allow reviewing a perfect, unchanged delivery.
+              // ONLY visible/enabled if PENDING and VALID
               disabled={ form.formState.isSubmitting || !form.formState.isValid }
             >
               <ListChecks className="mr-2 h-4 w-4" /> Mark as Reviewed
@@ -395,7 +412,7 @@ export default function GoodsReceiptNotesDetailPage({
                   <Textarea
                     {...form.register("notes")}
                     placeholder="Add notes..."
-                    disabled={isApproved}
+                    disabled={isApproved} // Notes can only be edited if NOT approved (Pending/Reviewed)
                     rows={4}
                   />
                 </FormControl>
@@ -461,7 +478,8 @@ export default function GoodsReceiptNotesDetailPage({
                                   `items.${index}.quantity_received`,
                                   { valueAsNumber: true }
                                 )}
-                                disabled={!isPending}
+                                // --- CHANGE 4: Allow editing if Editable (Pending or Reviewed) ---
+                                disabled={!isEditable || isApproved} 
                                 className="text-center"
                                 min={0}
                               />
@@ -478,7 +496,8 @@ export default function GoodsReceiptNotesDetailPage({
                                   `items.${index}.quantity_damaged`,
                                   { valueAsNumber: true }
                                 )}
-                                disabled={!isPending}
+                                // --- CHANGE 4: Allow editing if Editable (Pending or Reviewed) ---
+                                disabled={!isEditable || isApproved}
                                 className="text-center"
                                 min={0}
                               />
@@ -510,7 +529,8 @@ export default function GoodsReceiptNotesDetailPage({
                   {totalDamaged}
                 </div>
               </div>
-              {isPending && form.formState.isDirty && (
+              {/* Only show Save button if we are in an editable state AND the form has changes */}
+              {(isPending || isReviewed) && form.formState.isDirty && (
                 <Button
                   type="submit"
                   disabled={
@@ -524,58 +544,61 @@ export default function GoodsReceiptNotesDetailPage({
           </Card>
         </form>
       </Form>
+      {/* Approval and Review Modals remain the same */}
       <AlertDialog
         open={isApproveAlertOpen}
         onOpenChange={setIsApproveAlertOpen}
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Approve this Goods Receipt?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will finalize the receipt and update stock levels.{" "}
-              {hasDiscrepancies && (
-                <span className="font-medium text-red-600 dark:text-red-400">
-                  There are currently discrepancies (damaged or missing items)
-                  in the quantities.
-                </span>
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant="outline">Cancel</Button>
-            </AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button onClick={() => handleApprove(false)}>Approve</Button>
-            </AlertDialogAction>
-            {hasDiscrepancies && (
-              <AlertDialogAction asChild>
-                <Button onClick={() => handleApprove(true)}>
-                  Approve & Create Return
-                </Button>
-              </AlertDialogAction>
-            )}
-          </AlertDialogFooter>
+        {/* ... (Approval Modal Content) ... */}
+          <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Approve this Goods Receipt?</AlertDialogTitle>
+                <AlertDialogDescription>
+                This will finalize the receipt and update stock levels.{" "}
+                {hasDiscrepancies && (
+                    <span className="font-medium text-red-600 dark:text-red-400">
+                    There are currently discrepancies (damaged or missing items)
+                    in the quantities.
+                    </span>
+                )}
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel asChild>
+                <Button variant="outline">Cancel</Button>
+                </AlertDialogCancel>
+                <AlertDialogAction asChild>
+                <Button onClick={() => handleApprove(false)}>Approve</Button>
+                </AlertDialogAction>
+                {hasDiscrepancies && (
+                <AlertDialogAction asChild>
+                    <Button onClick={() => handleApprove(true)}>
+                    Approve & Create Return
+                    </Button>
+                </AlertDialogAction>
+                )}
+            </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
       <AlertDialog open={isReviewAlertOpen} onOpenChange={setIsReviewAlertOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
+        {/* ... (Review Modal Content) ... */}
+          <AlertDialogContent>
+            <AlertDialogHeader>
             <AlertDialogTitle>
-              Mark this Goods Receipt as Reviewed?
+            Mark this Goods Receipt as Reviewed?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This action confirms that goods have been physically checked and
-              quantities are accurate. The GRN will then be ready for final
-              approval.
+            This action confirms that goods have been physically checked and
+            quantities are accurate. The GRN will then be ready for final
+            approval.
             </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleReview}>
-              Mark as Reviewed
+            Mark as Reviewed
             </AlertDialogAction>
-          </AlertDialogFooter>
+            </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>

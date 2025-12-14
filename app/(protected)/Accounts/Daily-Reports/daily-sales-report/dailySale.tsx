@@ -10,8 +10,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { DailySalesReport as DailySalesReportType } from '../types/ReportTypes';
 import { formatCurrency } from '@/lib/utils/utils';
-import { Organization } from '@/app/Settings/organization/types/organization';
-import { getPublicOrganization } from '@/app/Settings/organization/actions/organization';
+import { Organization } from '@/app/(protected)/Settings/organization/types/organization';
+import { getPublicOrganization } from '@/app/(protected)/Settings/organization/actions/organization';
 import { useAuth } from '@/context/AuthContext';
 import PrintDailySalesReport from './PrintDailySalesReport';
 import { getDailySalesReport } from '../actions/ReportActions';

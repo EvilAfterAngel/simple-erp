@@ -16,7 +16,7 @@ import { Product } from '../product-catalogs/ProductTypes/ProductType';
 import { PurchaseOrder, UpdatePurchaseOrderPayload } from './types/POtype';
 import { getPurchaseOrder } from './actions/POactions';
 import { Supplier } from '../supplier/types/SupplierTypes';
-import { Warehouse } from '../warehouse/types/WarehouseTypes';
+import { Warehouse } from '@/app/(protected)/Settings/warehouse/types/WarehouseTypes';
 import { formatCurrency } from "@/lib/utils/utils";
 
 const poFormSchema = z.object({

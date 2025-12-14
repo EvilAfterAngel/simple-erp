@@ -1,6 +1,5 @@
 // app/Accounts/account-transfers/page.tsx
 
-import { getBranches } from '@/app/pos/branch/actions/Branchactions';
 import { getUser } from '@/lib/auth';
 import { AccountTransferForm } from './account-transfer-form';
 import BreadCrumb from '@/components/BreadCrumb';
@@ -8,6 +7,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/s
 import { AppSidebar } from '@/components/app-sidebar';
 import { Separator } from '@/components/ui/separator';
 import type { Metadata } from 'next';
+import { getBranches } from '../../Settings/branch/actions/Branchactions';
 
 export const metadata: Metadata = {
   title: 'Account Transfer',

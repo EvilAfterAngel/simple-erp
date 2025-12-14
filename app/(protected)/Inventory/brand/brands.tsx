@@ -3,11 +3,12 @@
 import { getBrands, createBrand, updateBrand, deleteBrand } from "./actions/Brandsactions";
 import { useState, useEffect, useCallback } from "react";
 import { useDebounce } from "use-debounce";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, Trash2, Edit, MoreHorizontal, Check, X, Search } from "lucide-react";
+import { Plus, Trash2, Edit, MoreHorizontal, Check, X, Search, Loader2, ShieldX } from "lucide-react";
 import { Brand } from "./types/BrandTypes";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
@@ -18,6 +19,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
+import { usePermissions } from "@/context/PermissionContext";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -35,6 +37,7 @@ export default function BrandsPage() {
     const [brands, setBrands] = useState<Brand[]>([]);
     const [suppliers, setSuppliers] = useState<Supplier[]>([]);
     const [loading, setLoading] = useState(true);
+    const { can, isLoading: permissionsLoading } = usePermissions();
     
     // Form and Edit State
     const [showAddForm, setShowAddForm] = useState(false);
@@ -73,20 +76,24 @@ export default function BrandsPage() {
     }, []);
     
     useEffect(() => {
-        fetchBrands(currentPage, debouncedSearchTerm);
-    }, [currentPage, debouncedSearchTerm, fetchBrands]);
+        if (!permissionsLoading) {
+            fetchBrands(currentPage, debouncedSearchTerm);
+        }
+    }, [currentPage, debouncedSearchTerm, fetchBrands, permissionsLoading]);
 
     useEffect(() => {
-        const fetchSuppliers = async () => {
-            try {
-                const supplierData = await getAllSuppliers();
-                setSuppliers(supplierData);
-            } catch (error: any) {
-                toast.error("Error fetching suppliers", { description: error.message || "Something went wrong." });
-            }
-        };
-        fetchSuppliers();
-    }, []);
+        if (!permissionsLoading) {
+            const fetchSuppliers = async () => {
+                try {
+                    const supplierData = await getAllSuppliers();
+                    setSuppliers(supplierData);
+                } catch (error: any) {
+                    toast.error("Error fetching suppliers", { description: error.message || "Something went wrong." });
+                }
+            };
+            fetchSuppliers();
+        }
+    }, [permissionsLoading]);
 
     const refetchCurrentPage = () => fetchBrands(currentPage, debouncedSearchTerm);
 
@@ -100,6 +107,10 @@ export default function BrandsPage() {
 
     const handleAddSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!can('add_brand')) {
+            toast.error("You don't have permission to add brands.");
+            return;
+        }
         setIsSubmitting(true);
         try {
             if (!addFormData.brand_name.trim()) throw new Error("Brand name is required.");
@@ -118,6 +129,10 @@ export default function BrandsPage() {
     };
 
     const startEditing = (brand: Brand) => {
+        if (!can('change_brand')) {
+            toast.error("You don't have permission to edit brands.");
+            return;
+        }
         setEditingId(brand.id);
         setEditData({
             brand_name: brand.brand_name,
@@ -136,6 +151,10 @@ export default function BrandsPage() {
     };
 
     const handleUpdate = async (id: number) => {
+        if (!can('change_brand')) {
+            toast.error("You don't have permission to update brands.");
+            return;
+        }
         setIsSubmitting(true);
         try {
             if (!editData.brand_name.trim()) throw new Error("Brand name cannot be empty.");
@@ -158,6 +177,10 @@ export default function BrandsPage() {
     };
 
     const handleDelete = async (id: number) => {
+        if (!can('delete_brand')) {
+            toast.error("You don't have permission to delete brands.");
+            return;
+        }
         setIsSubmitting(true);
         try {
             await deleteBrand(id);
@@ -202,6 +225,31 @@ export default function BrandsPage() {
         }
         return pages;
     };
+    
+    if (permissionsLoading) {
+        return (
+            <div className="flex items-center justify-center h-screen">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        );
+    }
+
+    if (!can('view_brand')) {
+        return (
+            <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+                <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+                    <div className="flex flex-col items-center gap-4">
+                        <ShieldX className="h-12 w-12 text-red-600" />
+                        <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                        <p className="text-red-600">You do not have permission to view brands.</p>
+                        <Link href="/Inventory/dashboard">
+                            <Button variant="outline">Go to Inventory Dashboard</Button>
+                        </Link>
+                    </div>
+                </Card>
+            </div>
+        );
+    }
 
     return (
         <div className="w-full max-w-7xl mx-auto mt-8">
@@ -211,13 +259,15 @@ export default function BrandsPage() {
                 <CardHeader>
                     <div className="flex justify-between items-center">
                         <CardTitle>Brands ({totalCount})</CardTitle>
-                        <Button size="sm" onClick={() => setShowAddForm(true)}>
-                            <Plus className="mr-2 h-4 w-4" /> Add New Brand
-                        </Button>
+                        {can('add_brand') && (
+                            <Button size="sm" onClick={() => setShowAddForm(true)}>
+                                <Plus className="mr-2 h-4 w-4" /> Add New Brand
+                            </Button>
+                        )}
                     </div>
                 </CardHeader>
                 
-                {showAddForm && (
+                {showAddForm && can('add_brand') && (
                     <div className="p-6 border-b">
                         <form onSubmit={handleAddSubmit} className="space-y-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -272,14 +322,14 @@ export default function BrandsPage() {
                                     <TableRow key={brand.id}>
                                         <TableCell>{startSerialNumber + index}</TableCell>
                                         <TableCell>
-                                            {editingId === brand.id ? (
+                                            {editingId === brand.id && can('change_brand') ? (
                                                 <Input value={editData.brand_name} name="brand_name" onChange={handleEditInputChange} />
                                             ) : (
                                                 brand.brand_name
                                             )}
                                         </TableCell>
                                         <TableCell>
-                                            {editingId === brand.id ? (
+                                            {editingId === brand.id && can('change_brand') ? (
                                                 <Select value={String(editData.supplier)} onValueChange={handleEditSupplierChange}>
                                                     <SelectTrigger><SelectValue placeholder="Select supplier" /></SelectTrigger>
                                                     <SelectContent>
@@ -302,14 +352,14 @@ export default function BrandsPage() {
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem onClick={() => startEditing(brand)}><Edit className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-                                                        <AlertDialog>
+                                                        {can('change_brand') && <DropdownMenuItem onClick={() => startEditing(brand)}><Edit className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
+                                                        {can('delete_brand') && <AlertDialog>
                                                             <AlertDialogTrigger asChild><DropdownMenuItem className="text-red-600" onSelect={(e) => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem></AlertDialogTrigger>
                                                             <AlertDialogContent>
                                                                 <AlertDialogHeader><AlertDialogTitle>Delete {brand.brand_name}?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the brand.</AlertDialogDescription></AlertDialogHeader>
                                                                 <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDelete(brand.id)}>Delete</AlertDialogAction></AlertDialogFooter>
                                                             </AlertDialogContent>
-                                                        </AlertDialog>
+                                                        </AlertDialog>}
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
                                             )}

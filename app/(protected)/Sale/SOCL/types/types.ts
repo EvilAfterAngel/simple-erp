@@ -1,5 +1,7 @@
 // Base types used across different models
 
+import { MinimalBranch, MinimalInvoicePayment, MinimalReturn, MinimalUser } from "../../invoice/types/invoiceType";
+
 export interface BaseModel {
   id: number;
   created_by_email?: string;
@@ -27,6 +29,30 @@ export interface SimpleInvoice {
   id: number;
   invoice_number: string;
   customer: MinimalCustomer;
+}
+export interface Invoice {
+  delivery_status: string;
+  delivery_charge: number;
+  id: number;
+  invoice_number: string;
+  invoice_date: string;
+  status: 'pending' | 'processing' | 'completed' | 'cancelled';
+  customer: MinimalCustomer;
+  branch: MinimalBranch;
+  created_by: MinimalUser;
+  created_at: string;
+  notes: string;
+  
+  total_amount: string;
+  original_total_amount: string;
+  returned_amount: string;
+  adjusted_total_amount: string;
+  paid_amount: string;
+  due_amount: string;
+  
+  items: InvoiceItem[];
+  returns: MinimalReturn[];
+  payment_details: MinimalInvoicePayment[]; // New field
 }
 
 export interface InvoiceItem extends BaseModel {

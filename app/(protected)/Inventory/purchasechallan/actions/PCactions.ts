@@ -6,7 +6,7 @@ import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/PCtype';
 import { getGrn } from '../../grn/actions/GRNactions';
-import { getActiveOrganization } from '@/app/Settings/organization/actions/organization';
+import { getActiveOrganization } from '@/app/(protected)/Settings/organization/actions/organization';
 
 const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
 

@@ -5,7 +5,7 @@ import React, { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2, HandCoins } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { PurchaseReturn } from "../../types/PRtype";
 import { Button } from "@/components/ui/button";
 import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogTrigger,DialogFooter,DialogClose,} from "@/components/ui/dialog";
@@ -17,6 +17,7 @@ import { getValidAccessToken } from "@/lib/auth";
 import { API_BASE_URL } from "@/config/defaults";
 import { DirectRefundPayload } from "../../actions/PRactions";
 import { formatCurrency } from "@/lib/utils/utils";
+import { CustomCoinsIcon } from "@/components/icons/CustomCoinsIcon";
 
 
 interface PaymentType { id: number; name: string; }
@@ -103,7 +104,7 @@ export default function DirectRefundModal({ purchaseReturn, onProcessRefund, isL
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild><Button disabled={isLoading}><HandCoins className="mr-2 h-4 w-4" />Process Direct Refund</Button></DialogTrigger>
+      <DialogTrigger asChild><Button disabled={isLoading}><CustomCoinsIcon className="mr-2 h-4 w-4" />Process Direct Refund</Button></DialogTrigger>
       <DialogContent>
         <DialogHeader><DialogTitle>Process Direct Refund</DialogTitle></DialogHeader>
         <Form {...form}>

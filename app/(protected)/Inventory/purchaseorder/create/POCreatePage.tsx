@@ -16,11 +16,11 @@ import { formatCurrency } from "@/lib/utils/utils";
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Supplier } from '../../supplier/types/SupplierTypes';
-import { Warehouse } from '../../warehouse/types/WarehouseTypes';
+import { Warehouse } from '@/app/(protected)/Settings/warehouse/types/WarehouseTypes';
 import { Product } from '../../product-catalogs/ProductTypes/ProductType';
 import { CreatePurchaseOrderPayload } from '../types/POtype';
 import { getSuppliers } from '../../supplier/actions/Supplieractions';
-import { getWarehouses } from '../../warehouse/actions/Warehouseactions';
+import { getWarehouses } from '@/app/(protected)/Settings/warehouse/actions/Warehouseactions';
 import { getAllProducts, getProducts } from '../../product-catalogs/actions/products';
 import { createPurchaseOrder } from '../actions/POactions';
 

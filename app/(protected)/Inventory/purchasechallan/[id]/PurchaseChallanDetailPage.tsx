@@ -41,7 +41,7 @@ export interface PurchaseChallan {
 
 // Import your new, self-contained PrintChallan component
 import PrintChallan from "./PrintChallan";
-import { formatDateTime } from "@/lib/utils/utils";
+import { formatDate } from "@/lib/utils/utils";
 
 interface ChallanDetailClientPageProps {
   initialChallanData: PurchaseChallan;
@@ -111,7 +111,7 @@ const PurchaseChallanDetailPage: React.FC<ChallanDetailClientPageProps> = ({
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Delivery Date</p>
-              <p className="font-semibold">{formatDateTime(challan.delivery_date)}</p>
+              <p className="font-semibold">{formatDate(challan.delivery_date)}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Created By</p>

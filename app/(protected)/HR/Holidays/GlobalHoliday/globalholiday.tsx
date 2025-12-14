@@ -3,12 +3,13 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Calendar, MoreHorizontal, Edit, Trash2, Plus, Check, X, ArrowUpDown, Search } from "lucide-react";
+import { Calendar, MoreHorizontal, Edit, Trash2, Plus, Check, X, ArrowUpDown, Search, Loader2, ShieldX } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -17,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDebounce } from "use-debounce";
+import { usePermissions } from "@/context/PermissionContext";
 
 import { GlobalHoliday, GlobalHolidayFormData, PaginatedGlobalHolidayResponse } from "./types/GlobalHolidayTypes";
 import {
@@ -35,6 +37,7 @@ export default function GlobalHolidaysManagement() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const { can, isLoading: permissionsLoading } = usePermissions();
   
   // State for the "Add New" form
   const [formData, setFormData] = useState<Omit<GlobalHolidayFormData, 'id'>>({ 
@@ -97,8 +100,11 @@ export default function GlobalHolidaysManagement() {
   }, [])
 
   useEffect(() => {
-    fetchHolidays(currentPage, ordering, debouncedSearchTerm);
-  }, [currentPage, ordering, debouncedSearchTerm, fetchHolidays]);
+    if (!permissionsLoading) {
+        fetchHolidays(currentPage, ordering, debouncedSearchTerm);
+    }
+  }, [currentPage, ordering, debouncedSearchTerm, fetchHolidays, permissionsLoading]);
+  
   useEffect(() => {
     setCurrentPage(1);
   }, [ordering, debouncedSearchTerm]);
@@ -114,6 +120,10 @@ export default function GlobalHolidaysManagement() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!can('add_globalholiday')) {
+        toast.error("You don't have permission to add holidays.");
+        return;
+    }
     if (!formData.name.trim()) {
       toast.error("Holiday name is required.");
       return;
@@ -141,6 +151,10 @@ export default function GlobalHolidaysManagement() {
   };
 
   const handleUpdate = async (id: number) => {
+    if (!can('change_globalholiday')) {
+        toast.error("You don't have permission to update holidays.");
+        return;
+    }
     if (!editData.name.trim()) {
       toast.error("Holiday name is required.");
       return;
@@ -167,6 +181,10 @@ export default function GlobalHolidaysManagement() {
     }
   };
   const handleDelete = async (id: number) => {
+    if (!can('delete_globalholiday')) {
+        toast.error("You don't have permission to delete holidays.");
+        return;
+    }
     setIsSubmitting(true);
     try {
       await deleteGlobalHoliday(id);
@@ -196,6 +214,10 @@ export default function GlobalHolidaysManagement() {
   };
 
   const handleStartEditing = useCallback(async (holiday: GlobalHoliday) => {
+    if (!can('change_globalholiday')) {
+        toast.error("You don't have permission to edit holidays.");
+        return;
+    }
     setEditingId(holiday.id);
     setShowForm(false);
     try {
@@ -211,7 +233,7 @@ export default function GlobalHolidaysManagement() {
       toast.error(`Failed to load holiday details for editing: ${error.message || 'Unknown error'}`);
       setEditingId(null);
     }
-  }, []);
+  }, [can]);
 
   const cancelEditing = () => {
     setEditingId(null);
@@ -258,6 +280,31 @@ export default function GlobalHolidaysManagement() {
 
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
 
+  if (permissionsLoading) {
+    return (
+        <div className="flex items-center justify-center h-screen">
+            <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+    );
+  }
+
+  if (!can('view_globalholiday')) {
+      return (
+          <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+              <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+                  <div className="flex flex-col items-center gap-4">
+                      <ShieldX className="h-12 w-12 text-red-600" />
+                      <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                      <p className="text-red-600">You do not have permission to view global holidays.</p>
+                      <Link href="/HR/dashboard">
+                          <Button variant="outline">Go to HR Dashboard</Button>
+                      </Link>
+                  </div>
+              </Card>
+          </div>
+      );
+  }
+
   return (
     <div className="w-full max-w-7xl mx-auto mt-8">
       <Toaster />
@@ -268,9 +315,11 @@ export default function GlobalHolidaysManagement() {
           <CardHeader>
             <div className="flex justify-between items-center">
               <CardTitle>Global Holidays</CardTitle>
-              <Button size="sm" onClick={handleAddClick} disabled={isSubmitting || editingId !== null}>
-                <Plus className="mr-2 h-4 w-4" /> Add New
-              </Button>
+              {can('add_globalholiday') && (
+                <Button size="sm" onClick={handleAddClick} disabled={isSubmitting || editingId !== null}>
+                  <Plus className="mr-2 h-4 w-4" /> Add New
+                </Button>
+              )}
             </div>
           </CardHeader>
           
@@ -291,7 +340,7 @@ export default function GlobalHolidaysManagement() {
           </div>
           
           {/* Add New Holiday Form */}
-          {showForm && ( 
+          {showForm && can('add_globalholiday') && ( 
             <form onSubmit={handleSubmit}>
               <CardContent className="space-y-4 border-t pt-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -419,7 +468,7 @@ export default function GlobalHolidaysManagement() {
                         
                         {/* Holiday Name Cell (Editable or Display) */}
                         <TableCell className="font-medium">
-                          {editingId === holiday.id ? ( 
+                          {editingId === holiday.id && can('change_globalholiday') ? ( 
                             <div className="space-y-2">
                               <Label htmlFor={`edit-name-${holiday.id}`} className="text-xs">Holiday Name *</Label>
                               <Input 
@@ -442,7 +491,7 @@ export default function GlobalHolidaysManagement() {
                         
                         {/* Dates Cell (Editable or Display) */}
                         <TableCell>
-                          {editingId === holiday.id ? (
+                          {editingId === holiday.id && can('change_globalholiday') ? (
                             <div className="grid grid-cols-2 gap-2">
                               <div>
                                 <Label htmlFor={`edit-start-${holiday.id}`} className="text-xs">Start</Label>
@@ -482,7 +531,7 @@ export default function GlobalHolidaysManagement() {
                         
                         {/* Paid Status Cell (Editable or Display) */}
                         <TableCell className="text-center">
-                          {editingId === holiday.id ? (
+                          {editingId === holiday.id && can('change_globalholiday') ? (
                             <Select 
                               value={editData.is_paid ? "true" : "false"} 
                               onValueChange={(value) => setEditData(prev => ({ ...prev, is_paid: value === "true" }))}
@@ -523,30 +572,34 @@ export default function GlobalHolidaysManagement() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem onClick={() => handleStartEditing(holiday)} disabled={isSubmitting}>
-                                    <Edit className="mr-2 h-4 w-4" />
-                                    <span>Edit</span>
-                                  </DropdownMenuItem>
-                                  <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                      <DropdownMenuItem className="text-red-600 focus:text-red-600 dark:text-red-400 dark:focus:text-red-400" onSelect={(e) => e.preventDefault()} disabled={isSubmitting}>
-                                        <Trash2 className="mr-2 h-4 w-4" />
-                                        <span>Delete</span>
-                                      </DropdownMenuItem>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                      <AlertDialogHeader>
-                                        <AlertDialogTitle>Delete "{holiday.name}"?</AlertDialogTitle>
-                                        <AlertDialogDescription>Are you sure you want to delete this global holiday? This action cannot be undone.</AlertDialogDescription>
-                                      </AlertDialogHeader>
-                                      <AlertDialogFooter>
-                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                        <AlertDialogAction onClick={() => handleDelete(holiday.id)} className="bg-red-600 hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-800">
-                                          Delete
-                                        </AlertDialogAction>
-                                      </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                  </AlertDialog>
+                                  {can('change_globalholiday') && (
+                                    <DropdownMenuItem onClick={() => handleStartEditing(holiday)} disabled={isSubmitting}>
+                                      <Edit className="mr-2 h-4 w-4" />
+                                      <span>Edit</span>
+                                    </DropdownMenuItem>
+                                  )}
+                                  {can('delete_globalholiday') && (
+                                    <AlertDialog>
+                                      <AlertDialogTrigger asChild>
+                                        <DropdownMenuItem className="text-red-600 focus:text-red-600 dark:text-red-400 dark:focus:text-red-400" onSelect={(e) => e.preventDefault()} disabled={isSubmitting}>
+                                          <Trash2 className="mr-2 h-4 w-4" />
+                                          <span>Delete</span>
+                                        </DropdownMenuItem>
+                                      </AlertDialogTrigger>
+                                      <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                          <AlertDialogTitle>Delete "{holiday.name}"?</AlertDialogTitle>
+                                          <AlertDialogDescription>Are you sure you want to delete this global holiday? This action cannot be undone.</AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                          <AlertDialogAction onClick={() => handleDelete(holiday.id)} className="bg-red-600 hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-800">
+                                            Delete
+                                          </AlertDialogAction>
+                                        </AlertDialogFooter>
+                                      </AlertDialogContent>
+                                    </AlertDialog>
+                                  )}
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </div> 

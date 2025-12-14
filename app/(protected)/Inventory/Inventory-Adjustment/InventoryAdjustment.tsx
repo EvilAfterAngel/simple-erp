@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { PlusCircle, Search, Calendar, Package, Warehouse as WarehouseIcon, ChevronsUpDown } from "lucide-react";
+import { PlusCircle, Search, Calendar, Package, Warehouse as WarehouseIcon, ChevronsUpDown, Loader2, ShieldX } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -19,6 +20,7 @@ import { useDebounce } from "use-debounce";
 import { InventoryAdjustment, ProductForSelect, WarehouseForSelect, CreateInventoryAdjustmentPayload, ADJUSTMENT_TYPE_CHOICES } from "./types/audit-adjustmentTypes";
 import { getInventoryAdjustments, createInventoryAdjustment, searchProducts, getAllWarehouses } from "./actions/audits-adjustment";
 import { CommandLoading } from "cmdk";
+import { usePermissions } from "@/context/PermissionContext";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -41,6 +43,7 @@ export default function InventoryAdjustmentPage() {
   const [productSearchInput, setProductSearchInput] = useState("");
   const [isSearchingProducts, setIsSearchingProducts] = useState(false);
   const [debouncedProductSearch] = useDebounce(productSearchInput, 300);
+  const { can, isLoading: permissionsLoading } = usePermissions();
 
   const fetchAdjustments = useCallback(async (page: number, search: string) => {
     setPageLoading(true);
@@ -62,16 +65,18 @@ export default function InventoryAdjustmentPage() {
   }, []);
 
   useEffect(() => {
-    async function loadWarehouses() {
-      try {
-        const warehousesData = await getAllWarehouses();
-        setWarehouses(warehousesData);
-      } catch (error) {
-        toast.error("Failed to load warehouses");
-      }
+    if (!permissionsLoading) {
+        async function loadWarehouses() {
+          try {
+            const warehousesData = await getAllWarehouses();
+            setWarehouses(warehousesData);
+          } catch (error) {
+            toast.error("Failed to load warehouses");
+          }
+        }
+        loadWarehouses();
     }
-    loadWarehouses();
-  }, []);
+  }, [permissionsLoading]);
 
   useEffect(() => {
     async function performSearch() {
@@ -93,8 +98,10 @@ export default function InventoryAdjustmentPage() {
   }, [debouncedProductSearch]);
 
   useEffect(() => {
-    fetchAdjustments(currentPage, debouncedSearchTerm);
-  }, [currentPage, debouncedSearchTerm, fetchAdjustments]);
+    if (!permissionsLoading) {
+        fetchAdjustments(currentPage, debouncedSearchTerm);
+    }
+  }, [currentPage, debouncedSearchTerm, fetchAdjustments, permissionsLoading]);
 
   useEffect(() => {
     if (debouncedSearchTerm && currentPage !== 1) {
@@ -125,6 +132,10 @@ export default function InventoryAdjustmentPage() {
   };
 
   const handleSubmit = async () => {
+    if (!can('add_inventoryadjustment')) {
+        toast.error("You don't have permission to add inventory adjustments.");
+        return;
+    }
     if (!newAdjustment.product || !newAdjustment.warehouse || !newAdjustment.adjustment_type || newAdjustment.quantity === 0) {
       toast.error("Please fill all required fields and ensure quantity is not zero.");
       return;
@@ -200,6 +211,31 @@ export default function InventoryAdjustmentPage() {
   const selectedProductName = newAdjustment.product
     ? products.find(p => p.id === newAdjustment.product)?.product_name || productSearchInput
     : "Select product...";
+    
+  if (permissionsLoading) {
+      return (
+          <div className="flex items-center justify-center h-screen">
+              <Loader2 className="h-8 w-8 animate-spin" />
+          </div>
+      );
+  }
+
+  if (!can('view_inventoryadjustment')) {
+      return (
+          <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+              <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+                  <div className="flex flex-col items-center gap-4">
+                      <ShieldX className="h-12 w-12 text-red-600" />
+                      <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                      <p className="text-red-600">You do not have permission to view inventory adjustments.</p>
+                      <Link href="/Inventory/dashboard">
+                          <Button variant="outline">Go to Inventory Dashboard</Button>
+                      </Link>
+                  </div>
+              </Card>
+          </div>
+      );
+  }
 
   return (
     <div className="w-full max-w-7xl mx-auto mt-8">
@@ -209,7 +245,7 @@ export default function InventoryAdjustmentPage() {
         <CardHeader>
           <div className="flex justify-between items-center">
             <CardTitle>Adjustment History ({totalCount})</CardTitle>
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            {can('add_inventoryadjustment') && <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
               <DialogTrigger asChild>
                 <Button>
                   <PlusCircle className="mr-2 h-4 w-4" /> Add New Adjustment
@@ -334,7 +370,7 @@ export default function InventoryAdjustmentPage() {
                   </Button>
                 </DialogFooter>
               </DialogContent>
-            </Dialog>
+            </Dialog>}
           </div>
         </CardHeader>
 

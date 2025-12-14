@@ -1,11 +1,11 @@
-// app\v1\customers\actions\CustomerActions.ts
+// app\(protected)\Sale\customers\actions\customers.ts
 'use server';
 
 import { z, ZodSchema } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import { Customer, Transaction, InvoiceHistoryItem, PaginatedResponse, CreateCustomerPayload, UpdateCustomerPayload } from '../types/CustomerTypes';
+import { Customer, Transaction, InvoiceHistoryItem, PaginatedResponse, CreateCustomerPayload, UpdateCustomerPayload, CustomerPaymentDetailType } from '../types/CustomerTypes';
 
 async function handleApiError(response: Response): Promise<never> {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
@@ -131,7 +131,8 @@ async function deleteItem(endpoint: string, id: number, revalidationPaths: strin
 
 
 const CUSTOMERS_ENDPOINT = 'pos/customers/';
-const CUSTOMER_TRANSACTIONS_ENDPOINT = 'pos/customer-payment-details/';
+const CUSTOMER_PAYMENT_DETAILS_ENDPOINT = 'pos/customer-payment-details/'; // Renamed
+const TRANSACTIONS_API_ENDPOINT = 'transactions/transactions/'; // New constant
 const INVOICES_ENDPOINT = 'pos/invoices/';
 const CUSTOMER_REVALIDATION_PATHS = ['/pos/customers', '/dashboard'];
 
@@ -195,36 +196,65 @@ export const deleteCustomer = async (id: number): Promise<void> => {
 };
 
 /**
- * Fetches all transaction details for a specific customer across all pages.
- * @param customerId The ID of the customer whose transactions are to be fetched.
- * @returns A promise that resolves to an array of all transaction details.
+ * Fetches all CustomerPaymentDetail records for a specific customer across all pages.
+ * @param customerId The ID of the customer whose payment details are to be fetched.
+ * @returns A promise that resolves to an array of all customer payment details.
  */
-export async function getAllCustomerTransactions(customerId: number): Promise<Transaction[]> {
+export async function getAllCustomerPaymentDetails(customerId: number): Promise<CustomerPaymentDetailType[]> {
   if (!customerId) {
-    throw new Error('Customer ID is required to fetch transactions.');
+    throw new Error('Customer ID is required to fetch payment details.');
   }
 
   // Set the initial filter for the customer
   const queryParams = new URLSearchParams({ customer: customerId.toString() });
-  const initialEndpoint = `${CUSTOMER_TRANSACTIONS_ENDPOINT}?${queryParams.toString()}`;
+  const initialEndpoint = `${CUSTOMER_PAYMENT_DETAILS_ENDPOINT}?${queryParams.toString()}`;
   
   // Use the generic helper to handle all pagination logic
-  return fetchAllPaginatedData<Transaction>(initialEndpoint);
+  return fetchAllPaginatedData<CustomerPaymentDetailType>(initialEndpoint);
 }
 
-export const getCustomerTransactions = async (
+/**
+ * Fetches paginated CustomerPaymentDetail records for a specific customer.
+ * @param customerId The ID of the customer whose payment details are to be fetched.
+ * @param filters Pagination and filtering options.
+ * @returns A promise that resolves to a paginated response of customer payment details.
+ */
+export const getCustomerPaymentDetailsPaginated = async (
     customerId: number,
     filters: { page?: number; page_size?: number } = {}
-): Promise<PaginatedResponse<Transaction>> => {
+): Promise<PaginatedResponse<CustomerPaymentDetailType>> => {
   if (!customerId) {
-    throw new Error('Customer ID is required to fetch transactions.');
+    throw new Error('Customer ID is required to fetch payment details.');
   }
 
   const queryParams = new URLSearchParams({ customer: customerId.toString() });
   if (filters.page) queryParams.append('page', filters.page.toString());
   if (filters.page_size) queryParams.append('page_size', filters.page_size.toString());
 
-  const url = `${CUSTOMER_TRANSACTIONS_ENDPOINT}?${queryParams.toString()}`;
+  const url = `${CUSTOMER_PAYMENT_DETAILS_ENDPOINT}?${queryParams.toString()}`;
+  const response = await apiFetch(url);
+  return response.json();
+};
+
+/**
+ * Fetches paginated financial Transaction records for a specific customer.
+ * @param customerId The ID of the customer whose financial transactions are to be fetched.
+ * @param filters Pagination and filtering options.
+ * @returns A promise that resolves to a paginated response of Transaction records.
+ */
+export const getCustomerFinancialTransactions = async (
+    customerId: number,
+    filters: { page?: number; page_size?: number } = {}
+): Promise<PaginatedResponse<Transaction>> => {
+  if (!customerId) {
+    throw new Error('Customer ID is required to fetch financial transactions.');
+  }
+
+  const queryParams = new URLSearchParams({ 'source_object__invoice__customer': customerId.toString() }); // Using the new backend filter
+  if (filters.page) queryParams.append('page', filters.page.toString());
+  if (filters.page_size) queryParams.append('page_size', filters.page_size.toString());
+
+  const url = `${TRANSACTIONS_API_ENDPOINT}?${queryParams.toString()}`;
   const response = await apiFetch(url);
   return response.json();
 };

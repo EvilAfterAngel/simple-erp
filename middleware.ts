@@ -1,57 +1,69 @@
-// middleware.ts
+// middleware.ts - Updated version
 
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 const publicRoutes = ['/login', '/', '/home', '/unauthorized'];
-const v1OnlyDepartments = ['Sales', 'Sale Support'];
-const v2OnlyDepartments = ['Inventory', 'Inventory Support'];
+// Routes that all authenticated users can access regardless of department
+const commonAuthRoutes = ['/user-profile', '/user-profile/*'];
 
-// Helper function to check if a path is public
+// Helper functions
 const isPublic = (path: string) => publicRoutes.includes(path);
+const isCommonAuthRoute = (path: string) => 
+  commonAuthRoutes.some(route => path === route || path.startsWith(route + '/'));
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const token = req.cookies.get('accessToken')?.value;
 
-  // 1. Handle special case for /v1 and /v2 roots
-  if (pathname === '/v1') {
+  console.log('Middleware processing path:', pathname);
+
+  // 1. Handle redirects for the base department URLs
+  if (pathname === '/Sale') {
     return NextResponse.redirect(new URL('/Sale/dashboard', req.url));
   }
-  if (pathname === '/v2') {
+  if (pathname === '/Inventory') {
     return NextResponse.redirect(new URL('/Inventory/dashboard', req.url));
+  }
+  if (pathname === '/HR') {
+    return NextResponse.redirect(new URL('/HR/dashboard', req.url));
+  }
+  if (pathname === '/Accounts') {
+    return NextResponse.redirect(new URL('/Accounts/dashboard', req.url));
   }
 
   // 2. Handle unauthenticated users
   if (!token) {
-    // Allow access to public routes, redirect all other requests to login
     return isPublic(pathname)
       ? NextResponse.next()
       : NextResponse.redirect(new URL('/login', req.url));
   }
 
-  // --- From this point on, the user is authenticated (has a token) ---
-
   // 3. Handle authenticated users trying to access public routes
   if (isPublic(pathname)) {
-    // If they are on the login page, redirect them away
     if (pathname === '/login') {
       return NextResponse.redirect(new URL('/', req.url));
     }
-    // Otherwise, allow access to other public pages like /home
     return NextResponse.next();
   }
 
-  // 4. Fetch user data and apply role-based access control for private routes
+  // 4. Check if it's a common authenticated route (accessible to all logged-in users)
+  if (isCommonAuthRoute(pathname)) {
+    console.log('Common authenticated route - access granted');
+    return NextResponse.next();
+  }
+
+  // 5. Fetch user data and apply role/department-based access control
   try {
-    const response = await fetch('http://127.0.0.1:8000/auth/me/', {
+    const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://127.0.0.1:8000';
+    
+    const response = await fetch(`${apiUrl}/auth/me/`, {
       headers: {
         'Authorization': `Bearer ${token}`,
       },
     });
 
     if (!response.ok) {
-      // If token is invalid or API fails, treat as an error
       throw new Error('Failed to fetch user data');
     }
 
@@ -59,55 +71,70 @@ export async function middleware(req: NextRequest) {
     const userDepartment = userData.department?.department_name;
     const userGroups = userData.groups?.map((group: any) => group.name) || [];
 
-    // Admins and Managers have access to everything
-    const isAdmin = userGroups.includes('Admin') || userData.is_superuser;
+    console.log('User department:', userDepartment);
+
+    // Determine high-privilege access
+    const isAdmin = userGroups.includes('Administrator Admin') || userData.is_superuser; 
     const isManager = userGroups.includes('Manager');
-    if (isAdmin || isManager) {
+    const isAdministratorDept = userDepartment === 'Administrator';
+
+    // 5a. Admins, Managers, and users from the Administrator department have full access
+    if (isAdmin || isManager || isAdministratorDept) {
+      console.log('User has full access (Admin/Manager/Administrator)');
       return NextResponse.next();
     }
 
-    const isUser = userGroups.includes('User');
-    const isV1User = v1OnlyDepartments.includes(userDepartment);
-    const isV2User = v2OnlyDepartments.includes(userDepartment);
+    // 5b. Handle specific department access restrictions
+    const DEPARTMENT_ROUTE_MAPPING: { [key: string]: string } = {
+      "Administrator": "/*",
+      "Sale": "/Sale",
+      "Inventory": "/Inventory",
+      "HR": "/HR",
+      "Accountant": "/Accounts",
+    };
 
-    // Handle users with specific department restrictions
-    if (isV1User && isUser) {
-      // User is from a v1-only department, only allowed in /Sale/*
-      if (pathname.startsWith('/Sale/')) {
-        return NextResponse.next(); // Allow access to /v1 routes
-      } else {
-        // Redirect any other attempt to their v1 dashboard.
-        return NextResponse.redirect(new URL('/Sale/dashboard', req.url));
-      }
-    }
+    const routePrefix = DEPARTMENT_ROUTE_MAPPING[userDepartment];
 
-    if (isV2User && isUser) {
-      // User is from a v2-only department, only allowed in /Inventory/*
-      if (pathname.startsWith('/Inventory/')) {
-        return NextResponse.next(); // Allow access to /v2 routes
-      } else {
-        // Redirect any other attempt to their v2 dashboard.
-        return NextResponse.redirect(new URL('/Inventory/dashboard', req.url));
-      }
-    }
-
-    // Handle regular users (isUser but not restricted to v1 or v2 only)
-    if (isUser) {
-      // Example Rule: Regular users can access v1 and v2 for now.
-      // You can adjust this logic as needed.
-      if (pathname.startsWith('/Sale/') || pathname.startsWith('/Inventory/')) {
+    if (routePrefix) {
+      console.log('User department mapped to route prefix:', routePrefix);
+      
+      // Check if user is accessing a route within their department's authorized prefix
+      if (pathname.startsWith(routePrefix)) {
+        console.log('Access granted: Route matches department prefix');
         return NextResponse.next();
+      } else {
+        // User is attempting to access a route outside their department
+        console.log('Access denied: Route outside department prefix');
+        
+        let redirectPath: string;
+        
+        // Construct the appropriate dashboard redirect based on the department
+        if (userDepartment === "Sale") {
+          redirectPath = '/Sale/dashboard';
+        } else if (userDepartment === "Inventory") {
+          redirectPath = '/Inventory/dashboard';
+        } else if (userDepartment === "HR") {
+          redirectPath = '/HR/dashboard';
+        } else if (userDepartment === "Accountant") {
+          redirectPath = '/Accounts/dashboard';
+        } else if (userDepartment === "Administrator") {
+          redirectPath = '/';
+        } else {
+          redirectPath = '/unauthorized';
+        }
+
+        console.log('Redirecting to:', redirectPath);
+        return NextResponse.redirect(new URL(redirectPath, req.url));
       }
-      // Redirect them home if they try to access other versions like /v3, etc.
-      return NextResponse.redirect(new URL('/', req.url));
     }
 
-    // If a user has no recognizable role (Admin, Manager, User), deny access.
+    // 5c. If user is authenticated but doesn't belong to a mapped department
+    console.log('User department not mapped or not found');
     return NextResponse.redirect(new URL('/unauthorized', req.url));
 
   } catch (error) {
     console.error('Middleware Error:', error);
-    // If API call fails or token is invalid, log them out
+    // Clear the cookie and redirect to login if token is invalid
     const response = NextResponse.redirect(new URL('/login', req.url));
     response.cookies.delete('accessToken');
     return response;
@@ -116,13 +143,6 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
     '/((?!api|_next/static|_next/image|favicon.ico).*)',
   ],
 };

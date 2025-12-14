@@ -9,8 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
 import { Search, Loader2 } from 'lucide-react';
-import { getAllBranches } from '@/app/pos/branch/actions/Branchactions';
-import type { Branch } from '@/app/pos/branch/types/branchtypes';
+import { getAllBranches } from '@/app/(protected)/Settings/branch/actions/Branchactions';
+import type { Branch } from '@/app/(protected)/Settings/branch/types/branchtypes';
 import { PaginatedTransactions, PaymentType, Transaction } from './types/transaction-logTypes';
 import { getAllPaymentTypes, getTransactions } from './actions/transaction-logActions';
 

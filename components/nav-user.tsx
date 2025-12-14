@@ -6,6 +6,8 @@ import {
   LogOut,
   Moon,
   Sun,
+  Palette,
+  Check,
 } from "lucide-react";
 // REMOVED useState and useEffect
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -16,6 +18,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -24,6 +29,8 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
+import { THEME_COLORS, useThemeColor } from "@/components/app-theme-provider";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 import { useTheme } from "next-themes";
@@ -32,6 +39,7 @@ export function NavUser() {
   const { user, logout } = useAuth();
   const { isMobile } = useSidebar();
   const { theme, setTheme } = useTheme();
+  const { themeColor, setThemeColor } = useThemeColor();
 
   const initials = user?.full_name?.split(" ").map((n) => n[0]).join("") || "U";
   
@@ -91,6 +99,29 @@ export function NavUser() {
                   Profile
                 </DropdownMenuItem>
               </Link>
+
+              {/* --- Color Selector Sub-menu --- */}
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <Palette className="mr-2 h-4 w-4" />
+                  Color Selector
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-[180px]">
+                  {THEME_COLORS.map((theme) => (
+                    <DropdownMenuItem key={theme.name} onClick={() => setThemeColor(theme.class)}>
+                      <div className={cn("flex w-full items-center gap-2", theme.class)}>
+                        <span
+                          className="flex h-5 w-5 items-center justify-center rounded-full"
+                          style={{ backgroundColor: `oklch(var(--primary))` }}
+                        />
+                        <span>{theme.name}</span>
+                      </div>
+                      {themeColor === theme.class && <Check className="ml-auto h-4 w-4" />}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+
               <DropdownMenuItem onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
                 {theme === 'light' ? <Moon className="mr-2 h-4 w-4" /> : <Sun className="mr-2 h-4 w-4" />}
                 {theme === 'light' ? 'Dark Mode' : 'Light Mode'}

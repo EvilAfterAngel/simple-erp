@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { API_MEDIA_URL } from "@/config/defaults";
-import { getActiveOrganization } from "@/app/Settings/organization/actions/organization";
+import { getActiveOrganization } from "@/app/(protected)/PrintData/actions";
+
 
 interface OrganizationProps {
   organization?: {

@@ -1,9 +1,9 @@
 //types/inventory.ts
 
-import { PurchaseOrder } from "@/app/inventory/purchaseorder/types/POtype";
-import { Product } from "@/app/inventory/stock/types/stock";
-import { Supplier } from "@/app/inventory/supplier/types/SupplierTypes";
-import { Warehouse } from "@/app/inventory/warehouse/types/WarehouseTypes";
+
+import { Product } from "@/app/(protected)/Inventory/product-catalogs/ProductTypes/ProductType";
+import { PurchaseOrder } from "@/app/(protected)/Inventory/purchaseorder/types/POtype";
+import { Warehouse } from "@/app/(protected)/Settings/warehouse/types/WarehouseTypes";
 
 export interface PaginatedResponse<T> {
     count: number;
@@ -27,6 +27,7 @@ export interface BranchResponse {
 }
 
 export interface Department {
+  department_name: string;
   id: number;
   name: string;
   branch?: number | Branch;
@@ -82,15 +83,6 @@ export interface CustomUser {
 }
 
 
-
-
-// --- INVENTORY ---
-// src/types/inventory.d.ts (or wherever your types are defined)
-
-// Existing interfaces:
-
-
-
 export interface PurchasePayment {
     id: number;
     created_by: number | null;
@@ -100,10 +92,6 @@ export interface PurchasePayment {
     payment_method: 'Cash' | 'Credit_Card' | 'Debit_Card' | 'Bank_Transfer' | 'Cheque' | 'Other';
     payment_date: string;
 }
-
-
-
-
 
 export interface DamagedProduct {
     id: number;

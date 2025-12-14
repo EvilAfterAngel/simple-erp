@@ -3,6 +3,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -10,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
-import { ThumbsUp, ThumbsDown, Clock, User, Calendar, MessageSquare, CheckCircle, XCircle, FileText, Gift } from 'lucide-react';
+import { ThumbsUp, ThumbsDown, Clock, User, Calendar, MessageSquare, CheckCircle, XCircle, FileText, Gift, Loader2, ShieldX } from 'lucide-react';
 import {
   fetchLeaveRequests,
   setLeaveRequestStatus,
@@ -20,6 +21,7 @@ import {
 } from './actions/LeaveandHolidayApprovalActions';
 import { ApprovalRequest, ApprovalStatistics } from './types/LeaveandHolidayApprovalTypes';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { usePermissions } from '@/context/PermissionContext';
 
 type RequestType = 'Leave' | 'Holiday';
 type Status = 'Pending' | 'Approved' | 'Rejected';
@@ -31,6 +33,7 @@ export default function LeaveandHolidayApproval() {
   const [statistics, setStatistics] = useState<ApprovalStatistics | null>(null);
   const [loading, setLoading] = useState(true);
   const [submittingId, setSubmittingId] = useState<number | null>(null);
+  const { can, isLoading: permissionsLoading } = usePermissions();
   const currentPage = 1;
 
   const loadRequests = useCallback(async (reqType: RequestType, status: Status, page: number) => {
@@ -70,15 +73,25 @@ export default function LeaveandHolidayApproval() {
   }, []);
 
   useEffect(() => {
-    loadRequests(activeRequestType, activeStatus, currentPage);
-  }, [activeRequestType, activeStatus, currentPage, loadRequests]);
+    if (!permissionsLoading) {
+        loadRequests(activeRequestType, activeStatus, currentPage);
+    }
+  }, [activeRequestType, activeStatus, currentPage, loadRequests, permissionsLoading]);
 
   useEffect(() => {
-    loadStatistics();
-  }, [loadStatistics]);
+    if (!permissionsLoading) {
+        loadStatistics();
+    }
+  }, [loadStatistics, permissionsLoading]);
 
 
   const handleSetStatus = async (id: number, type: RequestType, action: 'approve' | 'reject') => {
+    const requiredPermission = type === 'Leave' ? `${action}_leaverequest` : `${action}_holidayrequest`;
+    if (!can(requiredPermission)) {
+        toast.error(`You don't have permission to ${action} ${type.toLowerCase()} requests.`);
+        return;
+    }
+
     setSubmittingId(id);
     const originalRequests = [...requests];
     setRequests(prev => prev.filter(req => req.id !== id));
@@ -103,6 +116,31 @@ export default function LeaveandHolidayApproval() {
     if (!dateString) return "N/A";
     return new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
   };
+  
+  if (permissionsLoading) {
+    return (
+        <div className="flex items-center justify-center h-screen">
+            <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+    );
+  }
+
+  if (!can('view_leaveandholidayapproval')) {
+      return (
+          <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+              <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+                  <div className="flex flex-col items-center gap-4">
+                      <ShieldX className="h-12 w-12 text-red-600" />
+                      <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                      <p className="text-red-600">You do not have permission to view leave and holiday approvals.</p>
+                      <Link href="/HR/dashboard">
+                          <Button variant="outline">Go to HR Dashboard</Button>
+                      </Link>
+                  </div>
+              </Card>
+          </div>
+      );
+  }
 
   return (
     <div className="w-full max-w-7xl mx-auto mt-8 space-y-6">
@@ -193,8 +231,12 @@ export default function LeaveandHolidayApproval() {
                           <TableCell className="text-right">
                             {activeStatus === 'Pending' ? (
                               <div className="flex justify-end gap-2">
-                                <Button variant="outline" size="sm" onClick={() => handleSetStatus(request.id, request.request_type, 'reject')} disabled={submittingId === request.id}><ThumbsDown className="mr-2 h-4 w-4" /> Reject</Button>
-                                <Button size="sm" onClick={() => handleSetStatus(request.id, request.request_type, 'approve')} disabled={submittingId === request.id}><ThumbsUp className="mr-2 h-4 w-4" /> Approve</Button>
+                                {can(request.request_type === 'Leave' ? 'reject_leaverequest' : 'reject_holidayrequest') && (
+                                    <Button variant="outline" size="sm" onClick={() => handleSetStatus(request.id, request.request_type, 'reject')} disabled={submittingId === request.id}><ThumbsDown className="mr-2 h-4 w-4" /> Reject</Button>
+                                )}
+                                {can(request.request_type === 'Leave' ? 'approve_leaverequest' : 'approve_holidayrequest') && (
+                                    <Button size="sm" onClick={() => handleSetStatus(request.id, request.request_type, 'approve')} disabled={submittingId === request.id}><ThumbsUp className="mr-2 h-4 w-4" /> Approve</Button>
+                                )}
                               </div>
                             ) : activeStatus === 'Approved' ? (
                                 <div className="flex items-center justify-end gap-2 text-green-600"><CheckCircle className="h-4 w-4" /><span>Approved by {request.approved_by_email}</span></div>

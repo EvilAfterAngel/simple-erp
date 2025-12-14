@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { MoreHorizontal, Search, Loader2, ArrowUpDown } from "lucide-react";
+import { MoreHorizontal, Search, Loader2, ArrowUpDown, ShieldX } from "lucide-react";
 import * as DamagedProductApi from './actions/DamageProductsactions';
 import { Toaster, toast } from "sonner";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,11 +11,12 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from '@/components/ui/input';
-import { formatDateTime } from '@/lib/utils/utils';
+import { formatDate } from '@/lib/utils/utils';
 import { useDebounce } from 'use-debounce';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { DamagedProduct } from './types/DamageProductsTypes';
 import CreateDamagedProductForm from './CreateDamagedProductForm';
+import { usePermissions } from '@/context/PermissionContext';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -23,6 +24,7 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
     const [damagedProducts, setDamagedProducts] = useState<DamagedProduct[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const { can, isLoading: permissionsLoading } = usePermissions();
     
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
@@ -58,12 +60,12 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
     }, [currentPage, debouncedSearchTerm, ordering]);
 
     useEffect(() => {
-        if (!isCreatePage) {
+        if (!isCreatePage && !permissionsLoading) {
             fetchDamagedProducts();
-        } else {
+        } else if (isCreatePage) {
             setIsLoading(false);
         }
-    }, [fetchDamagedProducts, isCreatePage]);
+    }, [fetchDamagedProducts, isCreatePage, permissionsLoading]);
     
     useEffect(() => {
       if (currentPage !== 1) {
@@ -90,13 +92,38 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
         }
         return pages;
     };
+    
+    if (permissionsLoading) {
+        return (
+            <div className="flex items-center justify-center h-screen">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        );
+    }
+
+    if (!can('view_damagedproduct')) {
+        return (
+            <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+                <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+                    <div className="flex flex-col items-center gap-4">
+                        <ShieldX className="h-12 w-12 text-red-600" />
+                        <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                        <p className="text-red-600">You do not have permission to view damaged products.</p>
+                        <Link href="/Inventory/dashboard">
+                            <Button variant="outline">Go to Inventory Dashboard</Button>
+                        </Link>
+                    </div>
+                </Card>
+            </div>
+        );
+    }
 
     return (
         <div className="w-full max-w-7xl mx-auto mt-8">
             <Toaster richColors position="top-right" />
 
             {isCreatePage ? (
-                <CreateDamagedProductForm />
+                can('add_damagedproduct') ? <CreateDamagedProductForm /> : <div>Access Denied</div>
             ) : (
                 <>
                     <div className="flex items-center justify-between mb-6 gap-4">
@@ -104,9 +131,11 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
                             <h1 className="text-3xl font-bold text-foreground">Damaged Products</h1>
                             <p className="text-muted-foreground">Manage records of damaged products.</p>
                         </div>
-                        <Link href="/Inventory/damageProducts/create" passHref>
-                            <Button>Create</Button>
-                        </Link>
+                        {can('add_damagedproduct') && (
+                            <Link href="/Inventory/damageProducts/create" passHref>
+                                <Button>Create</Button>
+                            </Link>
+                        )}
                     </div>
 
                     <Card className="bg-card text-card-foreground shadow-sm">
@@ -156,7 +185,7 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
                                                     <TableCell className="font-medium">{product.product}</TableCell>
                                                     <TableCell>{product.quantity}</TableCell>
                                                     <TableCell>{product.reason}</TableCell>
-                                                    <TableCell>{formatDateTime(product.date_occurred)}</TableCell>
+                                                    <TableCell>{formatDate(product.date_occurred)}</TableCell>
                                                     <TableCell>{product.warehouse || 'N/A'}</TableCell>
                                                     <TableCell className="text-right">
                                                         <DropdownMenu>

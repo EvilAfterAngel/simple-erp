@@ -4,13 +4,14 @@ import React from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { LayoutDashboard, HandCoins, Repeat2, CreditCard, BookCopy, BarChart3 } from "lucide-react";
+import { LayoutDashboard, Repeat2, CreditCard, BookCopy, BarChart3 } from "lucide-react";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AppSidebar } from "@/components/app-sidebar";
 import BreadCrumb from "@/components/BreadCrumb";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { CustomCoinsIcon } from "@/components/icons/CustomCoinsIcon";
 
 interface NavItem {
   name: string;
@@ -22,7 +23,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   {
     name: "Cash In Hand Report",
-    icon: <HandCoins className="mr-2 h-4 w-4" />,
+    icon: <CustomCoinsIcon className="mr-2 h-4 w-4" />,
     description: "Daily Report Of Cash In Hand",
     path: "/Accounts/Daily-Reports/cash-in-hand-report/",
   },

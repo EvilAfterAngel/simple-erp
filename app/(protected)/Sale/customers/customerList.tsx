@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { User, MoreHorizontal, Edit, Trash2, Plus, Check, X, Phone, Home, Hash, Search, Loader2, Eye, ArrowLeft } from "lucide-react";
+import { User as UserIcon, MoreHorizontal, Edit, Trash2, Plus, Check, X, Phone, Home, Hash, Search, Loader2, Eye, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,} from "@/components/ui/alert-dialog";
@@ -18,15 +18,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
-
 import { Customer } from "./types/CustomerTypes";
 import { useDebounce } from "use-debounce";
 import { createCustomer, deleteCustomer, getCustomers, updateCustomer } from "./actions/customers";
-import { useCustomerPermissions } from "@/hooks/use-customer-permissions";
-import { PermissionGuard } from "@/components/permission-guard";
 
 const initialFormData = {
-  title: "Mr",
+  title: "",
   customer_name: "",
   phone_number1: "",
   phone_number2: "",
@@ -36,6 +33,7 @@ const initialFormData = {
   house_or_flat_no: "",
   is_active: true
 };
+const PAGE_SIZE = 10;
 
 export default function CustomersList() {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -44,34 +42,18 @@ export default function CustomersList() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState(initialFormData);
   const [editData, setEditData] = useState(initialFormData);
-
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery] = useDebounce(searchQuery, 500);
   const [refetchTrigger, setRefetchTrigger] = useState(0);
 
-  const PAGE_SIZE = 10;
-
-  // Use the NEW permission hook
-  const { 
-    customerPermissions, 
-    loading: userLoading, 
-    isAdmin, 
-    isManager, 
-    isRegularUser, 
-    isSaleSupport 
-  } = useCustomerPermissions();
-
   useEffect(() => {
-    // Reset to page 1 when search query changes
-    if (currentPage !== 1 && debouncedSearchQuery !== searchQuery) { // Only reset if debounced query is different
+    if (currentPage !== 1 && debouncedSearchQuery !== searchQuery) {
       setCurrentPage(1);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearchQuery]); // Only re-run when debouncedSearchQuery changes
+  }, [debouncedSearchQuery]);
 
   const fetchCustomers = useCallback(async (page: number, search: string) => {
     setLoading(true);
@@ -106,9 +88,9 @@ export default function CustomersList() {
 
   const startEditing = (customer: Customer) => {
     setEditingId(customer.id);
-    setShowForm(false); // Hide add form if it's open
+    setShowForm(false);
     setEditData({
-      title: customer.title || "Mr",
+      title: customer.title || "",
       customer_name: customer.customer_name,
       phone_number1: customer.phone_number1,
       phone_number2: customer.phone_number2 || "",
@@ -157,10 +139,10 @@ export default function CustomersList() {
     try {
       await createCustomer({ ...formData, phone_number2: formData.phone_number2 || null, post_code: formData.post_code || null, city: formData.city || null, house_or_flat_no: formData.house_or_flat_no || null });
       setShowForm(false);
-      setFormData(initialFormData); // Reset form data
+      setFormData(initialFormData); 
       toast.success("Customer added successfully!");
-      if (currentPage !== 1) setCurrentPage(1); // Go to first page to see new customer
-      else triggerRefetch(); // Otherwise, refetch current page
+      if (currentPage !== 1) setCurrentPage(1);
+      else triggerRefetch(); 
     } catch (error) {
       toast.error(`Failed to add customer: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
@@ -220,17 +202,6 @@ export default function CustomersList() {
   const handleNextPage = () => { if (currentPage < totalPages) setCurrentPage(p => p + 1); };
   const handlePageClick = (page: number) => setCurrentPage(page);
 
-  if (userLoading) {
-    return (
-      <div className="min-h-screen bg-background p-8 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-muted-foreground">Loading permissions...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="w-full max-w-6xl mx-auto mt-8 space-y-6">
       <Toaster />
@@ -239,19 +210,12 @@ export default function CustomersList() {
         <Button variant="outline" size="sm" asChild className="mb-4">
           <Link href="/Sale/dashboard"><ArrowLeft className="mr-2 h-4 w-4" /> Go Back</Link>
         </Button>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Badge variant="outline" className="capitalize">
-            {isAdmin && "Admin"} {isManager && "Manager"} {isRegularUser && "User"} {isSaleSupport && "Sale Support"}
-          </Badge>
-        </div>
       </div>
 
       {/* Main Title and Add New Button */}
       <div className="flex justify-between items-center mb-4">
         <h1 className="text-3xl font-bold">Customer Management ({totalCount})</h1>
-        <PermissionGuard permissions={customerPermissions} action="create">
-          <Button size="sm" onClick={handleAddClick}><Plus className="mr-2 h-4 w-4" /> Add New</Button>
-        </PermissionGuard>
+        <Button size="sm" onClick={handleAddClick}><Plus className="mr-2 h-4 w-4" /> Add New</Button>
       </div>
 
       <Card>
@@ -262,9 +226,8 @@ export default function CustomersList() {
             </div>
         </CardHeader>
 
-        <PermissionGuard permissions={customerPermissions} action="create">
-          {showForm && (
-            <Card className="border-x-0 rounded-none shadow-none mt-4"> {/* Added mt-4 for spacing */}
+        {showForm && (
+            <Card className="border-x-0 rounded-none shadow-none mt-4">
               <CardHeader><CardTitle>Add New Customer</CardTitle></CardHeader>
               <form onSubmit={handleSubmit}>
                 <CardContent className="space-y-4">
@@ -283,8 +246,7 @@ export default function CustomersList() {
                 <CardFooter className="flex justify-end gap-2 py-2"><Button type="button" variant="outline" onClick={handleCancelAdd}>Cancel</Button><Button type="submit">Save</Button></CardFooter>
               </form>
             </Card>
-          )}
-        </PermissionGuard>
+        )}
 
         <CardContent className="p-0">
           <div className="rounded-md border-t">
@@ -307,10 +269,10 @@ export default function CustomersList() {
                           </div>
                         ) : (
                           <div className="flex items-center gap-2">
-                            <User className="h-4 w-4 text-muted-foreground" />
-                            <PermissionGuard permissions={customerPermissions} action="view_details" fallback={<span className="font-semibold">{customer.title} {customer.customer_name}</span>}>
-                              <Link href={`/Sale/customers/${customer.id}`} className="hover:underline cursor-pointer font-semibold">{customer.title} {customer.customer_name}</Link>
-                            </PermissionGuard>
+                            <UserIcon className="h-4 w-4 text-muted-foreground" />
+                            <Link href={`/Sale/customers/${customer.id}`} className="hover:underline cursor-pointer font-semibold">
+                              {customer.title} {customer.customer_name}
+                            </Link>
                           </div>
                         )}
                       </TableCell>
@@ -333,44 +295,27 @@ export default function CustomersList() {
                           <div className="flex items-center space-x-2 pt-2"><Checkbox id={`is_active-${customer.id}`} checked={editData.is_active} onCheckedChange={(checked) => handleCheckboxChange(checked as boolean)} /><Label htmlFor={`is_active-${customer.id}`}>Active</Label></div>
                         ) : (<Badge variant={customer.is_active ? "default" : "outline"}>{customer.is_active ? "Active" : "Inactive"}</Badge>)}
                       </TableCell>
+                      
                       <TableCell className="text-right">
                         {editingId === customer.id ? (
-                          <PermissionGuard permissions={customerPermissions} action="edit">
-                            <div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={() => handleUpdate(customer.id)}><Check className="h-4 w-4 stroke-green-500" /></Button><Button variant="ghost" size="sm" onClick={cancelEditing}><X className="h-4 w-4 stroke-red-500" /></Button></div>
-                          </PermissionGuard>
+                          <div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={() => handleUpdate(customer.id)}><Check className="h-4 w-4 stroke-green-500" /></Button><Button variant="ghost" size="sm" onClick={cancelEditing}><X className="h-4 w-4 stroke-red-500" /></Button></div>
                         ) : (
-                          (() => {
-                            const canShowDropdown = customerPermissions.canEdit || customerPermissions.canDelete || customerPermissions.canViewDetails;
-                            if (canShowDropdown) {
-                              return (
-                                <div className="flex justify-end">
-                                  <DropdownMenu>
-                                    <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><span className="sr-only">Open menu</span><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                      <PermissionGuard permissions={customerPermissions} action="edit"><DropdownMenuItem onClick={() => startEditing(customer)}><Edit className="mr-2 h-4 w-4" /><span>Edit</span></DropdownMenuItem></PermissionGuard>
-                                      <PermissionGuard permissions={customerPermissions} action="view_details"><Link href={`/Sale/customers/${customer.id}`}><DropdownMenuItem><Eye className="mr-2 h-4 w-4" /><span>View Details</span></DropdownMenuItem></Link></PermissionGuard>
-                                      <PermissionGuard permissions={customerPermissions} action="delete">
-                                        <AlertDialog><AlertDialogTrigger asChild><DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" /><span>Delete</span></DropdownMenuItem></AlertDialogTrigger>
-                                          <AlertDialogContent>
-                                            <AlertDialogHeader><AlertDialogTitle>Delete {customer.title} {customer.customer_name}?</AlertDialogTitle><AlertDialogDescription>This action cannot be undone. This will permanently delete the customer and all associated data.</AlertDialogDescription></AlertDialogHeader>
-                                            <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDelete(customer.id)} className="bg-red-600 hover:bg-red-700">Delete</AlertDialogAction></AlertDialogFooter>
-                                          </AlertDialogContent>
-                                        </AlertDialog>
-                                      </PermissionGuard>
-                                    </DropdownMenuContent>
-                                  </DropdownMenu>
-                                </div>
-                              );
-                            }
-                            // Fallback for users who can only view the list but have no other actions
-                            return (
-                              <div className="flex justify-end">
-                                <PermissionGuard permissions={customerPermissions} action="view_details">
-                                  <Link href={`/Sale/customers/${customer.id}`}><Button variant="ghost" size="sm" className="h-8 w-8 p-0"><Eye className="h-4 w-4" /></Button></Link>
-                                </PermissionGuard>
-                              </div>
-                            );
-                          })()
+                          <div className="flex justify-end">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><span className="sr-only">Open menu</span><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => startEditing(customer)}><Edit className="mr-2 h-4 w-4" /><span>Edit</span></DropdownMenuItem>
+                                <Link href={`/Sale/customers/${customer.id}`}><DropdownMenuItem><Eye className="mr-2 h-4 w-4" /><span>View Details</span></DropdownMenuItem></Link>
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild><DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" /><span>Delete</span></DropdownMenuItem></AlertDialogTrigger>
+                                  <AlertDialogContent>
+                                    <AlertDialogHeader><AlertDialogTitle>Delete {customer.title} {customer.customer_name}?</AlertDialogTitle><AlertDialogDescription>This action cannot be undone. This will permanently delete the customer and all associated data.</AlertDialogDescription></AlertDialogHeader>
+                                    <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDelete(customer.id)} className="bg-red-600 hover:bg-red-700">Delete</AlertDialogAction></AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
                         )}
                       </TableCell>
                     </TableRow>

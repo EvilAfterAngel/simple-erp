@@ -180,24 +180,22 @@ const styles = StyleSheet.create({
   summarySection: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 10,
-    marginTop: 10,
   },
-  
+
   // Payment Method Card
   paymentMethodCard: {
     width: '55%',
     border: `1pt solid ${BORDER_COLOR}`,
     borderRadius: 3
   },
-  
+
   // Financial Summary Card
   financialSummaryCard: {
     width: '40%',
     border: `1pt solid ${BORDER_COLOR}`,
     borderRadius: 3
   },
-  
+
   // Card Styles
   cardHeader: {
     backgroundColor: ACCENT_COLOR_LIGHT,
@@ -226,7 +224,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'right'
   },
-  
+
   // In Words Box
   inWordsBox: {
     border: `1pt solid ${BORDER_COLOR}`,
@@ -243,7 +241,7 @@ const styles = StyleSheet.create({
   signatureSection: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 40,
+    marginTop: 30, // 30 padding on top
     paddingTop: 3,
   },
   signatureBlock: {
@@ -277,27 +275,27 @@ const styles = StyleSheet.create({
 });
 
 // --- REUSABLE COMPONENTS ---
-const PaymentMethodCard: React.FC<{ 
-  amountInWords: string; 
-  paymentDetails: any[]; 
-  paymentMethod: string; 
+const PaymentMethodCard: React.FC<{
+  amountInWords: string;
+  paymentDetails: any[];
+  paymentMethod: string;
   deliveryDate: string;
 }> = ({ amountInWords, paymentDetails, paymentMethod, deliveryDate }) => (
   <View style={styles.paymentMethodCard}>
     <View style={styles.cardHeader}><Text>Payment Method</Text></View>
-    
+
     {/* In Words Section */}
     <View style={styles.inWordsBox}>
       <Text style={styles.inWordsText}>In Words: {amountInWords}</Text>
     </View>
-    
-        {/* Payment Details */}
-        {paymentDetails.map((payment, index) => (
-          <View key={index} style={styles.cardRow}>
-            <Text style={styles.cardLabel}>Paid via {payment.payment_type_name} on {payment.payment_date}:</Text>
-            <Text style={styles.cardValue}>Tk {formatCurrency(parseFloat(payment.amount))}</Text>
-          </View>
-        ))}    
+
+    {/* Payment Details */}
+    {paymentDetails.map((payment, index) => (
+      <View key={index} style={styles.cardRow}>
+        <Text style={styles.cardLabel}>Paid via {payment.payment_type_name} on {payment.payment_date}:</Text>
+        <Text style={styles.cardValue}>Tk {formatCurrency(parseFloat(payment.amount))}</Text>
+      </View>
+    ))}
     {/* Payment Method and Delivery Date */}
     <View style={[styles.cardRow, styles.cardRowLast]}>
       <Text style={styles.cardLabel}>Payment Status:</Text>
@@ -322,32 +320,30 @@ const FinancialSummaryCard: React.FC<{
   return (
     <View style={styles.financialSummaryCard}>
       <View style={styles.cardHeader}><Text>Financial Summary</Text></View>
-      
+
       <View style={styles.cardRow}>
         <Text style={styles.cardLabel}>Grand Total:</Text>
         <Text style={styles.cardValue}>Tk {formatCurrency(grandTotal)}</Text>
       </View>
-      
+
       <View style={styles.cardRow}>
         <Text style={styles.cardLabel}>Previous Dues:</Text>
         <Text style={styles.cardValue}>Tk {formatCurrency(previousDues)}</Text>
       </View>
-      
+
       <View style={styles.cardRow}>
         <Text style={styles.cardLabel}>Today's Due:</Text>
         <Text style={styles.cardValue}>Tk {formatCurrency(todayDue)}</Text>
       </View>
-      
+
       <View style={[styles.cardRow, styles.cardRowLast]}>
-        {/* FIX: Explicitly set label style to black and bold to override default secondary color */}
         <Text style={[styles.cardLabel, { fontWeight: 'bold', color: '#000' }]}>
-            Total Payable/Returnable:
+          Total Payable/Returnable:
         </Text>
-        
+
         <Text style={[
-          styles.cardValue, 
+          styles.cardValue,
           { fontWeight: 'bold' },
-          // Value color logic: Use WARNING_COLOR (red) if positive (payable), otherwise black
           isPositiveDue ? { color: WARNING_COLOR } : { color: '#000' }
         ]}>
           Tk {formatCurrency(totalPayableReturnable)}
@@ -357,53 +353,48 @@ const FinancialSummaryCard: React.FC<{
   );
 };
 
-// --- MAIN INVOICE PDF COMPONENT ---
-interface InvoicePDFProps {
+// Main Content Component for first page(s)
+const InvoiceContent: React.FC<{
   invoice: HydratedInvoice;
   logoData: TLogoData | null;
-}
-
-export const InvoicePDF = ({ invoice, logoData }: InvoicePDFProps) => {
-  const customerName = invoice.customer?.customer_name ?? 'N/A';
-  const customerPhone = invoice.customer?.phone_number1 ?? 'N/A';
-  const customerAddress = invoice.customer?.address ?? 'N/A';
-
-  const issuedByName = invoice.created_by?.full_name || invoice.created_by?.email || 'N/A';
-
-  const headerAddress = invoice.branch?.address || logoData?.companyAddress || 'Default Address';
-  const headerPhone = invoice.branch?.phone_number || logoData?.companyPhone || 'Default Phone';
-
-  // Calculate totals for the PDF
-  const total = invoice.items.reduce((sum, item) => sum + parseFloat(item.total_price), 0);
-  const paidAmount = parseFloat(invoice.paid_amount);
-  const grandTotal = parseFloat(invoice.adjusted_total_amount);
-  const todayDue = parseFloat(invoice.due_amount);
-
-  // Derive previous dues: total customer due - current invoice due
-  const previousDues = parseFloat(invoice.customer.total_due) - todayDue;
-
-  // Determine payment method status
-  let paymentMethod: 'Full' | 'Partial' | 'Due' = 'Due';
-  if (paidAmount >= grandTotal) {
-    paymentMethod = 'Full';
-  } else if (paidAmount > 0) {
-    paymentMethod = 'Partial';
-  }
-
-  // Amount in words for the paid amount
-  const amountInWords = numberToWords(paidAmount);
-
-  // Total Payable/Returnable
-  const totalPayableReturnable = todayDue;
-
-  return (
-    <Document>
-      <Page size="A4" style={styles.page}>
+  headerAddress: string;
+  headerPhone: string;
+  customerName: string;
+  customerPhone: string;
+  customerAddress: string;
+  issuedByName: string;
+  total: number;
+  grandTotal: string;
+  previousDues: string;
+  todayDue: string;
+  paymentMethod: 'Full' | 'Partial' | 'Due';
+  amountInWords: string;
+  totalPayableReturnable: string;
+}> = ({
+  invoice,
+  logoData,
+  headerAddress,
+  headerPhone,
+  customerName,
+  customerPhone,
+  customerAddress,
+  issuedByName,
+  total,
+  grandTotal,
+  previousDues,
+  todayDue,
+  paymentMethod,
+  amountInWords,
+  totalPayableReturnable
+}) => {
+    return (
+      // Use wrap={false} to prevent this content block from splitting across pages
+      <View wrap={false}>
         {/* Header */}
         <View style={styles.headerContainer}>
           <CompanyLogo logoData={logoData} />
           <View style={styles.companyInfo}>
-            <Text style={styles.companyName}>{logoData?.companyName || 'Harrington'}</Text>
+            <Text style={styles.companyName}>{logoData?.companyName || 'Company Name N/A'}</Text>
             <View style={styles.companyDetailRow}>
               <MapPinIcon style={styles.iconStyle} />
               <Text style={styles.companyDetails}>
@@ -471,8 +462,9 @@ export const InvoicePDF = ({ invoice, logoData }: InvoicePDFProps) => {
             <Text style={[styles.tableCell, styles.tableHeaderCell, styles.colQty]}>Quantity</Text>
             <Text style={[styles.tableCell, styles.tableHeaderCell, styles.colTotal]}>Total Price</Text>
           </View>
+          {/* Table rows can wrap to the next page if needed */}
           {invoice.items.map((item, index) => (
-            <View key={item.id} style={styles.tableRow}>
+            <View key={item.id} style={styles.tableRow} wrap={false}>
               <Text style={[styles.tableCell, styles.colSl]}>{index + 1}</Text>
               <Text style={[styles.tableCell, styles.colSku]}>{item.product?.product_sku || 'N/A'}</Text>
               <Text style={[styles.tableCell, styles.colDetails]}>{item.product?.product_name || 'N/A'}</Text>
@@ -489,31 +481,122 @@ export const InvoicePDF = ({ invoice, logoData }: InvoicePDFProps) => {
 
         {/* Summary Section - Side by Side */}
         <View style={styles.summarySection}>
-          <PaymentMethodCard 
+          <PaymentMethodCard
             amountInWords={amountInWords}
             paymentDetails={invoice.payment_details}
             paymentMethod={paymentMethod}
             deliveryDate={invoice.invoice_date}
           />
           <FinancialSummaryCard
-            grandTotal={grandTotal.toString()}
-            previousDues={previousDues.toString()}
-            todayDue={todayDue.toString()}
-            totalPayableReturnable={totalPayableReturnable.toString()}
+            grandTotal={grandTotal}
+            previousDues={previousDues}
+            todayDue={todayDue}
+            totalPayableReturnable={totalPayableReturnable}
           />
         </View>
-        
-        {/* Signatures */}
-        <View style={styles.signatureSection}>
-            <View style={styles.signatureBlock}>
-                <Text style={styles.signatureText}>Prepared By</Text>
-            </View>
-            <View style={styles.signatureBlock}>
-                <Text style={styles.signatureText}>Customer Signature</Text>
-            </View>
-        </View>
 
-        {/* Footer */}
+        {invoice.notes && (
+          <View style={[styles.inWordsBox, { marginTop: 15 }]}>
+            <Text style={{ fontSize: 10, fontWeight: 'bold', marginBottom: 5 }}>Internal Notes:</Text>
+            <Text style={{ fontSize: 9 }}>{invoice.notes}</Text>
+          </View>
+        )}
+      </View>
+    );
+  };
+
+// Signature/Footer Component
+const LastPageContent: React.FC = () => {
+  return (
+    // This container will grow to fill the remaining space on the page
+    <View style={{ flexGrow: 1, justifyContent: 'flex-end' }}>
+      {/* Signatures positioned at the bottom */}
+      <View style={styles.signatureSection}>
+        <View style={styles.signatureBlock}>
+          <Text style={styles.signatureText}>Prepared By</Text>
+        </View>
+        <View style={styles.signatureBlock}>
+          <Text style={styles.signatureText}>Customer Signature</Text>
+        </View>
+      </View>
+    </View>
+  );
+};
+
+// --- MAIN INVOICE PDF COMPONENT (CORRECTED) ---
+interface InvoicePDFProps {
+  invoice: HydratedInvoice;
+  logoData: TLogoData | null;
+}
+
+export const InvoicePDF = ({ invoice, logoData }: InvoicePDFProps) => {
+  const customerName = invoice.customer?.customer_name ?? 'N/A';
+  const customerPhone = invoice.customer?.phone_number1 ?? 'N/A';
+  const customerAddress = invoice.customer?.address ?? 'N/A';
+
+  const issuedByName = invoice.created_by?.full_name || invoice.created_by?.email || 'N/A';
+
+  const headerAddress = invoice.branch?.address || logoData?.companyAddress || 'Default Address';
+  const headerPhone = invoice.branch?.phone_number || logoData?.companyPhone || 'Default Phone';
+
+  // Calculate totals for the PDF
+  const total = invoice.items.reduce((sum, item) => sum + parseFloat(item.total_price), 0);
+  const paidAmount = parseFloat(invoice.paid_amount);
+  const grandTotal = parseFloat(invoice.adjusted_total_amount);
+  const todayDue = parseFloat(invoice.due_amount);
+
+  // Derive previous dues: total customer due - current invoice due
+  const previousDues = parseFloat(invoice.customer.total_due) - todayDue;
+
+  // Determine payment method status
+  let paymentMethod: 'Full' | 'Partial' | 'Due' = 'Due';
+  if (paidAmount >= grandTotal) {
+    paymentMethod = 'Full';
+  } else if (paidAmount > 0) {
+    paymentMethod = 'Partial';
+  }
+
+  // Amount in words for the paid amount
+  const amountInWords = numberToWords(paidAmount);
+
+  // Total Payable/Returnable
+  const totalPayableReturnable = todayDue;
+
+  return (
+    <Document>
+      {/* 
+        A single Page component wraps all content.
+        React-PDF will automatically create new pages if the content overflows.
+      */}
+      <Page size="A4" style={styles.page}>
+        {/* Render the main invoice content */}
+        <InvoiceContent
+          invoice={invoice}
+          logoData={logoData}
+          headerAddress={headerAddress}
+          headerPhone={headerPhone}
+          customerName={customerName}
+          customerPhone={customerPhone}
+          customerAddress={customerAddress}
+          issuedByName={issuedByName}
+          total={total}
+          grandTotal={grandTotal.toString()}
+          previousDues={previousDues.toString()}
+          todayDue={todayDue.toString()}
+          paymentMethod={paymentMethod}
+          amountInWords={amountInWords}
+          totalPayableReturnable={totalPayableReturnable.toString()}
+        />
+
+        {/* 
+          Render the signature block right after the main content.
+          Its flexbox styling will push it to the bottom of the available space.
+        */}
+        <LastPageContent />
+        
+        {/* 
+          The fixed footer will appear on every page that gets rendered.
+        */}
         <View style={styles.fixedFooter} fixed>
           <Text style={styles.pageNumber} render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
         </View>

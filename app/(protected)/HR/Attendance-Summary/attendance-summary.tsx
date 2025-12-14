@@ -11,8 +11,9 @@ import { useDebouncedCallback } from 'use-debounce';
 import Link from "next/link";
 import { getEmployeeSummaries } from "./actions/employee-summariesActions";
 import { EmployeeSummary } from "./types/employee-summariesType";
-import { getAllBranches } from "@/app/pos/branch/actions/Branchactions";
-import { Branch } from "@/app/pos/branch/types/branchtypes";
+import { Branch } from "../../Settings/branch/types/branchtypes";
+import { getAllBranches } from "../../Settings/branch/actions/Branchactions";
+
 
 const generatePagination = (currentPage: number, totalPages: number): (number | string)[] => {
     if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);

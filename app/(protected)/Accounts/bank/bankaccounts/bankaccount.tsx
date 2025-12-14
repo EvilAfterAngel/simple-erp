@@ -13,8 +13,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { getBankAccounts, createBankAccount, updateBankAccount, deleteBankAccount, getBanks, createBankAdjustment } from "../actions/bankaccountActions";
-import { Branch } from "@/app/pos/branch/types/branchtypes";
-import { getAllBranches } from "@/app/pos/branch/actions/Branchactions";
+import { Branch } from "@/app/(protected)/Settings/branch/types/branchtypes";
+import { getAllBranches } from "@/app/(protected)/Settings/branch/actions/Branchactions";
 import { useDebounce } from "use-debounce";
 import { Bank, BankAccount } from "../types/bankaccountTypes";
 import { BankAdjustmentPayload } from "../actions/schemas";

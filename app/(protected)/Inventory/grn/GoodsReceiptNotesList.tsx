@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { MoreHorizontal, Search, Loader2, ArrowUpDown } from "lucide-react";
+import { MoreHorizontal, Search, Loader2, ArrowUpDown, ShieldX } from "lucide-react";
 import { getGrns, approveGRN, reviewGRN } from "./actions/GRNactions";
 import { GoodsReceiptNote, GRNStatus } from "./types/GRNTypes";
 import { Toaster, toast } from "sonner";
@@ -15,8 +15,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
-import { formatDateTime } from "@/lib/utils/utils";
+import { formatDate } from "@/lib/utils/utils";
 import { useDebounce } from "use-debounce";
+import { usePermissions } from "@/context/PermissionContext";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -44,6 +45,7 @@ export default function GoodsReceiptNotesList() {
   const [statusFilter, setStatusFilter] = useState<GRNStatus | "all">("all");
   const [ordering, setOrdering] = useState<string>("-received_at");
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
+  const { can, isLoading: permissionsLoading } = usePermissions();
 
   const fetchGrns = useCallback(async () => {
     setIsLoading(true);
@@ -78,6 +80,10 @@ export default function GoodsReceiptNotesList() {
 
 
   const handleReviewClick = (grnId: number) => {
+    if (!can('review_grn')) {
+        toast.error("You don't have permission to review GRNs.");
+        return;
+    }
     setSelectedGrnId(grnId);
     setIsReviewAlertOpen(true);
   };
@@ -101,6 +107,10 @@ export default function GoodsReceiptNotesList() {
   };
 
   const handleApproveClick = (grnId: number) => {
+    if (!can('approve_grn')) {
+        toast.error("You don't have permission to approve GRNs.");
+        return;
+    }
     setSelectedGrnId(grnId);
     setIsApproveAlertOpen(true);
   };
@@ -146,6 +156,31 @@ export default function GoodsReceiptNotesList() {
     }
     return pages;
   };
+
+  if (permissionsLoading) {
+      return (
+          <div className="flex items-center justify-center h-screen">
+              <Loader2 className="h-8 w-8 animate-spin" />
+          </div>
+      );
+  }
+
+  if (!can('view_grn')) {
+      return (
+          <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+              <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+                  <div className="flex flex-col items-center gap-4">
+                      <ShieldX className="h-12 w-12 text-red-600" />
+                      <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                      <p className="text-red-600">You do not have permission to view Goods Receipt Notes.</p>
+                      <Link href="/Inventory/dashboard">
+                          <Button variant="outline">Go to Inventory Dashboard</Button>
+                      </Link>
+                  </div>
+              </Card>
+          </div>
+      );
+  }
 
   return (
     <div className="w-full max-w-7xl mx-auto mt-8 bg-background text-foreground">
@@ -223,8 +258,8 @@ export default function GoodsReceiptNotesList() {
                       </Link>
                     </TableCell>
                     <TableCell>{grn.supplier.supplier_name || "N/A"}</TableCell>
-                    <TableCell>{formatDateTime(grn.estimated_delivery_date)}</TableCell>
-                    <TableCell>{formatDateTime(grn.received_at)}</TableCell>
+                    <TableCell>{formatDate(grn.estimated_delivery_date)}</TableCell>
+                    <TableCell>{formatDate(grn.received_at)}</TableCell>
                     <TableCell className="text-center">
                       <Badge variant={getStatusBadgeVariant(grn.status)} className="capitalize">{grn.status}</Badge>
                     </TableCell>
@@ -238,12 +273,12 @@ export default function GoodsReceiptNotesList() {
                               {grn.status === "pending" ? "Process Receipt" : "View Details"}
                             </Link>
                           </DropdownMenuItem>
-                          {grn.status === "pending" && (
+                          {grn.status === "pending" && can('review_grn') && (
                             <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleReviewClick(grn.id); }}>
                               Mark as Reviewed
                             </DropdownMenuItem>
                           )}
-                          {grn.status === "reviewed" && (
+                          {grn.status === "reviewed" && can('approve_grn') && (
                             <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleApproveClick(grn.id); }}>
                               Approve
                             </DropdownMenuItem>

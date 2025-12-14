@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Loader2, CheckCircle, HandCoins, XCircle } from "lucide-react";
+import { Loader2, XCircle } from "lucide-react";
 import { PurchaseReturn } from "../../types/PRtype";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

@@ -2,22 +2,34 @@
 
 /** Valid account types for transfers that match Django serializer */
 export const VALID_ACCOUNT_TYPES = [
-  "Cash",
-  "Petty Cash", 
-  "Central Cash",
-  "Bank Transfer",
-  "Card",
-  "Cheque",
-  "Mobile Payment"
+  "Cash",           // CashAccount
+  "Petty Cash",     // PettyCashAccount  
+  "Central Cash",   // CentralCash
+  "Bank Transfer",  // BankAccount
+  "Mobile Payment"  // MFSAccount
 ] as const;
+// REMOVE "Card" and "Cheque" - these are payment types, not transfer accounts
 
 export type ValidAccountType = typeof VALID_ACCOUNT_TYPES[number];
+
+export const VALID_PAYMENT_TYPES = [
+  "Cash",
+  "Card",
+  "Cheque",
+  "Bank Transfer",
+  "Mobile Payment",
+  "Credit Card",
+  "Cheque Deposits",
+  "Bank Adjustment"
+] as const;
+
+export type ValidPaymentType = typeof VALID_PAYMENT_TYPES[number];
 
 /** Enhanced AvailableAccount interface */
 export interface AvailableAccount {
   id: number;
   balance: string;
-  account_type: ValidAccountType;
+  account_type: ValidAccountType;  // This should only use transfer account types
   account_type_display?: string;
   account_name?: string;
   provider_name?: string;
@@ -182,13 +194,20 @@ export interface CreatePettyCashAccountPayload {
   branch: number;
 }
 
+export type AccountTransferAccount = 
+  | { account_type: 'Cash' }
+  | { account_type: 'Petty Cash' }
+  | { account_type: 'Central Cash'; account_name: string }
+  | { account_type: 'Bank Transfer'; account_name: string; account_number?: string }
+  | { account_type: 'Mobile Payment'; account_number: string; provider_name: string };
+
 /** Payload for creating an Account Transfer */
 export interface CreateAccountTransferPayload {
   branch_name: string;
   user: number;
   amount: number;
-  from_account: { account_type: string; account_name?: string; account_number?: string };
-  to_account: { account_type: string; account_name?: string; account_number?: string };
+  from_account: AccountTransferAccount;
+  to_account: AccountTransferAccount;
   notes?: string;
 }
 

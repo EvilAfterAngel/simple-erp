@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/componen
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, Handshake, Trash2, Edit, MoreHorizontal, Check, X, ArrowUpDown, Search, Loader2, Eye } from "lucide-react";
+import { Plus, Handshake, Trash2, Edit, MoreHorizontal, Check, X, ArrowUpDown, Search, Loader2, Eye, ShieldX } from "lucide-react";
 import { Supplier } from "./types/SupplierTypes";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
@@ -19,8 +19,11 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { useDebounce } from "use-debounce";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { PermissionGuard } from "@/components/permission-guard";
-import { useSupplierPermissions } from "@/hooks/use-supplier-permissions";
+import { Skeleton } from "@/components/ui/skeleton";
+
+// NEW IMPORTS: Universal Permissions
+import { usePermissions } from "@/context/PermissionContext";
+import { GroupWithFullPermissions } from "@/types/groupsAndpermissions"; 
 
 const ITEMS_PER_PAGE = 10;
 
@@ -30,6 +33,12 @@ type FormData = {
   supplier_telephone_number: string;
   is_active: boolean;
 };
+
+// Helper function to check if the group array contains full objects
+const isFullGroup = (group: number | GroupWithFullPermissions): group is GroupWithFullPermissions => {
+    return typeof group !== 'number' && 'permissions' in group;
+};
+
 
 export default function SuppliersPage() {
   const router = useRouter();
@@ -47,9 +56,13 @@ export default function SuppliersPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
-  const { supplierPermissions, loading: userLoading, isAdmin, isManager, isRegularUser, isSaleSupport } = useSupplierPermissions();
+  // REPLACED: Removed useSupplierPermissions()
+  const { can, user, isLoading: permissionsLoading } = usePermissions();
 
   const fetchSuppliers = useCallback(async (page: number, order: string, search: string) => {
+    // Prevent fetch if permissions haven't loaded yet
+    if (permissionsLoading) return; 
+    
     setPageLoading(true);
     try {
       const params: { [key: string]: string | number } = { page, page_size: ITEMS_PER_PAGE };
@@ -64,11 +77,13 @@ export default function SuppliersPage() {
     } finally {
       setPageLoading(false);
     }
-  }, []);
+  }, [permissionsLoading]); 
 
   useEffect(() => {
-    fetchSuppliers(currentPage, ordering, debouncedSearchTerm);
-  }, [currentPage, ordering, debouncedSearchTerm, fetchSuppliers]);
+    if (!permissionsLoading) {
+        fetchSuppliers(currentPage, ordering, debouncedSearchTerm);
+    }
+  }, [currentPage, ordering, debouncedSearchTerm, fetchSuppliers, permissionsLoading]);
 
   useEffect(() => {
     if (currentPage !== 1) {
@@ -173,18 +188,7 @@ export default function SuppliersPage() {
   const handleNextPage = () => { if (currentPage < totalPages) setCurrentPage(p => p + 1) };
   const handlePageClick = (page: number) => setCurrentPage(page);
 
-  useEffect(() => {
-    if (!userLoading) {
-      console.log("--- PERMISSION HOOK OUTPUT ---");
-      console.log("Is Admin:", isAdmin);
-      console.log("Is Manager:", isManager);
-      console.log("Can Edit:", supplierPermissions.canEdit);
-      console.log("Can Delete:", supplierPermissions.canDelete);
-      console.log("----------------------------");
-    }
-  }, [userLoading, isAdmin, isManager, supplierPermissions]);
-
-  if (userLoading) {
+  if (permissionsLoading) {
     return (
       <div className="min-h-screen bg-background p-8 flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
@@ -195,18 +199,35 @@ export default function SuppliersPage() {
     );
   }
 
+  // PAGE ACCESS CHECK
+  if (!can('view_supplier')) {
+    return (
+        <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+            <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+                <div className="flex flex-col items-center gap-4">
+                    <ShieldX className="h-12 w-12 text-red-600" />
+                    <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                    <p className="text-red-600">You do not have permission to view the supplier list.</p>
+                    {/* Assuming this is under /Inventory/ or similar, need link to a safe dashboard */}
+                    <Button variant="outline" asChild><Link href="/">Go to Dashboard</Link></Button> 
+                </div>
+            </Card>
+        </div>
+    );
+  }
+
   return (
     <div className="w-full max-w-7xl mx-auto mt-8">
       <Toaster />
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-3xl font-bold">Supplier Management</h1>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Badge variant="outline" className="capitalize">
-            {isAdmin && "Admin"}
-            {isManager && "Manager"} 
-            {isRegularUser && "User"}
-            {isSaleSupport && "Sale Support"}
-          </Badge>
+          {/* Display Roles based on user data */}
+          {user?.groups?.filter(isFullGroup).map(group => (
+            <Badge key={group.id} variant="outline" className="capitalize">
+              {group.name}
+            </Badge>
+          ))}
         </div>
       </div>
       
@@ -214,11 +235,13 @@ export default function SuppliersPage() {
         <CardHeader>
           <div className="flex justify-between items-center">
             <CardTitle>Suppliers ({totalCount})</CardTitle>
-            <PermissionGuard permissions={supplierPermissions} action="create">
+            
+            {/* NEW: Replaced PermissionGuard for Create Button */}
+            {can('add_supplier') && (
               <Button size="sm" onClick={() => setShowForm(true)} disabled={isSubmitting}>
                 <Plus className="mr-2 h-4 w-4" /> Add New
               </Button>
-            </PermissionGuard>
+            )}
           </div>
         </CardHeader>
         
@@ -237,34 +260,33 @@ export default function SuppliersPage() {
           </div>
         </div>
 
-        <PermissionGuard permissions={supplierPermissions} action="create">
-          {showForm && (
-            <form onSubmit={handleSubmit}>
-              <CardContent className="space-y-4 border-t pt-4">
-                <div className="space-y-2">
-                  <Label htmlFor="supplier_name">Name *</Label>
-                  <Input id="supplier_name" name="supplier_name" value={formData.supplier_name} onChange={(e) => handleInputChange(e, setFormData)} required disabled={isSubmitting} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="supplier_address">Address *</Label>
-                  <Input id="supplier_address" name="supplier_address" value={formData.supplier_address} onChange={(e) => handleInputChange(e, setFormData)} required disabled={isSubmitting} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="supplier_telephone_number">Telephone *</Label>
-                  <Input id="supplier_telephone_number" name="supplier_telephone_number" value={formData.supplier_telephone_number} onChange={(e) => handleInputChange(e, setFormData)} required disabled={isSubmitting} />
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox id="is_active_add" checked={formData.is_active} onCheckedChange={(c) => handleCheckboxChange(!!c, setFormData)} />
-                  <Label htmlFor="is_active_add">Active</Label>
-                </div>
-              </CardContent>
-              <CardFooter className="flex justify-end gap-2 py-2">
-                <Button type="button" variant="outline" onClick={() => setShowForm(false)} disabled={isSubmitting}>Cancel</Button>
-                <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Saving..." : "Save"}</Button>
-              </CardFooter>
-            </form>
-          )}
-        </PermissionGuard>
+        {/* NEW: Conditional Form based on can() */}
+        {can('add_supplier') && showForm && (
+          <form onSubmit={handleSubmit}>
+            <CardContent className="space-y-4 border-t pt-4">
+              <div className="space-y-2">
+                <Label htmlFor="supplier_name">Name *</Label>
+                <Input id="supplier_name" name="supplier_name" value={formData.supplier_name} onChange={(e) => handleInputChange(e, setFormData)} required disabled={isSubmitting} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="supplier_address">Address *</Label>
+                <Input id="supplier_address" name="supplier_address" value={formData.supplier_address} onChange={(e) => handleInputChange(e, setFormData)} required disabled={isSubmitting} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="supplier_telephone_number">Telephone *</Label>
+                <Input id="supplier_telephone_number" name="supplier_telephone_number" value={formData.supplier_telephone_number} onChange={(e) => handleInputChange(e, setFormData)} required disabled={isSubmitting} />
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox id="is_active_add" checked={formData.is_active} onCheckedChange={(c) => handleCheckboxChange(!!c, setFormData)} />
+                <Label htmlFor="is_active_add">Active</Label>
+              </div>
+            </CardContent>
+            <CardFooter className="flex justify-end gap-2 py-2">
+              <Button type="button" variant="outline" onClick={() => setShowForm(false)} disabled={isSubmitting}>Cancel</Button>
+              <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Saving..." : "Save"}</Button>
+            </CardFooter>
+          </form>
+        )}
         
         <CardContent className="p-0">
           <Table>
@@ -290,9 +312,14 @@ export default function SuppliersPage() {
                       {editingId === supplier.id ? (
                         <Input value={editData.supplier_name} onChange={(e) => handleInputChange(e, setEditData)} name="supplier_name" disabled={isSubmitting} />
                       ) : (
-                        <PermissionGuard permissions={supplierPermissions} action="view_details" fallback={<div className="flex items-center gap-2"><Handshake className="h-4 w-4" /><span>{supplier.supplier_name}</span></div>}>
-                          <Link href={`/Inventory/supplier/${supplier.id}`} className="flex items-center gap-2 hover:underline"><Handshake className="h-4 w-4" /><span>{supplier.supplier_name}</span></Link>
-                        </PermissionGuard>
+                        // NEW: Conditional Link based on view permission
+                        can('view_supplier') ? (
+                          <Link href={`/Inventory/supplier/${supplier.id}`} className="flex items-center gap-2 hover:underline">
+                            <Handshake className="h-4 w-4" /><span>{supplier.supplier_name}</span>
+                          </Link>
+                        ) : (
+                          <div className="flex items-center gap-2"><Handshake className="h-4 w-4" /><span>{supplier.supplier_name}</span></div>
+                        )
                       )}
                     </TableCell>
                     <TableCell>{editingId === supplier.id ? <Input value={editData.supplier_address} onChange={(e) => handleInputChange(e, setEditData)} name="supplier_address" disabled={isSubmitting} /> : supplier.supplier_address}</TableCell>
@@ -301,16 +328,24 @@ export default function SuppliersPage() {
                     <TableCell>{formatDate(supplier.supplier_created_at)}</TableCell>
                     <TableCell className="text-right">
                       {editingId === supplier.id ? (
-                        <PermissionGuard permissions={supplierPermissions} action="edit">
+                        // NEW: Conditional Edit/Cancel buttons based on 'change_supplier' permission
+                        can('change_supplier') ? (
                           <div className="flex justify-end gap-2">
                             <Button variant="ghost" size="sm" onClick={() => handleUpdate(supplier.id)} disabled={isSubmitting}><Check className="h-4 w-4 stroke-green-500" /></Button>
                             <Button variant="ghost" size="sm" onClick={() => setEditingId(null)} disabled={isSubmitting}><X className="h-4 w-4 stroke-red-500" /></Button>
                           </div>
-                        </PermissionGuard>
+                        ) : (
+                            <div className="text-muted-foreground text-xs">Read Only</div>
+                        )
                       ) : (
-                        // --- START: UPDATED ACTIONS LOGIC ---
+                        // --- DROPDOWN ACTIONS ---
                         (() => {
-                          const canShowDropdown = supplierPermissions.canEdit || supplierPermissions.canDelete || supplierPermissions.canViewDetails;
+                          const canEdit = can('change_supplier');
+                          const canDelete = can('delete_supplier');
+                          const canViewDetails = can('view_supplier'); 
+
+                          const canShowDropdown = canEdit || canDelete || canViewDetails;
+                          
                           if (canShowDropdown) {
                             return (
                               <div className="flex justify-end">
@@ -322,23 +357,23 @@ export default function SuppliersPage() {
                                     </Button>
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end">
-                                    <PermissionGuard permissions={supplierPermissions} action="edit">
+                                    {canEdit && (
                                       <DropdownMenuItem onClick={() => startEditing(supplier)}>
                                         <Edit className="mr-2 h-4 w-4" />
                                         <span>Edit</span>
                                       </DropdownMenuItem>
-                                    </PermissionGuard>
+                                    )}
                                     
-                                    <PermissionGuard permissions={supplierPermissions} action="view_details">
+                                    {canViewDetails && (
                                       <Link href={`/Inventory/supplier/${supplier.id}`}>
                                         <DropdownMenuItem>
                                           <Eye className="mr-2 h-4 w-4" />
                                           <span>View Details</span>
                                         </DropdownMenuItem>
                                       </Link>
-                                    </PermissionGuard>
+                                    )}
 
-                                    <PermissionGuard permissions={supplierPermissions} action="delete">
+                                    {canDelete && (
                                       <AlertDialog>
                                         <AlertDialogTrigger asChild>
                                           <DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}>
@@ -357,17 +392,15 @@ export default function SuppliersPage() {
                                           </AlertDialogFooter>
                                         </AlertDialogContent>
                                       </AlertDialog>
-                                    </PermissionGuard>
+                                    )}
                                   </DropdownMenuContent>
                                 </DropdownMenu>
                               </div>
                             );
                           }
-                          // If no dropdown actions are available, render nothing, or a different fallback.
-                          // Based on your rules, a regular user would fall here and see nothing.
+                          // Fallback to show nothing if no actions are permitted
                           return null;
                         })()
-                        // --- END: UPDATED ACTIONS LOGIC ---
                       )}
                     </TableCell>
                   </TableRow>

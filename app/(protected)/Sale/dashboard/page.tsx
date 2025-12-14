@@ -163,7 +163,7 @@ export default async function Page() {
   ]);
 
   const userRoles = currentUser?.groups?.map(group => group.name) ?? [];
-  const isAdminOrManager = userRoles.includes('Admin') || userRoles.includes('Manager');
+  const isAdminOrManager = userRoles.includes('Administrator Admin') || userRoles.includes('Manager');
   const isSaleSupport = currentUser?.department?.department_name === "Sale Support";
 
   const { summary, monthly_breakdown } = dashboardData;
@@ -188,6 +188,7 @@ export default async function Page() {
         <h3 className="font-semibold text-lg mb-3 text-muted-foreground">Quick Navigation</h3>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
           <a href="/Sale/customers" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Customers</a>
+          <a href="/Sale/CustomerFollowUp" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Customer Follow Up</a>
           <a href="/Sale/invoice" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Invoice</a>
           <a href="/Sale/invoice-receipts" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Invoice Payment Receipts</a>
           <a href="/Sale/SOCL" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">SOCL</a>

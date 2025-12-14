@@ -1,4 +1,4 @@
-// app\v1\customers\types\CustomerTypes.ts
+// app\(protected)\Sale\customers\types\CustomerTypes.ts
 import { z } from 'zod';
 
 // Fix: Use a more explicit schema that matches the exact form structure
@@ -61,8 +61,8 @@ export type CreateCustomerPayload = {
 
 export type UpdateCustomerPayload = Partial<CreateCustomerPayload>;
 
-// ... rest of your interfaces
-export interface Transaction {
+// Renamed from Transaction to CustomerPaymentDetailType
+export interface CustomerPaymentDetailType {
   id: number;
   invoice: {
     id: number;
@@ -75,6 +75,60 @@ export interface Transaction {
   return_amount: string | null;
   return_reason: string | null;
   payment_date: string;
+}
+
+// New Transaction interface to represent the backend's Transaction model
+export interface Transaction {
+  id: number;
+  date: string;
+  amount: string;
+  transaction_type: 'sale' | 'refund' | 'supplier_payment' | 'expense' | 'income' | 'bank_charge' | 'bank_credit' | 'delivery_income';
+  notes: string | null;
+  has_balance_updated: boolean;
+  content_type_model: string;
+  source_object_id: number;
+  source_object_display?: {
+    id: number;
+    amount: string;
+    payment_type: number;
+    payment_date: string;
+    invoice: { // This is now an object
+      id: number;
+      invoice_number: string;
+    };
+  };
+  cheque_number: string | null;
+  cheque_status: string | null;
+  branch: { 
+    id: number; 
+    name: string;
+    phone_number: string;
+    address: string;
+  };
+  user: { 
+    id: number; 
+    emp_id: string;
+    email: string; 
+    full_name: string;
+  };
+  payment_type: { 
+    id: number; 
+    name: string;
+  };
+  supplier_details: any | null;
+  bank_account: any | null;
+  mfs_account: any | null;
+  cash_account: {
+    id: number;
+    balance: string;
+    branch_details: {
+      id: number;
+      name: string;
+    };
+    branch_name: string;
+  } | null;
+  petty_cash_account: any | null;
+  project_account: any | null;
 }
 
 export interface InvoiceHistoryItem {

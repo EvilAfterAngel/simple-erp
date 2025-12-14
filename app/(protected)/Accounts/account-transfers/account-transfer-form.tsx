@@ -7,8 +7,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { Branch } from "@/app/pos/branch/types/branchtypes";
-import { User } from "@/lib/auth";
 import { createAccountTransfer, getBankAccounts, getCashAccounts, getCentralCashes, getMFSAccounts, getPettyCashAccounts } from "./actions/AllAccounts";
 import { CreateAccountTransferPayload, ValidAccountType } from "./types/AllAccounts.types";
 import { Button } from "@/components/ui/button";
@@ -17,6 +15,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Branch } from "../../Settings/branch/types/branchtypes";
+import { User } from "../../Settings/users/types/UserTypes";
 
 interface FormAccount {
     value: string;
@@ -66,7 +66,20 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
     const [allAccounts, setAllAccounts] = React.useState<FormAccount[]>([]);
     const [isLoadingAccounts, setIsLoadingAccounts] = React.useState(true);
 
-    const defaultBranchId = userData?.branch?.id?.toString();
+    // Add this debug log
+    console.log("Branches prop received:", branches);
+    console.log("UserData prop received:", userData);
+
+    // Fix for the first error - safely extract user ID
+    const getUserId = (): number => {
+        if (!userData || !userData.id) return 0;
+        return userData.id;
+    };
+
+    const defaultBranchId = userData?.branch ? 
+        (typeof userData.branch === 'number' ? userData.branch.toString() : userData.branch.id.toString()) 
+        : "";
+    
     const form = useForm<AccountTransferFormData>({
         resolver: zodResolver(formSchema as any),
         defaultValues: {
@@ -115,35 +128,35 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                 (centralCash || []).forEach(acc => fetchedAccounts.push({ 
                     value: `centralcash-${acc.id}`, 
                     label: `${acc.name}`, 
-                    type: 'Central Cash', 
+                    type: 'Central Cash' as const, 
                     details: { name: acc.name } 
                 }));
                 
                 (bankAccounts || []).forEach(acc => fetchedAccounts.push({ 
                     value: `bankaccount-${acc.id}`, 
                     label: `${acc.account_name} (${acc.account_number})`, 
-                    type: 'Bank Transfer', 
+                    type: 'Bank Transfer' as const, 
                     details: { name: acc.account_name, number: acc.account_number } 
                 }));
                 
                 (mfsAccounts || []).forEach(acc => fetchedAccounts.push({ 
                     value: `mfsaccount-${acc.id}`, 
                     label: `${acc.provider_name} (${acc.account_number})`, 
-                    type: 'Mobile Payment', 
+                    type: 'Mobile Payment' as const, 
                     details: { provider: acc.provider_name, number: acc.account_number } 
                 }));
                 
                 (cashAccounts || []).forEach(acc => fetchedAccounts.push({ 
                     value: `cashaccount-${acc.id}`, 
                     label: `Main Drawer`, 
-                    type: 'Cash', 
+                    type: 'Cash' as const, 
                     details: { branchName: branchName } 
                 }));
                 
                 (pettyCashAccounts || []).forEach(acc => fetchedAccounts.push({ 
                     value: `pettycashaccount-${acc.id}`, 
                     label: `Petty Cash Fund`, 
-                    type: 'Petty Cash', 
+                    type: 'Petty Cash' as const, 
                     details: { branchName: branchName } 
                 }));
                 
@@ -169,32 +182,35 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
         return allAccounts.filter(acc => acc.type === toAccountType);
     }, [allAccounts, toAccountType]);
     
-    const buildAccountPayload = (account: FormAccount) => {
-        switch (account.type) {
+    const buildAccountPayload = (account: FormAccount): any => {
+        const { type, details } = account;
+        
+        switch (type) {
             case 'Mobile Payment':
-                if (!account.details.provider || !account.details.number) {
+                if (!details.provider || !details.number) {
                     throw new Error("Mobile Payment accounts require both provider name and account number");
                 }
                 return {
                     account_type: 'Mobile Payment' as const,
-                    provider_name: account.details.provider,
-                    account_number: account.details.number
+                    account_number: details.number,
+                    provider_name: details.provider
                 };
             case 'Bank Transfer':
-                if (!account.details.name) {
+                if (!details.name) {
                     throw new Error("Bank Transfer accounts require an account name");
                 }
                 return {
                     account_type: 'Bank Transfer' as const,
-                    account_name: account.details.name
+                    account_name: details.name,
+                    ...(details.number && { account_number: details.number })
                 };
             case 'Central Cash':
-                if (!account.details.name) {
+                if (!details.name) {
                     throw new Error("Central Cash accounts require an account name");
                 }
                 return {
                     account_type: 'Central Cash' as const,
-                    account_name: account.details.name
+                    account_name: details.name
                 };
             case 'Cash':
                 return {
@@ -205,7 +221,8 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                     account_type: 'Petty Cash' as const
                 };
             default:
-                const exhaustiveCheck: never = account.type;
+                // TypeScript will ensure we've handled all cases
+                const exhaustiveCheck: never = type;
                 throw new Error(`Unhandled account type: ${exhaustiveCheck}`);
         }
     };
@@ -219,15 +236,21 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
             const toAccount = allAccounts.find(acc => acc.value === data.toAccountId);
             const selectedBranch = branches.find(b => b.id.toString() === data.branchId);
             
-            if (!fromAccount || !toAccount || !selectedBranch || !userData) { 
+            if (!fromAccount || !toAccount || !selectedBranch) { 
                 throw new Error("Form data is invalid. Please check your selections."); 
             }
 
             const fromAccountPayload = buildAccountPayload(fromAccount);
             const toAccountPayload = buildAccountPayload(toAccount);
+            const userId = getUserId();
+            
+            if (userId === 0) {
+                throw new Error("User information is not available. Please log in again.");
+            }
+
             const payload: CreateAccountTransferPayload = {
                 branch_name: selectedBranch.name,
-                user: Number(userData.id),
+                user: userId,
                 amount: data.amount,
                 from_account: fromAccountPayload,
                 to_account: toAccountPayload,
@@ -302,7 +325,7 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                                             </FormControl>
                                             <SelectContent>
                                                 {branches.map((branch) => (
-                                                    <SelectItem key={branch.id} value={branch.id.toString()}>
+                                                      <SelectItem key={branch.id} value={branch.id.toString()}>
                                                         {branch.name}
                                                     </SelectItem>
                                                 ))}

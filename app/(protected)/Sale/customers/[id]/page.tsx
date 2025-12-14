@@ -13,17 +13,17 @@ import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
-import { User, Phone, MapPin, Home, Hash, Calendar, CreditCard, Banknote, ShoppingCart, HandCoins, Siren, ArrowLeft, RefreshCw, Eye } from "lucide-react";
+import { User, Phone, MapPin, CreditCard, Banknote, ShoppingCart, ArrowLeft, RefreshCw, Eye } from "lucide-react";
 import Link from "next/link";
 import { Customer, Transaction, InvoiceHistoryItem } from "../types/CustomerTypes";
-import { getCustomer, getCustomerTransactions, getCustomerInvoices } from "../actions/customers";
-import { formatCurrency, formatDateTime } from "@/lib/utils/utils";
+import { getCustomer, getCustomerInvoices, getCustomerFinancialTransactions } from "../actions/customers";
+import { formatCurrency, formatDate } from "@/lib/utils/utils";
 
 // Import sidebar components
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
-import BreadCrumb from "@/components/BreadCrumb"; // Import BreadCrumb
+import BreadCrumb from "@/components/BreadCrumb";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -33,7 +33,7 @@ interface PurchaseHistoryTabProps {
 
 const PurchaseHistoryTab: FC<PurchaseHistoryTabProps> = ({ customerId }) => {
     const router = useRouter();
-    const [invoices, setInvoices] = useState<InvoiceHistoryItem[]>([] as InvoiceHistoryItem[]); // Explicitly type as InvoiceHistoryItem[]
+    const [invoices, setInvoices] = useState<InvoiceHistoryItem[]>([] as InvoiceHistoryItem[]);
     const [isLoading, setIsLoading] = useState(true);
     const [totalInvoices, setTotalInvoices] = useState(0);
     const [currentPage, setCurrentPage] = useState(1);
@@ -57,7 +57,6 @@ const PurchaseHistoryTab: FC<PurchaseHistoryTabProps> = ({ customerId }) => {
     
     const handlePreviousPage = () => { if (currentPage > 1) setCurrentPage(p => p - 1) };
     const handleNextPage = () => { if (currentPage < totalPages) setCurrentPage(p => p + 1) };
-    // const handlePageClick = (page: number) => setCurrentPage(page); // Not used in current pagination UI
 
     return (
         <Card>
@@ -120,47 +119,68 @@ const PurchaseHistoryTab: FC<PurchaseHistoryTabProps> = ({ customerId }) => {
 interface TransactionHistoryTabProps {
   customerId: number;
 }
+
 const TransactionHistoryTab: FC<TransactionHistoryTabProps> = ({ customerId }) => {
-    const [transactions, setTransactions] = useState<Transaction[]>([] as Transaction[]); // Explicitly type as Transaction[]
+    const [transactions, setTransactions] = useState<Transaction[]>([] as Transaction[]);
     const [isLoading, setIsLoading] = useState(true);
     const [totalTransactions, setTotalTransactions] = useState(0);
     const [currentPage, setCurrentPage] = useState(1);
     const totalPages = Math.ceil(totalTransactions / ITEMS_PER_PAGE);
 
+    const getTransactionDescription = (t: Transaction): string => {
+        if (t.notes) return t.notes;
+        
+        switch (t.transaction_type) {
+            case 'sale':
+                return `Sale Payment`;
+            case 'delivery_income':
+                return `Delivery Charge Payment`;
+            case 'refund':
+                return `Refund`;
+            case 'expense':
+                return `Expense for ${t.branch?.name || 'Unknown Branch'}`;
+            case 'income':
+                return `Other Income for ${t.branch?.name || 'Unknown Branch'}`;
+            default:
+                return `Transaction ID: ${t.id}`;
+        }
+    };
+
     useEffect(() => {
         const fetchTransactions = async () => {
             setIsLoading(true);
             try {
-                const data = await getCustomerTransactions(customerId, { page: currentPage, page_size: ITEMS_PER_PAGE });
+                const data = await getCustomerFinancialTransactions(customerId, { 
+                    page: currentPage, 
+                    page_size: ITEMS_PER_PAGE 
+                });
                 setTransactions(data.results);
                 setTotalTransactions(data.count);
             } catch (error: any) {
-                toast.error("Failed to fetch transaction history", { description: error.message });
+                toast.error("Failed to fetch financial transaction history", { 
+                    description: error.message 
+                });
             } finally {
                 setIsLoading(false);
             }
         };
         fetchTransactions();
     }, [customerId, currentPage]);
-
-    const getTransactionDescription = (t: Transaction): string => {
-        switch (t.transaction_type) {
-            case 'purchased': return `Initial purchase on Invoice #${t.invoice.invoice_number}`;
-            case 'payment': return `Payment received for Invoice #${t.invoice.invoice_number}`;
-            case 'returned': return `Item return from Invoice #${t.invoice.invoice_number}. Reason: ${t.return_reason || 'N/A'}`;
-            case 'exchanged': return `Item exchange on Invoice #${t.invoice.invoice_number}`;
-            default: return `Transaction on Invoice #${t.invoice.invoice_number}`;
-        }
+    
+    const handlePreviousPage = () => { 
+        if (currentPage > 1) setCurrentPage(p => p - 1); 
     };
     
-    const handlePreviousPage = () => { if (currentPage > 1) setCurrentPage(p => p - 1) };
-    const handleNextPage = () => { if (currentPage < totalPages) setCurrentPage(p => p + 1) };
-    // const handlePageClick = (page: number) => setCurrentPage(page); // Not used in current pagination UI
-    
+    const handleNextPage = () => { 
+        if (currentPage < totalPages) setCurrentPage(p => p + 1); 
+    };
+
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Banknote className="h-5 w-5" />Transaction History</CardTitle>
+                <CardTitle className="flex items-center gap-2">
+                    <Banknote className="h-5 w-5" />Transaction History
+                </CardTitle>
                 <CardDescription>All financial transactions with this customer.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -169,40 +189,101 @@ const TransactionHistoryTab: FC<TransactionHistoryTabProps> = ({ customerId }) =
                         <TableRow>
                             <TableHead>Date</TableHead>
                             <TableHead>Type</TableHead>
+                            <TableHead>Invoice #</TableHead>
                             <TableHead>Description</TableHead>
                             <TableHead className="text-right">Amount</TableHead>
-                            <TableHead className="text-right">Balance After</TableHead>
+                            <TableHead>Payment Method</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {isLoading ? (
                             Array.from({ length: 5 }).map((_, i) => (
-                                <TableRow key={i}><TableCell colSpan={5}><Skeleton className="h-6 w-full" /></TableCell></TableRow>
-                            ))
-                        ) : transactions.length > 0 ? (
-                            transactions.map((t) => (
-                                <TableRow key={t.id}>
-                                    <TableCell>{formatDateTime(t.payment_date)}</TableCell>
-                                    <TableCell><Badge variant={t.transaction_type === 'payment' ? 'default' : 'secondary'}>{t.transaction_type}</Badge></TableCell>
-                                    <TableCell>{getTransactionDescription(t)}</TableCell>
-                                    <TableCell className="text-right">{formatCurrency(t.amount_paid)}</TableCell>
-                                    <TableCell className="text-right">{formatCurrency(t.amount_due)}</TableCell>
+                                <TableRow key={i}>
+                                    <TableCell colSpan={6}>
+                                        <Skeleton className="h-6 w-full" />
+                                    </TableCell>
                                 </TableRow>
                             ))
+                        ) : transactions.length > 0 ? (
+                            transactions.map((t) => {
+                                // Access the nested invoice object correctly
+                                const invoiceDetails = t.source_object_display?.invoice;
+                                
+                                return (
+                                    <TableRow key={t.id}>
+                                        <TableCell>{formatDate(t.date)}</TableCell>
+                                        <TableCell>
+                                            <Badge variant={
+                                                t.transaction_type === 'delivery_income' || 
+                                                t.transaction_type === 'sale' || 
+                                                t.transaction_type === 'income' 
+                                                ? 'default' 
+                                                : t.transaction_type === 'expense' || 
+                                                  t.transaction_type === 'refund' 
+                                                  ? 'destructive' 
+                                                  : 'secondary'
+                                            }>
+                                                {t.transaction_type}
+                                            </Badge>
+                                        </TableCell>
+                                        <TableCell>
+                                            {invoiceDetails?.id && invoiceDetails?.invoice_number ? (
+                                                <Link 
+                                                    href={`/Sale/invoice/${invoiceDetails.id}`} 
+                                                    className="text-blue-600 hover:underline"
+                                                >
+                                                    Invoice #{invoiceDetails.invoice_number} {/* Use invoice_number for display */}
+                                                </Link>
+                                            ) : 'N/A'}
+                                        </TableCell>
+                                        <TableCell>{getTransactionDescription(t)}</TableCell>
+                                        <TableCell className="text-right">{formatCurrency(t.amount)}</TableCell>
+                                        <TableCell>{t.payment_type?.name || 'N/A'}</TableCell>
+                                    </TableRow>
+                                );
+                            })
                         ) : (
-                            <TableRow><TableCell colSpan={5} className="text-center py-6 text-muted-foreground">No transactions found.</TableCell></TableRow>
+                            <TableRow>
+                                <TableCell colSpan={6} className="text-center py-6 text-muted-foreground">
+                                    No transactions found.
+                                </TableCell>
+                            </TableRow>
                         )}
                     </TableBody>
                 </Table>
             </CardContent>
             {totalPages > 1 && (
                 <CardFooter className="flex items-center justify-between border-t py-4">
-                    <div className="text-xs text-muted-foreground">Showing <strong>{(currentPage - 1) * ITEMS_PER_PAGE + 1}-{Math.min(currentPage * ITEMS_PER_PAGE, totalTransactions)}</strong> of <strong>{totalTransactions}</strong> transactions</div>
+                    <div className="text-xs text-muted-foreground">
+                        Showing <strong>{(currentPage - 1) * ITEMS_PER_PAGE + 1}-{Math.min(currentPage * ITEMS_PER_PAGE, totalTransactions)}</strong> of <strong>{totalTransactions}</strong> transactions
+                    </div>
                     <Pagination>
                         <PaginationContent>
-                            <PaginationItem><PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); handlePreviousPage(); }} aria-disabled={currentPage === 1} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} /></PaginationItem>
-                            <PaginationItem><PaginationLink href="#">{currentPage}</PaginationLink></PaginationItem>
-                            <PaginationItem><PaginationNext href="#" onClick={(e) => { e.preventDefault(); handleNextPage(); }} aria-disabled={currentPage === totalPages} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} /></PaginationItem>
+                            <PaginationItem>
+                                <PaginationPrevious 
+                                    href="#" 
+                                    onClick={(e) => { 
+                                        e.preventDefault(); 
+                                        handlePreviousPage(); 
+                                    }} 
+                                    aria-disabled={currentPage === 1} 
+                                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} 
+                                />
+                            </PaginationItem>
+                            <PaginationItem>
+                                <PaginationLink href="#">{currentPage}</PaginationLink>
+                            </PaginationItem>
+                            <PaginationItem>
+                                <PaginationNext 
+                                    href="#" 
+                                    onClick={(e) => { 
+                                        e.preventDefault(); 
+                                        handleNextPage(); 
+                                    }} 
+                                    aria-disabled={currentPage === totalPages} 
+                                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} 
+                                />
+                            </PaginationItem>
                         </PaginationContent>
                     </Pagination>
                 </CardFooter>
@@ -211,19 +292,71 @@ const TransactionHistoryTab: FC<TransactionHistoryTabProps> = ({ customerId }) =
     );
 };
 
+// Function to calculate financial breakdown from transactions
+const calculateFinancialBreakdown = (transactions: Transaction[]) => {
+  let totalProducts = 0;
+  let totalDelivery = 0;
+  
+  transactions.forEach(transaction => {
+    const amount = parseFloat(transaction.amount);
+    if (transaction.transaction_type === 'sale') {
+      totalProducts += amount;
+    } else if (transaction.transaction_type === 'delivery_income') {
+      totalDelivery += amount;
+    }
+  });
+  
+  const grandTotal = totalProducts + totalDelivery;
+  
+  return {
+    totalProductsPurchased: totalProducts.toFixed(2),
+    totalDeliveryCharges: totalDelivery.toFixed(2),
+    grandTotal: grandTotal.toFixed(2)
+  };
+};
+
 export default function CustomerDetailPage() {
   const params = useParams();
   const id = Number(params.id);
+  const router = useRouter();
   
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [financialBreakdown, setFinancialBreakdown] = useState({
+    totalProductsPurchased: '0.00',
+    totalDeliveryCharges: '0.00',
+    grandTotal: '0.00'
+  });
+
+  // Function to fetch all transactions for financial summary
+  const fetchTransactionsForSummary = async (customerId: number) => {
+    try {
+      // Fetch all transactions without pagination for accurate totals
+      const data = await getCustomerFinancialTransactions(customerId, { 
+        page: 1, 
+        page_size: 1000 // Large number to get all transactions
+      });
+      
+      // Calculate financial breakdown
+      const breakdown = calculateFinancialBreakdown(data.results);
+      setFinancialBreakdown(breakdown);
+      
+    } catch (error) {
+      console.error("Failed to fetch transactions for financial summary:", error);
+      // Keep default values if fetch fails
+    }
+  };
 
   const fetchCustomer = async (showRefresh = false) => {
     if (showRefresh) setIsRefreshing(true); else setIsLoading(true);
     try {
       const data = await getCustomer(id);
       setCustomer(data);
+      
+      // Fetch transactions for financial breakdown
+      await fetchTransactionsForSummary(id);
+      
     } catch (error: any) {
       toast.error("Error fetching customer details", { description: error.message });
     } finally {
@@ -232,8 +365,14 @@ export default function CustomerDetailPage() {
     }
   };
 
-  useEffect(() => { if (id) fetchCustomer(); }, [id]);
-  const handleRefresh = () => fetchCustomer(true);
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await fetchCustomer(true);
+  };
+
+  useEffect(() => { 
+    if (id) fetchCustomer(); 
+  }, [id]);
   
   // SKELETON UI
   if (isLoading) {
@@ -245,7 +384,6 @@ export default function CustomerDetailPage() {
                     <div className="flex items-center gap-2 px-4">
                         <SidebarTrigger className="-ml-1" />
                         <Separator orientation="vertical" className="mr-2 h-4" />
-                        {/* Render BreadCrumb for the header, without dynamic title */}
                         <BreadCrumb />
                     </div>
                 </header>
@@ -278,7 +416,6 @@ export default function CustomerDetailPage() {
                     <div className="flex items-center gap-2 px-4">
                         <SidebarTrigger className="-ml-1" />
                         <Separator orientation="vertical" className="mr-2 h-4" />
-                         {/* Render BreadCrumb for the header */}
                         <BreadCrumb />
                     </div>
                 </header>
@@ -312,7 +449,6 @@ export default function CustomerDetailPage() {
           <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 md:min-h-min">
             <div className="w-full max-w-6xl mx-auto mt-8 space-y-6">
               <Toaster />
-              {/* Moved Go Back button here, similar to InvoiceUpdatePage */}
               <div className="flex items-center justify-between">
                 <Button variant="outline" size="sm" asChild className="mb-4">
                   <Link href="/Sale/customers"><ArrowLeft className="mr-2 h-4 w-4" /> Go Back</Link>
@@ -328,9 +464,7 @@ export default function CustomerDetailPage() {
                       <User className="h-8 w-8 text-muted-foreground" />
                       {customer.title} {customer.customer_name}
                     </h1>
-                    {/* <p className="text-muted-foreground mt-1">Customer Details</p> - Can be removed if not needed */}
                   </div>
-                  {/* The refresh button was moved up */}
               </header>
               
               <Tabs defaultValue="overview" className="w-full">
@@ -368,12 +502,43 @@ export default function CustomerDetailPage() {
                       </div>
                       <div className="lg:col-span-1 space-y-6">
                         <Card>
-                          <CardHeader><CardTitle className="flex items-center gap-2"><CreditCard className="h-5 w-5" />Financial Summary</CardTitle></CardHeader>
+                          <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                              <CreditCard className="h-5 w-5" />Financial Summary
+                            </CardTitle>
+                          </CardHeader>
                           <CardContent className="space-y-3">
-                            <div className="flex justify-between items-center text-sm"><span className="text-muted-foreground">Balance</span><span className="font-semibold">{formatCurrency(customer.customer_balance)}</span></div>
-                            <div className="flex justify-between items-center text-sm"><span className="text-muted-foreground">Total Purchased</span><span className="font-semibold">{formatCurrency(customer.total_purchased)}</span></div>
-                            <div className="flex justify-between items-center text-sm"><span className="text-muted-foreground">Total Paid</span><span className="font-semibold">{formatCurrency(customer.total_paid)}</span></div>
-                            <div className="flex justify-between items-center text-sm"><span className="text-muted-foreground">Total Due</span><span className="font-semibold">{formatCurrency(customer.total_due)}</span></div>
+                            <div className="flex justify-between items-center text-sm">
+                              <span className="text-muted-foreground">Balance</span>
+                              <span className="font-semibold">{formatCurrency(customer.customer_balance)}</span>
+                            </div>
+                            
+                            <div className="flex justify-between items-center text-sm">
+                              <span className="text-muted-foreground">Total Purchased (Products)</span>
+                              <span className="font-semibold">{formatCurrency(financialBreakdown.totalProductsPurchased)}</span>
+                            </div>
+                            
+                            <div className="flex justify-between items-center text-sm">
+                              <span className="text-muted-foreground">Total Delivery Charges</span>
+                              <span className="font-semibold">{formatCurrency(financialBreakdown.totalDeliveryCharges)}</span>
+                            </div>
+                            
+                            <Separator />
+                            
+                            <div className="flex justify-between items-center text-sm">
+                              <span className="text-muted-foreground font-medium">Grand Total</span>
+                              <span className="font-semibold text-lg">{formatCurrency(financialBreakdown.grandTotal)}</span>
+                            </div>
+                            
+                            <div className="flex justify-between items-center text-sm">
+                              <span className="text-muted-foreground">Total Paid</span>
+                              <span className="font-semibold">{formatCurrency(customer.total_paid)}</span>
+                            </div>
+                            
+                            <div className="flex justify-between items-center text-sm">
+                              <span className="text-muted-foreground">Total Due</span>
+                              <span className="font-semibold text-red-600">{formatCurrency(customer.total_due)}</span>
+                            </div>
                           </CardContent>
                         </Card>
                       </div>

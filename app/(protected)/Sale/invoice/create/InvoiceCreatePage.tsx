@@ -6,7 +6,7 @@ import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Loader2, Search, ShoppingCart, User, Package, Receipt, X, ArrowLeft } from "lucide-react";
+import { Loader2, Search, ShoppingCart, User, Package, X, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +23,7 @@ import { useAuth } from '@/context/AuthContext';
 import { getCustomers } from '@/app/(protected)/Sale/customers/actions/customers';
 import { getProducts } from '@/app/(protected)/Inventory/product-catalogs/actions/products';
 import Link from 'next/link';
+import { CustomCoinsIcon } from '@/components/icons/CustomCoinsIcon';
 
 // ✅ FIXED: Updated schema to make all fields required with defaults
 const formSchema = z.object({
@@ -203,7 +204,6 @@ const InvoiceCreatePage: React.FC = () => {
         setProductResults([]);
     }
 
-    // ✅ FIXED: Add product function with proper number handling
     const addProductToInvoice = () => {
         if (!selectedProduct) return;
         
@@ -230,7 +230,6 @@ const InvoiceCreatePage: React.FC = () => {
         setSelectedProduct(null);
     };
 
-    // ✅ FIXED: Properly handle form submission with number values
     const onSubmit: SubmitHandler<FormData> = async (data) => {
         if (!user?.branch?.id) {
             toast.error("Action Prohibited", { description: "Your account is not assigned to a branch." });
@@ -308,7 +307,7 @@ const InvoiceCreatePage: React.FC = () => {
                     </Link>
                     <div>
                         <h1 className="text-3xl font-bold flex items-center gap-2">
-                            <Receipt className="h-8 w-8 text-primary" />
+                            <CustomCoinsIcon className="h-8 w-8 text-primary" />
                             Create New Invoice
                         </h1>
                         {user?.branch?.name && (

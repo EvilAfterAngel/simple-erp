@@ -17,8 +17,8 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { getBranchAttendanceSettings, createBranchAttendanceSetting, updateBranchAttendanceSetting, deleteBranchAttendanceSetting } from "./actions/branchtimetableactions";
 import { BranchAttendanceSetting, CreateBranchAttendanceSettingRequest, UpdateBranchAttendanceSettingRequest, paginatedBranchAttendanceSettingSchema } from "./types/branchtimetableTypes";
 import { useDebounce } from "use-debounce";
-import { getAllBranches } from '@/app/pos/branch/actions/Branchactions';
-import { Branch } from '@/app/pos/branch/types/branchtypes';
+import { getAllBranches } from '@/app/(protected)/Settings/branch/actions/Branchactions';
+import { Branch } from '@/app/(protected)/Settings/branch/types/branchtypes';
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 
