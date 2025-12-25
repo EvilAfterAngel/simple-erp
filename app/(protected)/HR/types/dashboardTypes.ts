@@ -160,3 +160,4 @@ export type EmployeeAttendanceDetails = z.infer<typeof employeeAttendanceDetails
 // Utility Types
 export type AttendanceQueryParams = z.infer<typeof attendanceQueryParamsSchema>;
 export type ApiErrorResponse = z.infer<typeof apiErrorResponseSchema>;
+

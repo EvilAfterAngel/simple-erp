@@ -19,11 +19,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { useDebounce } from "use-debounce";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Skeleton } from "@/components/ui/skeleton";
-
-// NEW IMPORTS: Universal Permissions
-import { usePermissions } from "@/context/PermissionContext";
-import { GroupWithFullPermissions } from "@/types/groupsAndpermissions"; 
+import { useAuth } from "@/context/AuthContext";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -33,12 +29,6 @@ type FormData = {
   supplier_telephone_number: string;
   is_active: boolean;
 };
-
-// Helper function to check if the group array contains full objects
-const isFullGroup = (group: number | GroupWithFullPermissions): group is GroupWithFullPermissions => {
-    return typeof group !== 'number' && 'permissions' in group;
-};
-
 
 export default function SuppliersPage() {
   const router = useRouter();
@@ -55,13 +45,10 @@ export default function SuppliersPage() {
   const [ordering, setOrdering] = useState<string>('-supplier_created_at');
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
-
-  // REPLACED: Removed useSupplierPermissions()
-  const { can, user, isLoading: permissionsLoading } = usePermissions();
+  const { can, user, loading } = useAuth();
 
   const fetchSuppliers = useCallback(async (page: number, order: string, search: string) => {
-    // Prevent fetch if permissions haven't loaded yet
-    if (permissionsLoading) return; 
+    if (loading) return; 
     
     setPageLoading(true);
     try {
@@ -77,13 +64,13 @@ export default function SuppliersPage() {
     } finally {
       setPageLoading(false);
     }
-  }, [permissionsLoading]); 
+  }, [loading]);
 
   useEffect(() => {
-    if (!permissionsLoading) {
+    if (!loading) {
         fetchSuppliers(currentPage, ordering, debouncedSearchTerm);
     }
-  }, [currentPage, ordering, debouncedSearchTerm, fetchSuppliers, permissionsLoading]);
+  }, [currentPage, ordering, debouncedSearchTerm, fetchSuppliers, loading]);
 
   useEffect(() => {
     if (currentPage !== 1) {
@@ -188,7 +175,7 @@ export default function SuppliersPage() {
   const handleNextPage = () => { if (currentPage < totalPages) setCurrentPage(p => p + 1) };
   const handlePageClick = (page: number) => setCurrentPage(page);
 
-  if (permissionsLoading) {
+  if (loading) {
     return (
       <div className="min-h-screen bg-background p-8 flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
@@ -200,7 +187,7 @@ export default function SuppliersPage() {
   }
 
   // PAGE ACCESS CHECK
-  if (!can('view_supplier')) {
+  if (!can('view')) {
     return (
         <div className="w-full max-w-7xl mx-auto mt-8 text-center">
             <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
@@ -221,14 +208,6 @@ export default function SuppliersPage() {
       <Toaster />
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-3xl font-bold">Supplier Management</h1>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          {/* Display Roles based on user data */}
-          {user?.groups?.filter(isFullGroup).map(group => (
-            <Badge key={group.id} variant="outline" className="capitalize">
-              {group.name}
-            </Badge>
-          ))}
-        </div>
       </div>
       
       <Card>
@@ -237,7 +216,7 @@ export default function SuppliersPage() {
             <CardTitle>Suppliers ({totalCount})</CardTitle>
             
             {/* NEW: Replaced PermissionGuard for Create Button */}
-            {can('add_supplier') && (
+            {can('add') && (
               <Button size="sm" onClick={() => setShowForm(true)} disabled={isSubmitting}>
                 <Plus className="mr-2 h-4 w-4" /> Add New
               </Button>
@@ -261,7 +240,7 @@ export default function SuppliersPage() {
         </div>
 
         {/* NEW: Conditional Form based on can() */}
-        {can('add_supplier') && showForm && (
+        {can('add') && showForm && (
           <form onSubmit={handleSubmit}>
             <CardContent className="space-y-4 border-t pt-4">
               <div className="space-y-2">
@@ -313,7 +292,7 @@ export default function SuppliersPage() {
                         <Input value={editData.supplier_name} onChange={(e) => handleInputChange(e, setEditData)} name="supplier_name" disabled={isSubmitting} />
                       ) : (
                         // NEW: Conditional Link based on view permission
-                        can('view_supplier') ? (
+                        can('view') ? (
                           <Link href={`/Inventory/supplier/${supplier.id}`} className="flex items-center gap-2 hover:underline">
                             <Handshake className="h-4 w-4" /><span>{supplier.supplier_name}</span>
                           </Link>
@@ -329,7 +308,7 @@ export default function SuppliersPage() {
                     <TableCell className="text-right">
                       {editingId === supplier.id ? (
                         // NEW: Conditional Edit/Cancel buttons based on 'change_supplier' permission
-                        can('change_supplier') ? (
+                        can('change') ? (
                           <div className="flex justify-end gap-2">
                             <Button variant="ghost" size="sm" onClick={() => handleUpdate(supplier.id)} disabled={isSubmitting}><Check className="h-4 w-4 stroke-green-500" /></Button>
                             <Button variant="ghost" size="sm" onClick={() => setEditingId(null)} disabled={isSubmitting}><X className="h-4 w-4 stroke-red-500" /></Button>
@@ -340,9 +319,9 @@ export default function SuppliersPage() {
                       ) : (
                         // --- DROPDOWN ACTIONS ---
                         (() => {
-                          const canEdit = can('change_supplier');
-                          const canDelete = can('delete_supplier');
-                          const canViewDetails = can('view_supplier'); 
+                          const canEdit = can('change');
+                          const canDelete = can('delete');
+                          const canViewDetails = can('view');
 
                           const canShowDropdown = canEdit || canDelete || canViewDetails;
                           

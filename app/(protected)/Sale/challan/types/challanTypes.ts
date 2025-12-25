@@ -1,6 +1,8 @@
 // app/Sale/challan/types/challanTypes.ts
 
-import { Branch } from "@/app/(protected)/Inventory/brand/types/BrandTypes";
+import { Branch } from "@/app/(protected)/Settings/branch/types/branchtypes";
+
+
 
 interface SimpleCustomer {
   id: number;
@@ -12,6 +14,7 @@ interface SimpleCustomer {
 
 // UPDATE: Add missing properties to SimpleInvoice
 interface SimpleInvoice {
+    delivery_status: string;
     id: number;
     invoice_number: string;
     customer: SimpleCustomer;

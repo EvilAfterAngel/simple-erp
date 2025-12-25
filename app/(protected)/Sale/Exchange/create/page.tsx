@@ -7,7 +7,7 @@ import ModifyOrderPage from "./create-exchange";
 
 
 export const metadata: Metadata = {
-  title: 'Invoice Exchange',
+  title: 'Exchange',
   description: 'Create Invoice Exchange ',
 };
 

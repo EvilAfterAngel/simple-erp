@@ -11,12 +11,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"; 
-import { Handshake, MapPin, Phone, Calendar, User, DollarSign, Package, ArrowLeft, RefreshCw, Eye } from "lucide-react"; // Removed Edit icon
+import { Handshake, MapPin, Phone, Calendar, User, Package, ArrowLeft, RefreshCw, Eye } from "lucide-react"; // Removed Edit icon
 import Link from "next/link";
 import { Supplier, PurchaseOrderHistoryItem, SupplierPaymentDetail } from "../types/SupplierTypes";
 import { getSupplier, getSupplierPurchaseOrders, getSupplierTransactionHistory } from "../actions/Supplieractions";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { formatCurrency, formatDateTime } from "@/lib/utils/utils";
+import { CustomCoinsIcon } from "@/components/icons/CustomCoinsIcon";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -187,7 +188,7 @@ const TransactionHistoryTab: FC<TransactionHistoryTabProps> = ({ supplierId }) =
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><DollarSign className="h-5 w-5" />Transaction History</CardTitle>
+                <CardTitle className="flex items-center gap-2"><CustomCoinsIcon className="h-5 w-5" />Transaction History</CardTitle>
                 <CardDescription>Payment and transaction records with this supplier.</CardDescription>
             </CardHeader>
             <CardContent className="p-0">
@@ -235,7 +236,7 @@ const TransactionHistoryTab: FC<TransactionHistoryTabProps> = ({ supplierId }) =
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={6} className="text-center text-muted-foreground py-6">
-                                  <DollarSign className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                                  <CustomCoinsIcon className="h-12 w-12 mx-auto mb-3 opacity-50" />
                                   No financial transactions found for this supplier.
                                 </TableCell>
                             </TableRow>
@@ -419,7 +420,7 @@ export default function SupplierDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <DollarSign className="h-5 w-5" />
+                <CustomCoinsIcon className="h-5 w-5" />
                 Financial Summary
               </CardTitle>
               <CardDescription>

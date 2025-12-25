@@ -52,12 +52,20 @@ export interface InventoryDashboardData {
 export interface UserData {
   id: number;
   email: string;
+  is_active: boolean;
+  is_staff: boolean;
+  is_superuser: boolean; // Add this line
   first_name: string;
   last_name: string;
-  department?: {
+  date_joined: string;
+  last_login: string;
+  department: {
+    id: number;
     department_name: string;
-  };
-  groups?: Array<{
+  } | null;
+  groups: Array<{
+    id: number;
     name: string;
   }>;
+  // Add any other user properties your backend returns
 }

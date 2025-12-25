@@ -1,32 +1,75 @@
 // app/Inventory/purchasechallan/[id]/page.tsx
-import { notFound } from "next/navigation";
+
+import { notFound, redirect } from "next/navigation";
 import { getPurchaseChallan } from "../actions/PCactions";
 import { PurchaseChallan } from "../types/PCtype";
-
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import BreadCrumb from "@/components/BreadCrumb";
 import { AppSidebar } from "@/components/app-sidebar";
-
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ShieldX } from "lucide-react";
 import PurchaseChallanDetailPage from "./PurchaseChallanDetailPage";
+import { getUser, getUIRules } from "@/lib/auth";
 
 interface PageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
-// Create a type that matches what the component expects
 type PurchaseChallanForDetailPage = Omit<PurchaseChallan, 'delivery_date'> & {
   delivery_date: string;
 };
 
-export default async function Page(props: Promise<PageProps>) {
-  const { params } = await props;
+export default async function Page(props: PageProps) {
+  const params = await props.params;
   const challanId = Number(params.id);
+  const [user, allRules] = await Promise.all([getUser(), getUIRules()]);
+
+  if (!user) {
+    return redirect('/login');
+  }
+
+  // The rest of the permission logic is correct
+  const userDepartment = user.department?.department_name;
+  const firstGroup = user.groups?.[0];
+  const userGroup = (typeof firstGroup === 'object' && firstGroup !== null) ? firstGroup.name : undefined;
+  const matchingRule = allRules.find(
+    (rule: any) => rule.department_name === userDepartment && rule.group_name === userGroup
+  );
+  const allowedRoutes = matchingRule ? matchingRule.route_patterns : [];
+  const isAllowed = allowedRoutes.includes('/Inventory/purchasechallan/[id]');
+  
+  if (!isAllowed && !user.is_superuser) {
+    // This access denied block is correct
+    return (
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset>
+          <div className="flex flex-1 flex-col items-center justify-center p-4">
+            <div className="w-full max-w-md text-center">
+              <div className="inline-block p-8 border-dashed border-red-500 bg-red-50 dark:bg-red-900/20 rounded-lg">
+                <div className="flex flex-col items-center gap-4">
+                  <ShieldX className="h-12 w-12 text-red-600 dark:text-red-400" />
+                  <h1 className="text-2xl font-bold text-red-700 dark:text-red-300">Access Denied</h1>
+                  <p className="text-red-600 dark:text-red-400">You do not have permission to view this page.</p>
+                  <Button variant="outline" asChild>
+                    <Link href="/Inventory/purchasechallan">
+                      <ChevronLeft className="h-4 w-4 mr-2" /> Back to Challans
+                    </Link>
+                  </Button> 
+                </div>
+              </div>
+            </div>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
+    );
+  }
+
+  // The rest of the file is correct and does not need any changes.
   let challanData: PurchaseChallan | null = null;
   let error: string | null = null;
 
@@ -42,6 +85,7 @@ export default async function Page(props: Promise<PageProps>) {
   }
   
   if (error || !challanData) {
+    // This error block is correct
     return (
       <SidebarProvider>
         <AppSidebar />
@@ -61,8 +105,6 @@ export default async function Page(props: Promise<PageProps>) {
       </SidebarProvider>
     );
   }
-
-  // Convert the data to match the component's expected type
   const challanDataForComponent: PurchaseChallanForDetailPage = {
     ...challanData,
     delivery_date: challanData.delivery_date || "",

@@ -1,6 +1,6 @@
 // app/(protected)/Sale/challan/[id]/pdf-viewer/page.tsx
 import { getHydratedChallanForPrint } from '../../actions/challanActions';
-import { fetchLogoData } from '@/app/(protected)/PrintData/actions';
+import { fetchCompanyLogoData } from '@/app/(protected)/PrintData/actions';
 import PdfViewerClient from './pdf-viewer-client';
 import type { Metadata } from 'next';
 
@@ -26,7 +26,7 @@ export default async function Page({ params }: PageProps) {
     // Fetch the fully hydrated challan and logo data on the server in parallel
     const [hydratedChallan, logoData] = await Promise.all([
       getHydratedChallanForPrint(id),
-      fetchLogoData(),
+      fetchCompanyLogoData(),
     ]);
 
     // Pass the complete data objects to the client component

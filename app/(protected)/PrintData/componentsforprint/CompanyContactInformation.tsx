@@ -1,55 +1,64 @@
 // app/(protected)/PrintData/componentsforprint/CompanyContactInformation.tsx
-
-import { View, Text, StyleSheet } from '@react-pdf/renderer';
-// Import OrganizationDetails from the appropriate actions/types file
-import { OrganizationDetails } from '@/app/(protected)/PrintData/types'; // Assuming this path for OrganizationDetails
+import { View, Text, Image, StyleSheet } from '@react-pdf/renderer';
+import { fetchCompanyLogoData } from '@/app/(protected)/PrintData/actions';
 
 interface CompanyContactInformationProps {
-  organization: OrganizationDetails;
+  companyName?: string;
+  logoUrl?: string;
+  showLogo?: boolean;
 }
 
-export const CompanyContactInformation: React.FC<CompanyContactInformationProps> = ({ organization }) => {
-  if (!organization) {
-    return (
-      <View style={styles.companyDetails}>
-        <Text style={styles.errorMessage}>Company info N/A</Text>
-      </View>
-    );
+export const CompanyContactInformation: React.FC<CompanyContactInformationProps> = async ({ 
+  companyName: propCompanyName, 
+  logoUrl: propLogoUrl,
+  showLogo = false 
+}) => {
+  
+  // Fetch data if not provided via props
+  let companyName = propCompanyName;
+  let logoUrl = propLogoUrl;
+  
+  if (!companyName || (showLogo && !logoUrl)) {
+    const logoData = await fetchCompanyLogoData();
+    companyName = companyName || logoData?.companyName || '';
+    logoUrl = logoUrl || logoData?.logoUrl || undefined;
   }
 
   return (
     <View style={styles.companyDetails}>
-      <Text style={styles.companyName}>{organization.name}</Text>
-      <Text style={styles.companyAddress}>{organization.address}</Text>
-      <Text style={styles.companyAddress}>Phone: {organization.phone_number}</Text> {/* Ensure phone_number is correct field */}
+      {showLogo && logoUrl && (
+        <Image src={logoUrl} style={styles.logo} />
+      )}
+      {companyName ? (
+        <Text style={styles.companyName}>{companyName}</Text>
+      ) : (
+        <Text style={styles.errorMessage}>Company Name N/A</Text>
+      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   companyDetails: {
-    width: '48%', // Occupy roughly half the row
-    textAlign: 'right', // Align text to the right for the top-right block
+    width: '48%',
+    textAlign: 'right',
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+    gap: 5,
+  },
+  logo: {
+    width: 60,
+    height: 40,
+    objectFit: 'contain',
   },
   companyName: {
-    fontSize: 12, // Smaller than the logo, as in the image
+    fontSize: 14,
     fontWeight: 'bold',
-    marginBottom: 2,
-  },
-  companyAddress: {
-    fontSize: 10,
-    marginBottom: 2,
-  },
-  companyPhone: {
-    fontSize: 10,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   errorMessage: {
     fontSize: 10,
     color: '#999',
   }
 });
-
-// IMPORTANT: Do NOT `export default CompanyInformation;` here.
-// Use named export: `export const CompanyContactInformation;`
-// You have `import { CompanyContactInformation } from './printdata/CompanyInformation';` in ReceiptDocument.
-// This means you need `export const CompanyContactInformation` from this file.

@@ -6,7 +6,7 @@ import type { Metadata } from 'next';
 import CreateReturnPage from "./create";
 
 export const metadata: Metadata = {
-  title: 'Create SOCL',
+  title: 'SOCL',
   description: 'Create SOCL',
 };
 

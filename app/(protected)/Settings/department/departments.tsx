@@ -16,7 +16,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { getDepartments, createDepartment, updateDepartment, deleteDepartment } from "./actions/DepartmentActions";
 import { Department } from "./types/DepartmentTypes";
 import { useDebounce } from "use-debounce";
-import { usePermissions } from "@/context/PermissionContext";
+import { useAuth } from "@/context/AuthContext";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -36,7 +36,7 @@ export default function Departments({ searchParams }: {
   const [ordering, setOrdering] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
-  const { can, isLoading: permissionsLoading } = usePermissions();
+  const { can, user, loading } = useAuth();
 
   const fetchDepartments = useCallback(async (page: number, order: string, search: string) => {
         setPageLoading(true);
@@ -70,21 +70,21 @@ export default function Departments({ searchParams }: {
     }, []);
 
     useEffect(() => {
-        if (!permissionsLoading) {
+        if (!loading) {
             fetchDepartments(currentPage, ordering, debouncedSearchTerm);
         }
-    }, [currentPage, ordering, debouncedSearchTerm, fetchDepartments, permissionsLoading]);
+    }, [currentPage, ordering, debouncedSearchTerm, fetchDepartments, loading]);
 
   useEffect(() => {
     if (currentPage !== 1) {
         setCurrentPage(1);
-    } else if (!permissionsLoading) {
+    } else if (!loading) {
         fetchDepartments(1, ordering, debouncedSearchTerm);
     }
-  }, [ordering, debouncedSearchTerm, fetchDepartments, permissionsLoading]);
+  }, [ordering, debouncedSearchTerm, fetchDepartments, loading]);
 
   useEffect(() => {
-    if (!permissionsLoading) {
+    if (!loading) {
         fetchDepartments(currentPage, ordering, debouncedSearchTerm);
     }
   }, [currentPage]);
@@ -102,7 +102,7 @@ export default function Departments({ searchParams }: {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!can('add_department')) {
+    if (!can('add')) {
         toast.error("You don't have permission to add departments.");
         return;
     }
@@ -121,7 +121,7 @@ export default function Departments({ searchParams }: {
   };
 
   const handleUpdate = async (id: number) => {
-    if (!can('change_department')) {
+    if (!can('change')) {
         toast.error("You don't have permission to update departments.");
         return;
     }
@@ -140,7 +140,7 @@ export default function Departments({ searchParams }: {
   };
 
 const handleDelete = async (id: number) => {
-    if (!can('delete_department')) {
+    if (!can('delete')) {
         toast.error("You don't have permission to delete departments.");
         return;
     }
@@ -162,7 +162,7 @@ const handleDelete = async (id: number) => {
 
   const handleAddClick = () => { setShowForm(true); setFormData({ department_name: "" }); setEditingId(null); };
   const startEditing = (department: Department) => {
-      if (!can('change_department')) {
+      if (!can('change')) {
           toast.error("You don't have permission to edit departments.");
           return;
       }
@@ -177,7 +177,7 @@ const handleDelete = async (id: number) => {
   const getPageNumbers = () => { const pages = []; const maxVisiblePages = 5; let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2)); let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1); if (endPage - startPage + 1 < maxVisiblePages) { startPage = Math.max(1, endPage - maxVisiblePages + 1); } for (let i = startPage; i <= endPage; i++) { pages.push(i); } return pages; };
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
   
-  if (permissionsLoading) {
+  if (loading) {
       return (
           <div className="flex items-center justify-center h-screen">
               <Loader2 className="h-8 w-8 animate-spin" />
@@ -185,7 +185,7 @@ const handleDelete = async (id: number) => {
       );
   }
 
-  if (!can('view_department')) {
+  if (!can('view')) {
       return (
           <div className="w-full max-w-7xl mx-auto mt-8 text-center">
               <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
@@ -211,7 +211,7 @@ const handleDelete = async (id: number) => {
         <CardHeader>
           <div className="flex justify-between items-center">
             <CardTitle>Departments</CardTitle>
-            {can('add_department') && <Button size="sm" onClick={handleAddClick} disabled={isSubmitting}>
+            {can('add') && <Button size="sm" onClick={handleAddClick} disabled={isSubmitting}>
               <Plus className="mr-2 h-4 w-4" /> Add New
             </Button>}
           </div>
@@ -232,7 +232,7 @@ const handleDelete = async (id: number) => {
               />
             </div>
           </div>
-          {showForm && can('add_department') && ( 
+          {showForm && can('add') && ( 
             <form onSubmit={handleSubmit}>
               <CardContent className="space-y-4 border-t pt-4">
                 <div className="space-y-2">
@@ -340,11 +340,11 @@ const handleDelete = async (id: number) => {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  {can('change_department') && <DropdownMenuItem onClick={() => startEditing(department)}>
+                                  {can('change') && <DropdownMenuItem onClick={() => startEditing(department)}>
                                     <Edit className="mr-2 h-4 w-4" />
                                     <span>Edit</span>
                                   </DropdownMenuItem>}
-                                  {can('delete_department') && <AlertDialog>
+                                  {can('delete') && <AlertDialog>
                                     <AlertDialogTrigger asChild>
                                       <DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}>
                                         <Trash2 className="mr-2 h-4 w-4" />

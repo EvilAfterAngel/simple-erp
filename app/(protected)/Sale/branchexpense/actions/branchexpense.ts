@@ -134,7 +134,7 @@ const pettyCashExpenseSchema = z.object({
 export type PettyCashExpensePayload = z.infer<typeof pettyCashExpenseSchema>;
 const pettyCashExpensesEndpoint = 'branch/petty-cash-expenses/';
 const pettyCashExpensesPath = '/branch/petty-cash-expenses';
-const pettyCashAccountsEndpoint = 'branch/petty-cash-accounts/';
+const pettyCashAccountsEndpoint = 'transactions/petty-cash-accounts/';
 
 export const getPettyCashExpenses = async (p?: URLSearchParams) =>
   fetchPaginatedData<T.PettyCashExpense>(pettyCashExpensesEndpoint, p);
@@ -163,9 +163,8 @@ export const deletePettyCashExpense = async (id: number) =>
   deleteItem(pettyCashExpensesEndpoint, id, pettyCashExpensesPath);
 
 export const getPettyCashAccountWithExpensesById = async (id: number): Promise<T.PettyCashAccountWithExpenses> => {
-  return fetchItemById<T.PettyCashAccountWithExpenses>(pettyCashAccountsEndpoint, id);
-};
-
-export const getPettyCashExpenseById = async (id: number): Promise<T.PettyCashAccountWithExpenses> => {
-  return fetchItemById<T.PettyCashAccountWithExpenses>(pettyCashExpensesEndpoint, id);
+  const params = new URLSearchParams({ with_expenses: 'true' });
+  const formattedEndpoint = ensureTrailingSlash(pettyCashAccountsEndpoint);
+  const response = await apiFetch(`${formattedEndpoint}${id}/?${params}`);
+  return response.json();
 };

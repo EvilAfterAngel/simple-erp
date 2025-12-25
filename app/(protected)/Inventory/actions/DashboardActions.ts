@@ -4,7 +4,8 @@
 
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import { InventoryDashboardData, UserData } from '../types/InventoryDashboardTypes';
+import { User } from '@/types/user';
+import { InventoryDashboardData } from '../types/InventoryDashboardTypes';
 
 
 async function handleApiError(response: Response): Promise<never> {
@@ -68,10 +69,11 @@ export async function fetchInventoryDashboardData(): Promise<InventoryDashboardD
     );
   }
 }
-export async function fetchCurrentUser(): Promise<UserData | null> {
+export async function fetchCurrentUser(): Promise<User | null> { // <-- FIX #1: Change UserData to User
   try {
-    const response = await apiFetch('auth/me/'); // Assuming apiFetch is shared
-    return await response.json() as UserData;
+    const response = await apiFetch('auth/me/');
+    // The API returns the full user object, so we type it as our complete User type
+    return await response.json() as User; // <-- FIX #2: Change UserData to User
   } catch (error) {
     console.error('Failed to fetch current user:', error);
     return null;

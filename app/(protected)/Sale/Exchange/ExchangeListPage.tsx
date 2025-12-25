@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,6 +34,7 @@ import {
   CashAccount,
 } from './types/types';
 import { formatCurrency, formatDate } from '@/lib/utils/utils';
+import { useAuth } from "@/context/AuthContext"; // --- PERMISSIONS: IMPORT HOOK ---
 
 // Configuration for status badges
 const STATUS_CONFIG: Record<ExchangeStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
@@ -49,6 +50,15 @@ export default function ExchangeListPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get('tab') as TabType) || 'all';
+
+  // --- PERMISSIONS LOGIC UPDATED to use useAuth().can() ---
+  const { can, loading: authLoading } = useAuth();
+  
+  // Based on the logic in AuthContext.tsx:
+  const canCreate = useMemo(() => can('add'), [can]);
+  const canApproveRejectProcess = useMemo(() => can('change'), [can]);
+  const canViewDetails = useMemo(() => can('view'), [can]);
+  // --- END OF PERMISSIONS LOGIC ---
 
   // Component State
   const [activeTab, setActiveTab] = useState<TabType>(initialTab);
@@ -76,9 +86,12 @@ export default function ExchangeListPage() {
 
   // Fetch exchanges based on current filters
   const fetchExchanges = async () => {
+    // Prevent fetching while auth context is still loading to ensure permissions are resolved
+    if (authLoading) return; 
     try {
       setLoading(true);
       setError(null);
+      // Assuming getExchanges supports filtering by activeTab directly if it maps to status filters
       const response: ExchangeListResponse = await getExchanges(page, pageSize, searchTerm, activeTab);
       setExchanges(response.results);
       setTotalCount(response.count);
@@ -94,7 +107,7 @@ export default function ExchangeListPage() {
   // Effects
   useEffect(() => {
     fetchExchanges();
-  }, [activeTab, page, searchTerm]);
+  }, [activeTab, page, searchTerm, authLoading]);
 
   useEffect(() => {
     const loadFormData = async () => {
@@ -111,17 +124,27 @@ export default function ExchangeListPage() {
         console.error("Error loading form data:", err);
       }
     };
-    loadFormData();
-  }, []);
+    if (!authLoading) {
+        loadFormData();
+    }
+  }, [authLoading]);
 
   useEffect(() => {
     const params = new URLSearchParams(searchParams);
     params.set('tab', activeTab);
-    router.replace(`${window.location.pathname}?${params.toString()}`);
-  }, [activeTab]);
+    // Use router.replace to update URL without creating a new history entry unless necessary
+    const newUrl = `${window.location.pathname}?${params.toString()}`;
+    if (window.location.search !== `?${params.toString()}`) {
+        router.replace(newUrl);
+    }
+  }, [activeTab, searchParams, router]);
 
   // Action Handlers
   const handleApprove = async (exchangeId: number) => {
+    if (!canApproveRejectProcess) {
+        toast.error("Permission Denied", { description: "You are not authorized to approve exchanges." });
+        return;
+    }
     try {
       setActionLoading(exchangeId);
       await approveExchange(exchangeId);
@@ -137,8 +160,13 @@ export default function ExchangeListPage() {
   };
 
   const handleReject = async (exchangeId: number) => {
+    if (!canApproveRejectProcess) {
+        toast.error("Permission Denied", { description: "You are not authorized to reject exchanges." });
+        return;
+    }
     if (!rejectionReason.trim()) {
       setError('Rejection reason is required');
+      toast.error('Validation Error', { description: 'Rejection reason is required.' });
       return;
     }
     try {
@@ -158,6 +186,10 @@ export default function ExchangeListPage() {
   };
 
   const handleProcess = async (exchangeId: number) => {
+    if (!canApproveRejectProcess) {
+        toast.error("Permission Denied", { description: "You are not authorized to process exchanges." });
+        return;
+    }
     try {
       setActionLoading(exchangeId);
       await processExchange(exchangeId, processPayload);
@@ -177,6 +209,22 @@ export default function ExchangeListPage() {
   const totalPages = Math.ceil(totalCount / pageSize);
   const isCredit = selectedExchange && parseFloat(selectedExchange.price_difference) < 0;
 
+  if (authLoading) {
+    return <div className="flex justify-center items-center h-screen"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+  }
+  
+  if (!canViewDetails && !canCreate) {
+     return (
+        <div className="container mx-auto py-6 space-y-6">
+            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mt-6" role="alert">
+                <p className="font-bold">Access Denied</p>
+                <p className="block sm:inline">You do not have permission to view the Exchange Management page.</p>
+            </div>
+        </div>
+    );
+  }
+
+
   return (
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex justify-between items-center">
@@ -185,10 +233,13 @@ export default function ExchangeListPage() {
           <p className="text-muted-foreground">Approve, reject, and process product exchanges.</p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={() => router.push('/Sale/Exchange/create')} className="gap-2">
-            <PlusCircle className="h-4 w-4" /> Create Exchange
-          </Button>
-          <Button onClick={fetchExchanges} variant="outline" className="gap-2" disabled={loading}>
+          {/* PERMISSIONS: Conditionally render Create button */}
+          {canCreate && (
+            <Button onClick={() => router.push('/Sale/Exchange/create')} className="gap-2">
+              <PlusCircle className="h-4 w-4" /> Create Exchange
+            </Button>
+          )}
+          <Button onClick={fetchExchanges} variant="outline" className="gap-2" disabled={loading || authLoading}>
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </Button>
         </div>
@@ -254,15 +305,18 @@ export default function ExchangeListPage() {
                           <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => setSelectedExchange(exchange)}><FileText className="h-4 w-4 mr-2" /> View Details</DropdownMenuItem>
+                            {canViewDetails && (
+                              <DropdownMenuItem onClick={() => setSelectedExchange(exchange)}><FileText className="h-4 w-4 mr-2" /> View Details</DropdownMenuItem>
+                            )}
                             <DropdownMenuSeparator />
-                            {exchange.status === 'pending_approval' && (
+                            {/* PERMISSIONS: Conditionally render status-changing actions */}
+                            {canApproveRejectProcess && exchange.status === 'pending_approval' && (
                               <>
                                 <DropdownMenuItem onClick={() => handleApprove(exchange.id)} disabled={actionLoading === exchange.id}><CheckCircle className="h-4 w-4 mr-2" /> {actionLoading === exchange.id ? 'Approving...' : 'Approve'}</DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => { setSelectedExchange(exchange); setRejectDialogOpen(true); }}><XCircle className="h-4 w-4 mr-2" /> Reject</DropdownMenuItem>
                               </>
                             )}
-                            {exchange.status === 'approved' && (
+                            {canApproveRejectProcess && exchange.status === 'approved' && (
                               <DropdownMenuItem onClick={() => { setSelectedExchange(exchange); setProcessDialogOpen(true); }}><CheckCircle className="h-4 w-4 mr-2" /> Process Exchange</DropdownMenuItem>
                             )}
                           </DropdownMenuContent>
@@ -326,12 +380,12 @@ export default function ExchangeListPage() {
     <div className="space-y-4 py-4">
       {isCredit ? (
         (() => {
-          // --- START OF NEW LOGIC ---
           const selectedPaymentType = paymentTypes.find(
             (pt) => pt.id === processPayload.refund_payment_type_id
           );
           const selectedPaymentTypeName = selectedPaymentType?.name;
 
+          // Assuming these payment names map to specific source account requirements
           const BANK_PAYMENT_TYPES = new Set([
             'Bank Transfer', 'Card', 'Cheque', 'Cheque Deposits'
           ]);
@@ -342,7 +396,6 @@ export default function ExchangeListPage() {
             (selectedPaymentTypeName === 'Cash' && !processPayload.refund_cash_account_id) ||
             (selectedPaymentTypeName === 'Mobile Payment' && !processPayload.refund_mfs_account_id) ||
             (BANK_PAYMENT_TYPES.has(selectedPaymentTypeName) && !processPayload.refund_bank_account_id);
-          // --- END OF NEW LOGIC ---
 
           return (
             <>
@@ -352,11 +405,9 @@ export default function ExchangeListPage() {
                 </AlertDescription>
               </Alert>
               
-              {/* Payment Type Dropdown */}
               <Select
                 value={processPayload.refund_payment_type_id ? String(processPayload.refund_payment_type_id) : ''}
                 onValueChange={(value) => {
-                  // When payment type changes, reset all account IDs
                   setProcessPayload({
                     refund_payment_type_id: Number(value),
                     refund_bank_account_id: null,
@@ -365,55 +416,42 @@ export default function ExchangeListPage() {
                   });
                 }}
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select Payment Type" />
-                </SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Select Payment Type" /></SelectTrigger>
                 <SelectContent>
                   {paymentTypes.map((pt) => <SelectItem key={pt.id} value={String(pt.id)}>{pt.name}</SelectItem>)}
                 </SelectContent>
               </Select>
-
-              {/* --- CONDITIONAL RENDERING OF SOURCE ACCOUNTS --- */}
               
-              {/* Show Bank Account Select */}
               {selectedPaymentTypeName && BANK_PAYMENT_TYPES.has(selectedPaymentTypeName) && (
                 <Select
                   value={String(processPayload.refund_bank_account_id || '')}
                   onValueChange={(value) => setProcessPayload(prev => ({ ...prev, refund_bank_account_id: value ? Number(value) : null }))}
                 >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Source: Bank Account" />
-                  </SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder="Source: Bank Account" /></SelectTrigger>
                   <SelectContent>
                     {bankAccounts.map((acc) => <SelectItem key={acc.id} value={String(acc.id)}>{acc.account_name} - {acc.account_number}</SelectItem>)}
                   </SelectContent>
                 </Select>
               )}
 
-              {/* Show MFS Account Select */}
               {selectedPaymentTypeName === 'Mobile Payment' && (
                 <Select
                   value={String(processPayload.refund_mfs_account_id || '')}
                   onValueChange={(value) => setProcessPayload(prev => ({ ...prev, refund_mfs_account_id: value ? Number(value) : null }))}
                 >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Source: MFS Account" />
-                  </SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder="Source: MFS Account" /></SelectTrigger>
                   <SelectContent>
                     {mfsAccounts.map((acc) => <SelectItem key={acc.id} value={String(acc.id)}>{acc.provider_name} - {acc.account_number}</SelectItem>)}
                   </SelectContent>
                 </Select>
               )}
 
-              {/* Show Cash Account Select */}
               {selectedPaymentTypeName === 'Cash' && (
                 <Select
                   value={String(processPayload.refund_cash_account_id || '')}
                   onValueChange={(value) => setProcessPayload(prev => ({ ...prev, refund_cash_account_id: value ? Number(value) : null }))}
                 >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Source: Cash Account" />
-                  </SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder="Source: Cash Account" /></SelectTrigger>
                   <SelectContent>
                     {cashAccounts.map((acc) => <SelectItem key={acc.id} value={String(acc.id)}>{acc.branch_name}</SelectItem>)}
                   </SelectContent>

@@ -1,23 +1,45 @@
-// app/(protected)/Sale/challan/[id]/pdf-viewer/pdf-viewer-client.tsx
 "use client";
 
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Download, FileText } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useEffect } from 'react'; // Added useEffect
 import { toast, Toaster } from "sonner";
 import { ChallanPDF } from '../../components/ChallanPDF';
-import { pdf, PDFViewer } from '@react-pdf/renderer';
+import { pdf } from '@react-pdf/renderer'; // Removed PDFViewer from import
 import { HydratedChallanForPrint } from '../../types/challanTypes';
-import { LogoData } from '@/app/(protected)/PrintData/types';
+
+
+// Dynamically import PDFViewer with no SSR
+import dynamic from 'next/dynamic';
+import { CompanyLogoData } from "@/app/(protected)/PrintData/actions";
+const PDFViewer = dynamic(
+  () => import('@react-pdf/renderer').then((mod) => mod.PDFViewer),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading PDF viewer...</p>
+        </div>
+      </div>
+    )
+  }
+);
 
 interface PdfViewerClientProps {
     challanData: HydratedChallanForPrint | null;
-    logoData: LogoData | null;
+    logoData: CompanyLogoData | null;
 }
 
 export default function PdfViewerClient({ challanData, logoData }: PdfViewerClientProps) {
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  const [isClient, setIsClient] = useState(false); // Added client check state
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   const handleDownloadPDF = async () => {
     if (!challanData) {
@@ -86,9 +108,16 @@ export default function PdfViewerClient({ challanData, logoData }: PdfViewerClie
       </div>
 
       <div className="flex-grow"> 
-        <PDFViewer className='w-full h-full'>
-          <ChallanPDF data={challanData} logoData={logoData} />
-        </PDFViewer>
+        {/* Only render PDFViewer on client side */}
+        {isClient ? (
+          <PDFViewer className='w-full h-full'>
+            <ChallanPDF data={challanData} logoData={logoData} />
+          </PDFViewer>
+        ) : (
+          <div className="flex items-center justify-center h-full">
+            <p className="text-gray-600">Initializing PDF viewer...</p>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -5,7 +5,17 @@ import { z, ZodSchema } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import { Customer, Transaction, InvoiceHistoryItem, PaginatedResponse, CreateCustomerPayload, UpdateCustomerPayload, CustomerPaymentDetailType } from '../types/CustomerTypes';
+import { 
+    Customer, 
+    Transaction, 
+    InvoiceHistoryItem, 
+    CreateCustomerPayload, 
+    UpdateCustomerPayload,
+    PaginatedInvoices,       
+    PaginatedTransactions,
+    PaginatedResponse,
+    CustomerPaymentDetailType
+} from '../types/CustomerTypes';
 
 async function handleApiError(response: Response): Promise<never> {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
@@ -243,35 +253,50 @@ export const getCustomerPaymentDetailsPaginated = async (
  * @returns A promise that resolves to a paginated response of Transaction records.
  */
 export const getCustomerFinancialTransactions = async (
-    customerId: number,
-    filters: { page?: number; page_size?: number } = {}
-): Promise<PaginatedResponse<Transaction>> => {
-  if (!customerId) {
-    throw new Error('Customer ID is required to fetch financial transactions.');
-  }
+  customerId: number,
+  params: { page: number; page_size: number }
+): Promise<PaginatedTransactions> => {
+    const accessToken = await getValidAccessToken();
+    const query = new URLSearchParams({
+        // THIS IS THE KEY FIX: We need to filter by the customer on the backend.
+        // This assumes your backend TransactionFilter supports 'source_object__invoice__customer'
+        'source_object__invoice__customer': customerId.toString(), 
+        page: params.page.toString(),
+        page_size: params.page_size.toString(),
+    });
 
-  const queryParams = new URLSearchParams({ 'source_object__invoice__customer': customerId.toString() }); // Using the new backend filter
-  if (filters.page) queryParams.append('page', filters.page.toString());
-  if (filters.page_size) queryParams.append('page_size', filters.page_size.toString());
-
-  const url = `${TRANSACTIONS_API_ENDPOINT}?${queryParams.toString()}`;
-  const response = await apiFetch(url);
-  return response.json();
+    const response = await fetch(`${API_BASE_URL}transactions/transactions/?${query.toString()}`, {
+        headers: { 'Authorization': `Bearer ${accessToken}` },
+        cache: 'no-store'
+    });
+    if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || 'Failed to fetch customer transactions');
+    }
+    return response.json();
 };
 
 export const getCustomerInvoices = async (
-    customerId: number,
-    filters: { page?: number; page_size?: number } = {}
-): Promise<PaginatedResponse<InvoiceHistoryItem>> => {
-    if (!customerId) {
-        throw new Error('Customer ID is required to fetch invoices.');
-    }
-    
-    const queryParams = new URLSearchParams({ customer: customerId.toString() });
-    if (filters.page) queryParams.append('page', filters.page.toString());
-    if (filters.page_size) queryParams.append('page_size', filters.page_size.toString());
+  customerId: number,
+  params: { page: number; page_size: number }
+): Promise<PaginatedInvoices> => {
+  const accessToken = await getValidAccessToken();
+  const query = new URLSearchParams({
+    customer: customerId.toString(),
+    page: params.page.toString(),
+    page_size: params.page_size.toString(),
+  });
 
-    const url = `${INVOICES_ENDPOINT}?${queryParams.toString()}`;
-    const response = await apiFetch(url);
-    return response.json();
+  const response = await fetch(`${API_BASE_URL}pos/invoices/?${query.toString()}`, {
+    headers: { 'Authorization': `Bearer ${accessToken}` },
+    cache: 'no-store'
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.detail || 'Failed to fetch customer invoices');
+  }
+  // The backend InvoiceHistorySerializer should already be providing the correct fields.
+  // We just need to make sure our frontend type matches.
+  return response.json();
 };

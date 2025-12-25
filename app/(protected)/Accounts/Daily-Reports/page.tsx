@@ -25,31 +25,31 @@ const navItems: NavItem[] = [
     name: "Cash In Hand Report",
     icon: <CustomCoinsIcon className="mr-2 h-4 w-4" />,
     description: "Daily Report Of Cash In Hand",
-    path: "/Accounts/Daily-Reports/cash-in-hand-report/",
+    path: "/Accounts/daily-reports/cash-in-hand-report/",
   },
   {
     name: "Central Cash Report",
     icon: <CreditCard className="mr-2 h-4 w-4" />,
     description: "Central Cash Daily Report",
-    path: "/Accounts/Daily-Reports/central-cash-ledger/",
+    path: "/Accounts/daily-reports/central-cash-ledger/",
   },
   {
     name: "Sales Report",
     icon: <BookCopy className="mr-2 h-4 w-4" />,
     description: "Daily Sales Report",
-    path: "/Accounts/Daily-Reports/daily-sales-report/",
+    path: "/Accounts/daily-reports/daily-sales-report/",
   },
   {
     name: "Financial Summary",
     icon: <Repeat2 className="mr-2 h-4 w-4" />,
     description: "Daily Financial Summary",
-    path: "/Accounts/Daily-Reports/financial-summary/",
+    path: "/Accounts/daily-reports/financial-summary/",
   },
   {
     name: "Transaction Log",
     icon: <BarChart3 className="mr-2 h-4 w-4" />,
     description: "Daily Transaction Log",
-    path: "/Accounts/Daily-Reports/transaction-log/",
+    path: "/Accounts/daily-reports/transaction-log/",
   },
 ];
 

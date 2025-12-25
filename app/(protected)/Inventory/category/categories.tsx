@@ -16,7 +16,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { getCategories, createCategory, updateCategory, deleteCategory } from "./actions/Categoryactions";
 import { Category } from "./types/CategoryTypes";
 import { useDebounce } from "use-debounce";
-import { usePermissions } from "@/context/PermissionContext";
+import { useAuth } from "@/context/AuthContext";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -34,7 +34,7 @@ export default function Categories() {
   const [ordering, setOrdering] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
-  const { can, isLoading: permissionsLoading } = usePermissions();
+  const { can, user, loading } = useAuth();
 
   const fetchCategories = useCallback(async (page: number, order: string, search: string) => {
     setPageLoading(true);
@@ -64,10 +64,10 @@ export default function Categories() {
   }, []);
 
   useEffect(() => {
-    if (!permissionsLoading) {
+    if (!loading) {
         fetchCategories(currentPage, ordering, debouncedSearchTerm);
     }
-  }, [currentPage, ordering, debouncedSearchTerm, fetchCategories, permissionsLoading]);
+  }, [currentPage, ordering, debouncedSearchTerm, fetchCategories, loading]);
 
   // When search or sort changes, go back to page 1
   useEffect(() => {
@@ -87,7 +87,7 @@ export default function Categories() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!can('add_category')) {
+    if (!can('add')) {
         toast.error("You don't have permission to add categories.");
         return;
     }
@@ -106,7 +106,7 @@ export default function Categories() {
   };
 
   const handleUpdate = async (id: number) => {
-    if (!can('change_category')) {
+    if (!can('change')) {
         toast.error("You don't have permission to update categories.");
         return;
     }
@@ -125,7 +125,7 @@ export default function Categories() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!can('delete_category')) {
+    if (!can('delete')) {
         toast.error("You don't have permission to delete categories.");
         return;
     } 
@@ -205,7 +205,7 @@ export default function Categories() {
       setCurrentPage(page);
   };
   
-    if (permissionsLoading) {
+    if (loading) {
         return (
             <div className="flex items-center justify-center h-screen">
                 <Loader2 className="h-8 w-8 animate-spin" />
@@ -213,7 +213,7 @@ export default function Categories() {
         );
     }
 
-    if (!can('view_category')) {
+    if (!can('view')) {
         return (
             <div className="w-full max-w-7xl mx-auto mt-8 text-center">
                 <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
@@ -239,7 +239,7 @@ export default function Categories() {
           <CardHeader>
             <div className="flex justify-between items-center">
               <CardTitle>Categories ({totalCount})</CardTitle>
-              {can('add_category') && (
+              {can('add') && (
                 <Button size="sm" onClick={handleAddClick} disabled={isSubmitting}>
                   <Plus className="mr-2 h-4 w-4" /> Add New
                 </Button>
@@ -260,7 +260,7 @@ export default function Categories() {
               />
             </div>
           </div>
-          {showForm && can('add_category') && (
+          {showForm && can('add') && (
             <form onSubmit={handleSubmit}>
               <CardContent className="space-y-4 border-t pt-4">
                 <div className="space-y-2">
@@ -321,7 +321,7 @@ export default function Categories() {
                       <TableRow key={category.id}>
                         <TableCell className="text-center font-medium">{startIndex + index + 1}</TableCell>
                         <TableCell className="font-medium">
-                          {editingId === category.id && can('change_category') ? (
+                          {editingId === category.id && can('change') ? (
                             <div className="space-y-2">
                               <Label htmlFor={`name-${category.id}`} className="text-xs">
                                 Category Name *
@@ -367,11 +367,11 @@ export default function Categories() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  {can('change_category') && <DropdownMenuItem onClick={() => startEditing(category)}>
+                                  {can('change') && <DropdownMenuItem onClick={() => startEditing(category)}>
                                     <Edit className="mr-2 h-4 w-4" />
                                     <span>Edit</span>
                                   </DropdownMenuItem>}
-                                  {can('delete_category') && <AlertDialog>
+                                  {can('delete') && <AlertDialog>
                                     <AlertDialogTrigger asChild>
                                       <DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}>
                                         <Trash2 className="mr-2 h-4 w-4" />

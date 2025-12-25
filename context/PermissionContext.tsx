@@ -1,18 +1,18 @@
-// context/PermissionContext.tsx - FINAL CORRECTED VERSION
+// context/PermissionContext.tsx
+
 "use client";
 
 import { createContext, useContext, useMemo, ReactNode } from 'react';
 import { useAuth } from './AuthContext';
-// Import your main User type and the specific Group type if it's defined elsewhere
 import { User } from '@/types/user'; 
-import { GroupWithFullPermissions } from "@/types/groupsAndpermissions";
+// Removed GroupWithFullPermissions import as we rely on user.allowedRoutes from AuthContext now.
 
-// Define the shape of the data this context will provide
 interface PermissionContextType {
   user: User | null;
   permissions: Set<string>;
   allowedRoutes: string[];
-  isLoading: boolean;
+  // THIS IS THE FIX: Use 'isLoading' instead of 'loading' to match implementation below
+  isLoading: boolean; 
   isSuperuser: boolean;
   can: (permissionCodename: string) => boolean;
   hasAccess: (pathname: string) => boolean;
@@ -21,41 +21,52 @@ interface PermissionContextType {
 
 const PermissionContext = createContext<PermissionContextType | undefined>(undefined);
 
+/**
+ * Robust path matching helper function that handles exact matches and wildcards.
+ */
 const pathMatchesPattern = (path: string, pattern: string): boolean => {
-  if (pattern === '*') return true;
-  if (pattern.endsWith('/*')) {
-    const basePattern = pattern.slice(0, -1);
-    return path.startsWith(basePattern);
+  // 1. Exact Match (e.g., /user-profile or /Inventory/supplier)
+  if (path === pattern) {
+      return true;
   }
-  return path === pattern;
+
+  // 2. Wildcard Suffix Match (Handles patterns ending in '/*')
+  if (pattern.endsWith('/*')) {
+    const basePattern = pattern.slice(0, -2); 
+    
+    // Ensure path starts with the base pattern followed by a slash, or is exactly the base pattern.
+    const requiredStart = basePattern.endsWith('/') ? basePattern : basePattern + '/';
+    
+    return path.startsWith(requiredStart);
+  }
+  
+  // 3. Prefix Match (Handles cases where pattern is shorter than path, e.g., pattern="/Inventory" matching path="/Inventory/supplier")
+  if (path.startsWith(pattern) && path.length > pattern.length) {
+      // Ensure the path continues beyond the pattern boundary with a slash (standard URL structure)
+      if (path[pattern.length] === '/') {
+          return true;
+      }
+  }
+
+  return false;
 };
 
 export const PermissionProvider = ({ children }: { children: ReactNode }) => {
+  // Use AuthContext to get the user object which already contains 'allowedRoutes'
   const { user, loading: authLoading } = useAuth();
 
-  // Process component permissions from the user object
+  // permissions set derived from user.groups structure (kept for generality if you define permissions separately from allowedRoutes)
   const permissions = useMemo(() => {
-    // Ensure user and user.groups exist
     if (!user || !user.groups) {
       return new Set<string>();
     }
-
-    // Your User type allows `groups` to be `number[]` or `Group[]`.
-    // We must handle the case where it's just an array of numbers (IDs).
-    // In that case, we can't get permissions from it.
-    if (user.groups.length > 0 && typeof user.groups[0] === 'number') {
-      console.warn("User groups are represented by IDs, cannot extract permissions.");
-      return new Set<string>();
-    }
-
-    // Now we can safely cast and process the groups
-    const userGroups = user.groups as GroupWithFullPermissions[];
-    return new Set(userGroups.flatMap(g => g.permissions?.map(p => p.codename) || []));
+    // Assuming groups structure is now { name: string, permissions: [{ codename: string }] } as per your AuthContext fix
+    const userGroups = user.groups as any[]; // Cast to any if the exact GroupWithFullPermissions type isn't available here
+    
+    return new Set(userGroups.flatMap(g => g.permissions?.map((p: { codename: any; }) => p.codename) || []));
   }, [user]);
 
-  // Process route permissions from the user object
   const allowedRoutes = useMemo(() => {
-    // The 'allowedRoutes' array is now directly on the user object
     if (!user || !user.allowedRoutes) {
       return [];
     }
@@ -65,14 +76,17 @@ export const PermissionProvider = ({ children }: { children: ReactNode }) => {
   const isSuperuser = user?.is_superuser || false;
 
   const can = (permissionCodename: string): boolean => {
-    if (authLoading) return false; // Use the loading state from AuthContext
+    if (authLoading) return false; 
     if (isSuperuser) return true;
+    // If granular permissions are defined, check them
     return permissions.has(permissionCodename);
   };
   
   const hasAccess = (pathname: string): boolean => {
-    if (authLoading) return false; // Use the loading state from AuthContext
+    if (authLoading) return false; 
     if (isSuperuser) return true;
+    
+    // Check against routes derived from UI rules (used by middleware, but available client-side)
     return allowedRoutes.some(pattern => pathMatchesPattern(pathname, pattern));
   };
   
@@ -85,7 +99,7 @@ export const PermissionProvider = ({ children }: { children: ReactNode }) => {
     user,
     permissions,
     allowedRoutes,
-    isLoading: authLoading, // Pass through the loading state from AuthContext
+    isLoading: authLoading,
     isSuperuser,
     can,
     hasAccess,

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { API_MEDIA_URL } from "@/config/defaults";
-import { getActiveOrganization } from "@/app/(protected)/PrintData/actions";
+import { getPublicOrganization } from "@/app/(protected)/Settings/organization/actions/organization";
 
 
 interface OrganizationProps {
@@ -31,7 +31,7 @@ export function OrganizationSwitcher({ organization, isLoading }: OrganizationPr
 
       try {
         setIsFetching(true);
-        const activeOrg = await getActiveOrganization();
+        const activeOrg = await getPublicOrganization();
         if (activeOrg) {
           setLogo(activeOrg.logo || null);
           setOrganizationName(activeOrg.name || null);

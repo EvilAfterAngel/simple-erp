@@ -12,7 +12,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { useDebounce } from "use-debounce";
 import { InventoryAudit } from "./types/AuditTypes";
 import { getInventoryAudits } from "./actions/audits";
-import { usePermissions } from "@/context/PermissionContext";
+import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 
 const ITEMS_PER_PAGE = 10;
@@ -25,7 +25,7 @@ export default function InventoryAuditsPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
-  const { can, isLoading: permissionsLoading } = usePermissions();
+  const { can, user, loading } = useAuth();
 
   const fetchAudits = useCallback(async (page: number, search: string) => {
     setPageLoading(true);
@@ -51,10 +51,10 @@ export default function InventoryAuditsPage() {
   }, []);
 
   useEffect(() => {
-    if (!permissionsLoading) {
+    if (!loading) {
         fetchAudits(currentPage, debouncedSearchTerm);
     }
-  }, [currentPage, debouncedSearchTerm, fetchAudits, permissionsLoading]);
+  }, [currentPage, debouncedSearchTerm, fetchAudits, loading]);
 
   useEffect(() => {
     if (currentPage !== 1) {
@@ -116,7 +116,7 @@ export default function InventoryAuditsPage() {
     return pages;
   };
   
-  if (permissionsLoading) {
+  if (loading) {
       return (
           <div className="flex items-center justify-center h-screen">
               <Loader2 className="h-8 w-8 animate-spin" />
@@ -124,7 +124,7 @@ export default function InventoryAuditsPage() {
       );
   }
 
-  if (!can('view_inventoryaudit')) {
+  if (!can('view')) {
       return (
           <div className="w-full max-w-7xl mx-auto mt-8 text-center">
               <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">

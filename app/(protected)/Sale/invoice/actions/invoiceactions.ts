@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { numberToWords } from '@/lib/utils/formatters';
-import { getActiveOrganization } from '@/app/(protected)/PrintData/actions';
+import { fetchCompanyLogoData } from '@/app/(protected)/PrintData/actions';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/invoiceType';
 import { getCustomer } from '../../customers/actions/customers';
@@ -60,8 +60,8 @@ const createInvoiceItemSubSchema = z.object({
 export interface InvoicePrintData {
   company: {
     name: string;
-    address: string;
-    phone: string;
+    address?: string;
+    phone?: string;
     logo?: string | null;
   };
   invoice: T.Invoice;
@@ -80,10 +80,10 @@ export interface InvoicePrintData {
 
 export const prepareInvoicePrintData = async (invoiceId: number): Promise<InvoicePrintData> => {
   try {
-    const [invoiceData, itemsData, orgData] = await Promise.all([
+    const [invoiceData, itemsData, logoData] = await Promise.all([ // Changed orgData to logoData
       getInvoiceById(invoiceId),
       getInvoiceItemsByInvoice(invoiceId),
-      getActiveOrganization(),
+      fetchCompanyLogoData(),
     ]);
 
     const customerData = await getCustomer(invoiceData.customer.id);
@@ -100,12 +100,12 @@ export const prepareInvoicePrintData = async (invoiceId: number): Promise<Invoic
       paymentMethod = 'Partial';
     }
 
-    // Handle null orgData - provide default values
-    const companyData = orgData ? {
-      name: orgData.name,
-      address: orgData.address,
-      phone: orgData.phone,
-      logo: orgData.logo !== undefined ? orgData.logo : null,
+    // Handle null logoData - provide default values
+    const companyData = logoData ? {
+      name: logoData.companyName,
+      address: '', // This is no longer available in fetchCompanyLogoData
+      phone: '',   // This is no longer available in fetchCompanyLogoData
+      logo: logoData.logoUrl,
     } : {
       name: 'Company Name',
       address: 'Company Address',

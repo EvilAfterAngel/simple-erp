@@ -1,55 +1,45 @@
-// AppSidebar.tsx
-
 'use client';
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { usePathname } from 'next/navigation';
 import { NavMain } from "@/components/nav-main";
 import { NavUser } from "@/components/nav-user";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarRail } from "@/components/ui/sidebar";
 import { Skeleton } from "./ui/skeleton";
 import { OrganizationSwitcher } from "./OrganizationSwitcher";
-import { getActiveOrganization } from "@/app/(protected)/PrintData/actions";
-import { usePermissions } from "@/context/PermissionContext";
-import { FULL_NAV_ITEMS, NavItem, DepartmentName } from "@/lib/nav-config";
 
-// Helper function to determine access based on department
-const filterNavItems = (
+// REFACTOR: Import useAuth instead of usePermissions
+import { useAuth } from "@/context/AuthContext";
+import { FULL_NAV_ITEMS, NavItem } from "@/lib/nav-config";
+import { getPublicOrganization } from "@/app/(protected)/Settings/organization/actions/organization";
+
+// --- HELPER FUNCTION: This logic is good, but we will create the 'hasAccess' function it needs below ---
+const filterNavItemsByRouteAccess = (
   items: NavItem[],
-  userDepartment: string | undefined,
-  pathname: string,
-  can: (permission: string) => boolean
+  hasAccess: (url: string) => boolean,
+  pathname: string
 ): NavItem[] => {
-  if (!userDepartment) return [];
-
-  const isAdmin = userDepartment === 'Administrator';
-
   return items
-    .map((item): NavItem | null => { // Explicitly type the return of map
-      const isAuthorizedByDept = isAdmin || item.departments.includes('*') || item.departments.includes(userDepartment as DepartmentName);
-      const isAuthorizedByPerm = !item.permission || can(item.permission);
+    .map((item): NavItem | null => {
+      let visibleSubItems: NavItem['items'] = undefined;
+      if (item.items) {
+        visibleSubItems = item.items
+          .filter(subItem => hasAccess(subItem.url))
+          .map(subItem => ({
+            ...subItem,
+            isActive: pathname.startsWith(subItem.url),
+          }));
+      }
 
-      if (isAuthorizedByDept && isAuthorizedByPerm) {
-        let filteredSubItems: NavItem['items'] = undefined;
-        if (item.items) {
-          filteredSubItems = item.items
-            .filter(subItem => !subItem.permission || can(subItem.permission))
-            .map(subItem => ({
-              ...subItem,
-              isActive: pathname.startsWith(subItem.url),
-            }));
-        }
+      const isDirectLinkAccessible = hasAccess(item.url);
+      const isCategoryWithVisibleChildren = (item.items && visibleSubItems && visibleSubItems.length > 0);
 
-        if (item.items && (!filteredSubItems || filteredSubItems.length === 0)) {
-          return null;
-        }
-
-        const isActive = pathname === item.url || (filteredSubItems && filteredSubItems.some(sub => sub.isActive));
-
+      if (isDirectLinkAccessible || isCategoryWithVisibleChildren) {
+        const isActive = pathname === item.url || (visibleSubItems && visibleSubItems.some(sub => sub.isActive));
         return {
           ...item,
           isActive: !!isActive,
-          items: filteredSubItems,
+          items: visibleSubItems,
         };
       }
       return null;
@@ -57,19 +47,40 @@ const filterNavItems = (
     .filter((item): item is NavItem => item !== null);
 };
 
-
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const { user, isLoading: permissionsLoading, isSuperuser, can } = usePermissions();
+  // REFACTOR: Use the useAuth hook to get user data and loading state.
+  const { user, loading: authLoading } = useAuth();
+  
   const pathname = usePathname();
-
   const [organization, setOrganization] = useState<any>(null);
   const [orgLoading, setOrgLoading] = useState(true);
+
+  // REFACTOR: Derive necessary values directly from the user object.
+  const isSuperuser = user?.is_superuser || false;
+  const allowedRoutes = user?.allowedRoutes || [];
+
+  // REFACTOR: Recreate the `hasAccess` logic here. This ensures client-side UI
+  // filtering uses the SAME logic as the server-side middleware for consistency.
+  const hasAccess = useCallback((path: string): boolean => {
+    // Superusers always have access.
+    if (isSuperuser) return true;
+    
+    // Check against the user's specific route patterns.
+    for (const pattern of allowedRoutes) {
+      // Create a regex to handle dynamic routes like /path/[id]
+      const regex = new RegExp('^' + pattern.replace(/\[.*?\]/g, '[^/]+') + '$');
+      if (regex.test(path)) {
+        return true;
+      }
+    }
+    return false;
+  }, [isSuperuser, allowedRoutes]); // This function updates if the user or their permissions change.
 
   useEffect(() => {
     const fetchOrganization = async () => {
         setOrgLoading(true);
         try {
-            const activeOrg = await getActiveOrganization();
+            const activeOrg = await getPublicOrganization();
             setOrganization(activeOrg);
         } catch (error) {
             console.error("Failed to fetch active organization:", error);
@@ -80,21 +91,25 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     fetchOrganization();
   }, []);
   
-  const isLoading = permissionsLoading || orgLoading;
+  // REFACTOR: Combine the auth loading state with the organization loading state.
+  const isLoading = authLoading || orgLoading;
 
-  const userDepartmentName = user?.department?.department_name;
-  
   const filteredNavItems = useMemo(() => {
-    // Superusers see everything
     if (isSuperuser) {
+        // Simple logic for superuser: show everything.
         return FULL_NAV_ITEMS.map(item => ({
             ...item,
             isActive: pathname === item.url || (item.items && item.items.some(sub => pathname.startsWith(sub.url))),
-        })) as NavItem[]; // <-- Fix: Assert the resulting array type
+            items: item.items?.map(subItem => ({
+                ...subItem,
+                isActive: pathname.startsWith(subItem.url),
+            }))
+        }));
     }
     
-    return filterNavItems(FULL_NAV_ITEMS, userDepartmentName, pathname, can);
-  }, [userDepartmentName, isSuperuser, pathname, can]);
+    // For regular users, filter based on their allowed routes using our new `hasAccess` function.
+    return filterNavItemsByRouteAccess(FULL_NAV_ITEMS, hasAccess, pathname);
+  }, [isSuperuser, pathname, hasAccess]); // REFACTOR: `hasAccess` is now a dependency.
 
   return (
     <Sidebar
@@ -115,7 +130,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
              <Skeleton className="h-8 w-full rounded-md" />
           </div>
         ) : (
-          <NavMain items={filteredNavItems} /> // <-- Pass the filtered items
+          <NavMain items={filteredNavItems} />
         )}
       </SidebarContent>
 

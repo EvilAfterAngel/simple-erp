@@ -4,8 +4,31 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, ArrowLeft, Home } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation"; // 1. Import useRouter
+import { useEffect, useState } from "react";
 
 export default function UnauthorizedPage() {
+  const router = useRouter(); // 2. Get the router instance
+  const [canGoBack, setCanGoBack] = useState(false);
+
+  // 3. Check if there's a history to go back to after the component mounts
+  useEffect(() => {
+    // window.history.length > 2 is a good way to check if the user
+    // has navigated within the site before landing here.
+    if (window.history.length > 2) {
+      setCanGoBack(true);
+    }
+  }, []);
+
+  // 4. Create a handler that intelligently decides where to go
+  const handleGoBack = () => {
+    if (canGoBack) {
+      router.back(); // Go to the previous page in history
+    } else {
+      router.push('/'); // Fallback to the homepage if no history exists
+    }
+  };
+
   return (
     <div className="w-full max-w-7xl mx-auto mt-8 bg-muted/50 text-foreground">
       <div className="w-full max-w-2xl mx-auto">
@@ -34,12 +57,12 @@ export default function UnauthorizedPage() {
           </CardContent>
 
           <CardFooter className="flex justify-center gap-4 py-6">
-            <Button asChild variant="outline">
-              <Link href="/" className="flex items-center gap-2">
-                <ArrowLeft className="h-4 w-4" />
-                Go Back
-              </Link>
+            {/* 5. Update the "Go Back" button to use the new handler */}
+            <Button onClick={handleGoBack} variant="outline" className="flex items-center gap-2">
+              <ArrowLeft className="h-4 w-4" />
+              Go Back
             </Button>
+            
             <Button asChild>
               <Link href="/" className="flex items-center gap-2">
                 <Home className="h-4 w-4" />

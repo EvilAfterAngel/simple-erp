@@ -93,7 +93,7 @@ export default function PaymentReceipts() {
   const handlePageClick = (page: number) => setCurrentPage(page);
 
   const handleReceiptClick = (id: number) => {
-    router.push(`/Sale/invoice-receipts/payment-receipts/${id}`);
+    router.push(`/Sale/invoice-receipts/${id}`);
   };
 
   const getCustomerName = (customerData: string | MinimalCustomer) => {

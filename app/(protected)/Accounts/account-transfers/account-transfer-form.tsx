@@ -5,8 +5,8 @@ import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { toast, Toaster } from "sonner";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { createAccountTransfer, getBankAccounts, getCashAccounts, getCentralCashes, getMFSAccounts, getPettyCashAccounts } from "./actions/AllAccounts";
 import { CreateAccountTransferPayload, ValidAccountType } from "./types/AllAccounts.types";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Branch } from "../../Settings/branch/types/branchtypes";
 import { User } from "../../Settings/users/types/UserTypes";
+import Link from "next/link";
 
 interface FormAccount {
     value: string;
@@ -57,7 +58,10 @@ const formSchema = z.object({
 
 interface AccountTransferFormProps {
     branches: Branch[];
-    userData: User | null;
+    userData: {
+        id: number;
+        branch?: number | { id: number; name: string } | null;
+    } | null;
 }
 
 export function AccountTransferForm({ branches, userData }: AccountTransferFormProps) {
@@ -212,7 +216,7 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                     account_type: 'Central Cash' as const,
                     account_name: details.name
                 };
-            case 'Cash':
+          case 'Cash':
                 return {
                     account_type: 'Cash' as const
                 };
@@ -221,7 +225,6 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                     account_type: 'Petty Cash' as const
                 };
             default:
-                // TypeScript will ensure we've handled all cases
                 const exhaustiveCheck: never = type;
                 throw new Error(`Unhandled account type: ${exhaustiveCheck}`);
         }
@@ -292,6 +295,17 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
     };
     
     return (
+        <div className="w-full max-w-4xl mx-auto mt-8 space-y-6">
+            <Toaster />
+
+            <div className="flex items-center justify-between">
+                <Button variant="outline" size="sm" asChild className="mb-4">
+                    {/* NOTE: This implementation uses a static Link to navigate back to /Sale */}
+                    <Link href="/Accounts">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
+                    </Link>
+                </Button>
+            </div>
         <Card>
             <CardHeader>
                 <CardTitle>Create Account Transfer</CardTitle>
@@ -531,5 +545,6 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                 </Form>
             </CardContent>
         </Card>
+    </div>
     );
 }

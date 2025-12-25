@@ -163,7 +163,7 @@ const getValidAccessToken = async (): Promise<string | null> => {
 const getUser = async (): Promise<User | null> => {
   const accessToken = await getValidAccessToken();
   if (!accessToken) return null;
-  const res = await fetch(`${API_BASE_URL}/auth/me/`, {
+  const res = await fetch(`${API_BASE_URL}auth/me/`, {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -176,7 +176,7 @@ const getUser = async (): Promise<User | null> => {
   return res.json();
 };
 
-const getUIRulesForUser = async (): Promise<string[]> => {
+const getUIRules = async (): Promise<any[]> => { 
   const accessToken = await getValidAccessToken();
   if (!accessToken) {
     return [];
@@ -185,9 +185,7 @@ const getUIRulesForUser = async (): Promise<string[]> => {
   try {
     const res = await fetch(`${API_BASE_URL}/ui/ui-rules/`, {
       method: 'GET',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
+      headers: { Authorization: `Bearer ${accessToken}` },
       cache: 'no-store',
     });
 
@@ -197,14 +195,8 @@ const getUIRulesForUser = async (): Promise<string[]> => {
     }
 
     const data = await res.json();
-    const rules: { route_patterns: string[] }[] = data.results;
-
-    if (!rules || !Array.isArray(rules)) {
-      console.warn('UI rules response is not in the expected format.');
-      return [];
-    }
-    const allRoutePatterns = rules.flatMap(rule => rule.route_patterns);
-    return [...new Set(allRoutePatterns)];
+    // Simply return the array of rule objects. The context will do the filtering.
+    return data.results || []; 
 
   } catch (error) {
     console.error('Error while fetching UI rules:', error);
@@ -223,5 +215,5 @@ export {
   isTokenExpired,
   getValidAccessToken,
   getUser,
-  getUIRulesForUser,
+  getUIRules,
 };

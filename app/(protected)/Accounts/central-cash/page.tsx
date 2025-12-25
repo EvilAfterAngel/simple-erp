@@ -6,10 +6,12 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import BreadCrumb from "@/components/BreadCrumb";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Button } from "@/components/ui/button";
-import { Coins, Landmark, ArrowUpCircle } from 'lucide-react';
+import { Coins, Landmark, ArrowUpCircle, ArrowLeft } from 'lucide-react';
 import CCList from './cclist/cclist';
 import WithdrawalsList from './ccwithdrawal/centralcashwithdrawals';
 import DepositsList from './ccdeposit/centralcashdeposits';
+import { Toaster } from '@/components/ui/sonner';
+import Link from 'next/link';
 
 
 type BankPagesType = "list of central cash" | "central cash deposit" | "central cash withdrawal";
@@ -77,7 +79,17 @@ function PageSwitcher({ activePage, setActivePage }: PageSwitcherProps) {
     }
 
     return (
-        <div className="w-full max-w-7xl mx-auto mt-8 bg-background text-foreground">
+        <div className="w-full max-w-7xl mx-auto mt-8 text-foreground">
+            <Toaster />
+
+            <div className="flex items-center justify-between">
+                <Button variant="outline" size="sm" asChild className="mb-4">
+                    {/* NOTE: This implementation uses a static Link to navigate back to /Sale */}
+                    <Link href="/Accounts">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
+                    </Link>
+                </Button>
+            </div>
             <div className="px-6">
                 <div className="flex space-x-2 justify-start">
                     <PageButton

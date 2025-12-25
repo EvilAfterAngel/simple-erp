@@ -21,7 +21,7 @@ import {
 } from './actions/LeaveandHolidayApprovalActions';
 import { ApprovalRequest, ApprovalStatistics } from './types/LeaveandHolidayApprovalTypes';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { usePermissions } from '@/context/PermissionContext';
+import { useAuth } from '@/context/AuthContext';
 
 type RequestType = 'Leave' | 'Holiday';
 type Status = 'Pending' | 'Approved' | 'Rejected';
@@ -33,7 +33,7 @@ export default function LeaveandHolidayApproval() {
   const [statistics, setStatistics] = useState<ApprovalStatistics | null>(null);
   const [loading, setLoading] = useState(true);
   const [submittingId, setSubmittingId] = useState<number | null>(null);
-  const { can, isLoading: permissionsLoading } = usePermissions();
+  const { can, loading: authLoading } = useAuth();
   const currentPage = 1;
 
   const loadRequests = useCallback(async (reqType: RequestType, status: Status, page: number) => {
@@ -48,10 +48,10 @@ export default function LeaveandHolidayApproval() {
       } else {
         response = await fetchHolidayRequests(status, page);
         // Normalize data
-        const normalizedResults = response.results.map(r => ({ 
-            ...r, 
-            request_type: 'Holiday' as const,
-            employee_email: r.user_email // Normalize user_email to employee_email
+        const normalizedResults = response.results.map(r => ({
+          ...r,
+          request_type: 'Holiday' as const,
+          employee_email: r.user_email // Normalize user_email to employee_email
         }));
         setRequests(normalizedResults);
       }
@@ -73,23 +73,25 @@ export default function LeaveandHolidayApproval() {
   }, []);
 
   useEffect(() => {
-    if (!permissionsLoading) {
-        loadRequests(activeRequestType, activeStatus, currentPage);
+    if (!authLoading) {
+      loadRequests(activeRequestType, activeStatus, currentPage);
     }
-  }, [activeRequestType, activeStatus, currentPage, loadRequests, permissionsLoading]);
+  }, [activeRequestType, activeStatus, currentPage, loadRequests, authLoading]);
 
   useEffect(() => {
-    if (!permissionsLoading) {
-        loadStatistics();
+    if (!authLoading) {
+      loadStatistics();
     }
-  }, [loadStatistics, permissionsLoading]);
+  }, [loadStatistics, authLoading]);
 
 
   const handleSetStatus = async (id: number, type: RequestType, action: 'approve' | 'reject') => {
-    const requiredPermission = type === 'Leave' ? `${action}_leaverequest` : `${action}_holidayrequest`;
+    const requiredPermission = `${action}_${type.toLowerCase()}request`; // e.g., "approve_leaverequest"
+
+    // `can('approve_leaverequest')` will return true for Admins/Managers because it starts with "approve".
     if (!can(requiredPermission)) {
-        toast.error(`You don't have permission to ${action} ${type.toLowerCase()} requests.`);
-        return;
+      toast.error(`You don't have permission to ${action} ${type.toLowerCase()} requests.`);
+      return;
     }
 
     setSubmittingId(id);
@@ -116,30 +118,30 @@ export default function LeaveandHolidayApproval() {
     if (!dateString) return "N/A";
     return new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
   };
-  
-  if (permissionsLoading) {
+
+  if (authLoading) {
     return (
-        <div className="flex items-center justify-center h-screen">
-            <Loader2 className="h-8 w-8 animate-spin" />
-        </div>
+      <div className="flex items-center justify-center h-screen">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
     );
   }
 
-  if (!can('view_leaveandholidayapproval')) {
-      return (
-          <div className="w-full max-w-7xl mx-auto mt-8 text-center">
-              <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
-                  <div className="flex flex-col items-center gap-4">
-                      <ShieldX className="h-12 w-12 text-red-600" />
-                      <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
-                      <p className="text-red-600">You do not have permission to view leave and holiday approvals.</p>
-                      <Link href="/HR/dashboard">
-                          <Button variant="outline">Go to HR Dashboard</Button>
-                      </Link>
-                  </div>
-              </Card>
+  if (!can('view')) {
+    return (
+      <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+        <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+          <div className="flex flex-col items-center gap-4">
+            <ShieldX className="h-12 w-12 text-red-600" />
+            <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+            <p className="text-red-600">You do not have permission to view leave and holiday approvals.</p>
+            <Link href="/HR/dashboard">
+              <Button variant="outline">Go to HR Dashboard</Button>
+            </Link>
           </div>
-      );
+        </Card>
+      </div>
+    );
   }
 
   return (
@@ -165,11 +167,11 @@ export default function LeaveandHolidayApproval() {
 
       <Tabs defaultValue="Leave" onValueChange={(value) => setActiveRequestType(value as RequestType)}>
         <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="Leave">Leave Requests</TabsTrigger>
-            <TabsTrigger value="Holiday">Holiday Requests</TabsTrigger>
+          <TabsTrigger value="Leave">Leave Requests</TabsTrigger>
+          <TabsTrigger value="Holiday">Holiday Requests</TabsTrigger>
         </TabsList>
       </Tabs>
-      
+
       {/* Requests Table with Status Tabs */}
       <Tabs value={activeStatus} onValueChange={(value) => setActiveStatus(value as Status)}>
         <TabsList className="grid w-full grid-cols-3">
@@ -177,81 +179,81 @@ export default function LeaveandHolidayApproval() {
           <TabsTrigger value="Approved">Approved</TabsTrigger>
           <TabsTrigger value="Rejected">Rejected</TabsTrigger>
         </TabsList>
-        
+
         <TabsContent value={activeStatus} className="mt-4">
-            <Card>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Employee</TableHead>
-                      <TableHead>Type / Name</TableHead>
-                      <TableHead>Dates</TableHead>
-                      <TableHead>Reason / Description</TableHead>
-                      <TableHead className="text-right">Actions / Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {loading ? (
-                      <TableRow><TableCell colSpan={5} className="text-center py-8">Loading requests...</TableCell></TableRow>
-                    ) : requests.length === 0 ? (
-                      <TableRow><TableCell colSpan={5} className="text-center py-8">No {activeStatus.toLowerCase()} {activeRequestType.toLowerCase()} requests found.</TableCell></TableRow>
-                    ) : (
-                      requests.map(request => (
-                        <TableRow key={`${request.request_type}-${request.id}`}>
-                          <TableCell className="font-medium">
-                            <div className="flex items-center gap-2"><User className="h-4 w-4" />{request.employee_email}</div>
-                          </TableCell>
-                          <TableCell>
-                            {request.request_type === 'Leave' ? (
-                              <Badge variant="outline">{request.leave_type}</Badge>
-                            ) : (
-                              <div className="font-semibold">{request.name}</div>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {formatDate(request.start_date)} - {formatDate(request.end_date)}
-                            <div className="text-xs text-muted-foreground">{request.duration} day(s)</div>
-                          </TableCell>
-                          <TableCell>
-                            <TooltipProvider>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <p className="truncate max-w-xs cursor-pointer flex items-center gap-1">
-                                    <MessageSquare className="h-4 w-4" />
-                                    {request.request_type === 'Leave' ? request.reason : request.description}
-                                  </p>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  <p className="max-w-md">{request.request_type === 'Leave' ? request.reason : request.description}</p>
-                                </TooltipContent>
-                              </Tooltip>
-                            </TooltipProvider>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {activeStatus === 'Pending' ? (
-                              <div className="flex justify-end gap-2">
-                                {can(request.request_type === 'Leave' ? 'reject_leaverequest' : 'reject_holidayrequest') && (
-                                    <Button variant="outline" size="sm" onClick={() => handleSetStatus(request.id, request.request_type, 'reject')} disabled={submittingId === request.id}><ThumbsDown className="mr-2 h-4 w-4" /> Reject</Button>
-                                )}
-                                {can(request.request_type === 'Leave' ? 'approve_leaverequest' : 'approve_holidayrequest') && (
-                                    <Button size="sm" onClick={() => handleSetStatus(request.id, request.request_type, 'approve')} disabled={submittingId === request.id}><ThumbsUp className="mr-2 h-4 w-4" /> Approve</Button>
-                                )}
-                              </div>
-                            ) : activeStatus === 'Approved' ? (
-                                <div className="flex items-center justify-end gap-2 text-green-600"><CheckCircle className="h-4 w-4" /><span>Approved by {request.approved_by_email}</span></div>
-                            ) : (
-                                <div className="flex items-center justify-end gap-2 text-red-600"><XCircle className="h-4 w-4" /><span>Rejected by {request.approved_by_email}</span></div>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </TabsContent>
+          <Card>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Employee</TableHead>
+                    <TableHead>Type / Name</TableHead>
+                    <TableHead>Dates</TableHead>
+                    <TableHead>Reason / Description</TableHead>
+                    <TableHead className="text-right">Actions / Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loading ? (
+                    <TableRow><TableCell colSpan={5} className="text-center py-8">Loading requests...</TableCell></TableRow>
+                  ) : requests.length === 0 ? (
+                    <TableRow><TableCell colSpan={5} className="text-center py-8">No {activeStatus.toLowerCase()} {activeRequestType.toLowerCase()} requests found.</TableCell></TableRow>
+                  ) : (
+                    requests.map(request => (
+                      <TableRow key={`${request.request_type}-${request.id}`}>
+                        <TableCell className="font-medium">
+                          <div className="flex items-center gap-2"><User className="h-4 w-4" />{request.employee_email}</div>
+                        </TableCell>
+                        <TableCell>
+                          {request.request_type === 'Leave' ? (
+                            <Badge variant="outline">{request.leave_type}</Badge>
+                          ) : (
+                            <div className="font-semibold">{request.name}</div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {formatDate(request.start_date)} - {formatDate(request.end_date)}
+                          <div className="text-xs text-muted-foreground">{request.duration} day(s)</div>
+                        </TableCell>
+                        <TableCell>
+                          <TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <p className="truncate max-w-xs cursor-pointer flex items-center gap-1">
+                                  <MessageSquare className="h-4 w-4" />
+                                  {request.request_type === 'Leave' ? request.reason : request.description}
+                                </p>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p className="max-w-md">{request.request_type === 'Leave' ? request.reason : request.description}</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {activeStatus === 'Pending' ? (
+                            <div className="flex justify-end gap-2">
+                              {can(request.request_type === 'Leave' ? 'reject_leaverequest' : 'reject_holidayrequest') && (
+                                <Button variant="outline" size="sm" onClick={() => handleSetStatus(request.id, request.request_type, 'reject')} disabled={submittingId === request.id}><ThumbsDown className="mr-2 h-4 w-4" /> Reject</Button>
+                              )}
+                              {can(request.request_type === 'Leave' ? 'approve_leaverequest' : 'approve_holidayrequest') && (
+                                <Button size="sm" onClick={() => handleSetStatus(request.id, request.request_type, 'approve')} disabled={submittingId === request.id}><ThumbsUp className="mr-2 h-4 w-4" /> Approve</Button>
+                              )}
+                            </div>
+                          ) : activeStatus === 'Approved' ? (
+                            <div className="flex items-center justify-end gap-2 text-green-600"><CheckCircle className="h-4 w-4" /><span>Approved by {request.approved_by_email}</span></div>
+                          ) : (
+                            <div className="flex items-center justify-end gap-2 text-red-600"><XCircle className="h-4 w-4" /><span>Rejected by {request.approved_by_email}</span></div>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
     </div>
   );

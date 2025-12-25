@@ -131,10 +131,6 @@ export default function StockList() {
     const handlePageClick = (page: number) => {
         updatePageInUrl(page);
     };
-
-    const handleStockTransferClick = () => {
-        router.push('/Inventory/StockTransfer/create');
-    };
     
     const generatePageNumbers = () => {
         const pages = [];
@@ -174,7 +170,6 @@ export default function StockList() {
                         View and manage current stock levels across warehouses.
                     </p>
                 </div>
-                <Button onClick={handleStockTransferClick}>Create Stock Transfer</Button>
             </div>
 
             <Card className="bg-card text-card-foreground shadow-sm">

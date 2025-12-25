@@ -1,4 +1,4 @@
-// context/AuthContext.tsx - FINAL CORRECTED VERSION
+// context/AuthContext.tsx
 
 'use client';
 
@@ -8,11 +8,17 @@ import {
   login as authLogin,
   logout as authLogout,
   getUser,
-  getUIRulesForUser,
+  getUIRules,
   verifyRefreshToken,
   refreshAccessToken,
 } from '@/lib/auth';
 import { User } from '@/types/user';
+
+interface UiRule {
+  group_name: string;
+  department_name: string;
+  route_patterns: string[];
+}
 
 interface AuthContextProps {
   user: User | null;
@@ -21,6 +27,7 @@ interface AuthContextProps {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   verifyAndRefreshToken: () => Promise<boolean>;
+  can: (permission: string) => boolean;
 }
 
 const AuthContext = createContext<AuthContextProps | undefined>(undefined);
@@ -66,19 +73,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const loadUserFromCookies = useCallback(async () => {
     setLoading(true);
     try {
-      const [userData, uiRoutes] = await Promise.all([
+      const [userData, allRules] = await Promise.all([
         getUser(),
-        getUIRulesForUser()
+        getUIRules()
       ]);
 
-      if (userData) {
-        // Data Normalization (ensuring arrays are present if missing)
+      if (userData && allRules) {
+        const userDepartment = userData.department?.department_name;
+        
+        // FIXED: Safely access the group name
+        const firstGroup = userData.groups?.[0];
+        const userGroup = (typeof firstGroup === 'object' && firstGroup !== null) ? firstGroup.name : undefined;
+
+        const matchingRule = allRules.find(
+          (rule: UiRule) => rule.department_name === userDepartment && rule.group_name === userGroup
+        );
+
         const adaptedUser: User = {
           ...userData,
-          id: userData.id, 
-          // FIX: Ensure groups is always an array to match the User type flexibility
-          groups: userData.groups || [], 
-          allowedRoutes: uiRoutes,
+          allowedRoutes: matchingRule ? matchingRule.route_patterns : [],
         };
 
         setUser(adaptedUser);
@@ -103,23 +116,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const login = async (email: string, password: string) => {
     setLoading(true);
     try {
-      const response = await authLogin(email, password);
-      if (response.user) {
-        const uiRoutes = await getUIRulesForUser();
-
-        // Data Normalization
-        const adaptedUser: User = {
-          ...response.user,
-          id: response.user.id,
-          groups: response.user.groups || [], // FIX: Normalize groups here too
-          allowedRoutes: uiRoutes,
-        };
-        setUser(adaptedUser);
-        setIsAuthenticated(true);
-      }
-
+      await authLogin(email, password);
+      await loadUserFromCookies();
       router.push('/');
-    } catch (error) { // FIX: Corrected catch block syntax
+    } catch (error) {
       console.error('Login failed:', error);
       throw new Error('Login failed. Please check your credentials.');
     } finally {
@@ -127,9 +127,33 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const can = useCallback((permission: string): boolean => {
+    if (loading) return false;
+    if (user?.is_superuser) return true;
+
+    // FIXED: Safely access the group name
+    const firstGroup = user?.groups?.[0];
+    const groupName = (typeof firstGroup === 'object' && firstGroup !== null) ? firstGroup.name : undefined;
+
+    const roles = {
+        Admin: ['view', 'add', 'change', 'delete', 'approve', 'reject', 'review'],
+        Manager: ['view', 'add', 'change', 'delete', 'approve', 'reject', 'review'],
+        User: ['view', 'add'],
+    };
+
+    // Get the allowed actions for the user's group, or default to an empty array
+    const allowedActions = roles[groupName as keyof typeof roles] || [];
+    
+    // Check if the permission string STARTS WITH any of the allowed actions.
+    // This makes it very flexible. `can('approve_leaverequest')` will match 'approve'.
+    // `can('view')` will match 'view'.
+    return allowedActions.some(action => permission.startsWith(action));
+
+}, [user, loading]);
+
   return (
     <AuthContext.Provider
-      value={{ user, isAuthenticated, loading, login, logout, verifyAndRefreshToken }}
+      value={{ user, isAuthenticated, loading, login, logout, verifyAndRefreshToken, can }}
     >
       {children}
     </AuthContext.Provider>

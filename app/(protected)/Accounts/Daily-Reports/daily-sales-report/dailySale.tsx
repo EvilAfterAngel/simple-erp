@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { addDays, format } from 'date-fns';
-import { Calendar as CalendarIcon, Loader2, Printer } from 'lucide-react';
+import { ArrowLeft, Calendar as CalendarIcon, Loader2, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,6 +15,7 @@ import { getPublicOrganization } from '@/app/(protected)/Settings/organization/a
 import { useAuth } from '@/context/AuthContext';
 import PrintDailySalesReport from './PrintDailySalesReport';
 import { getDailySalesReport } from '../actions/ReportActions';
+import Link from 'next/link';
 
 export default function DailySalesReportPage() {
   const { user } = useAuth();
@@ -132,6 +133,14 @@ export default function DailySalesReportPage() {
         />
       )}
       <div className="max-w-6xl mx-auto no-print">
+        <div className="flex items-center justify-between">
+                <Button variant="outline" size="sm" asChild className="mb-4">
+                    {/* NOTE: This implementation uses a static Link to navigate back to /Sale */}
+                    <Link href="/Accounts/daily-reports">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
+                    </Link>
+                </Button>
+            </div>
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-4">
           <div>

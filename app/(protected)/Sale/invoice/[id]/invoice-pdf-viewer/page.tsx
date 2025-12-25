@@ -2,7 +2,7 @@
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { getHydratedInvoiceForPrint } from '../../actions/invoiceactions';
-import { fetchLogoData } from '@/app/(protected)/PrintData/actions';
+import { fetchCompanyLogoData } from '@/app/(protected)/PrintData/actions'; // Changed import
 import InvoicePdfViewerClient from './invoice-pdf-viewer-client';
 
 interface InvoicePdfViewerPageProps {
@@ -43,7 +43,7 @@ export default async function InvoicePdfViewerPage({ params }: InvoicePdfViewerP
 
   const [invoice, logoData] = await Promise.all([
     getHydratedInvoiceForPrint(invoiceId),
-    fetchLogoData(),
+    fetchCompanyLogoData(), // Changed function call
   ]);
 
   if (!invoice) {

@@ -10,13 +10,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Loader2, Search, ArrowLeft, Send, XCircle, CheckCircle, Trash2, Edit, Replace, PlusCircle } from 'lucide-react'; // <-- ADDED PlusCircle
+import { Loader2, Search, ArrowLeft, Send, XCircle, CheckCircle, Trash2, Edit, Replace, PlusCircle } from 'lucide-react';
+import { toast } from 'sonner';
 import { amendInvoice, createExchange, searchInvoicesForExchange, getInvoiceForExchange, searchProductsForExchange } from '../actions/actions';
 import { Invoice, InvoiceForExchange, InvoiceItem, Product, CreateExchangePayload, AmendPayload } from '../types/types';
-import { toast } from 'sonner';
 import { formatCurrency } from '@/lib/utils/utils';
+import { useAuth } from "@/context/AuthContext"; // <<< UPDATED IMPORT
 
-// Define extended type for editable items with tempId
 interface EditableInvoiceItem extends Partial<InvoiceItem> {
   tempId: number;
 }
@@ -30,6 +30,12 @@ export default function ModifyOrderPage() {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isLoadingInvoice, setIsLoadingInvoice] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  // --- PERMISSIONS START: Using useAuth hook ---
+  const { can, loading: authLoading } = useAuth();
+  // Assuming 'change' permission covers both amending and the managerial side of exchange/return processing
+  const canAmend = can('change'); 
+  // --- PERMISSIONS END ---
 
   const handleSearch = async () => {
     if (!searchTerm.trim()) return;
@@ -65,6 +71,10 @@ export default function ModifyOrderPage() {
     setSelectedInvoice(null);
     setError(null);
   };
+
+  if (authLoading) {
+    return <div className="flex justify-center items-center h-screen"><Loader2 className="h-10 w-10 animate-spin" /></div>;
+  }
 
   return (
     <div className="container mx-auto py-6 space-y-6">
@@ -126,7 +136,7 @@ export default function ModifyOrderPage() {
           ) : (
             <>
               <Button variant="outline" onClick={resetPage} className="mb-4">Back to Search</Button>
-              {selectedInvoice.is_amendable ? (
+              {(selectedInvoice.is_amendable && canAmend) ? (
                 <AmendOrderComponent key={selectedInvoice.id} invoice={selectedInvoice} />
               ) : (
                 <CreateExchangeComponent key={selectedInvoice.id} invoice={selectedInvoice} />
@@ -144,7 +154,6 @@ export default function ModifyOrderPage() {
 // ============================================================================
 function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
   const router = useRouter();
-  // State for items: use a unique temp ID for new items
   const [editableItems, setEditableItems] = useState<EditableInvoiceItem[]>(
     invoice.items.map(item => ({...item, tempId: item.id }))
   );
@@ -152,11 +161,15 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // State for the product search modal
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [productSearchTerm, setProductSearchTerm] = useState('');
   const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
   const [isSearchingProducts, setIsSearchingProducts] = useState(false);
+
+  // --- PERMISSIONS START ---
+  const { can } = useAuth();
+  const canEditItem = can('change'); // Check permission to edit/amend
+  // --- PERMISSIONS END ---
 
   const handleItemChange = (tempId: number, field: 'quantity' | 'discount', value: string | number) => {
     setEditableItems(currentItems =>
@@ -169,7 +182,6 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
   const handleDeleteItem = (tempId: number) => {
     const itemToDelete = editableItems.find(item => item.tempId === tempId);
     setEditableItems(currentItems => currentItems.filter(item => item.tempId !== tempId));
-    // If the item had a real ID (it wasn't a newly added one), add it to the delete list
     if (itemToDelete && itemToDelete.id) {
       setDeletedItemIds(ids => [...ids, itemToDelete.id!]);
     }
@@ -193,11 +205,11 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
   };
 
   const handleAddNewItem = (product: Product) => {
-    const newTempId = Date.now(); // Use timestamp as temp ID
+    const newTempId = Date.now(); 
 
     const newItem: EditableInvoiceItem = {
       tempId: newTempId,
-      id: undefined, // No real ID yet
+      id: undefined, 
       product: product,
       quantity: 1,
       discount: "0.00",
@@ -210,10 +222,14 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
   };
 
   const handleAmendSubmit = async () => {
+    if (!canEditItem) {
+        toast.error("Permission Denied", { description: "You do not have permission to amend orders." });
+        return;
+    }
+    
     setIsSubmitting(true);
     setError(null);
 
-    // Validate items
     for (const item of editableItems) {
       if (!item.product) {
         setError("All items must have a product selected.");
@@ -229,7 +245,7 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
 
     const payload: AmendPayload = {
       items: editableItems.map(item => ({
-        id: item.id, // Will be undefined for new items
+        id: item.id,
         product_id: item.product!.id,
         quantity: Number(item.quantity) || 1,
         discount: String(item.discount) || "0.00",
@@ -279,6 +295,7 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
                     value={item.quantity} 
                     onChange={(e) => handleItemChange(item.tempId, 'quantity', Number(e.target.value))} 
                     min={1}
+                    disabled={!canEditItem} // Disable input if user lacks 'change' permission
                   />
                 </TableCell>
                 <TableCell>
@@ -287,30 +304,34 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
                     value={item.discount} 
                     onChange={(e) => handleItemChange(item.tempId, 'discount', e.target.value)} 
                     placeholder="0.00"
+                    disabled={!canEditItem} // Disable input if user lacks 'change' permission
                   />
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button variant="destructive" size="icon" onClick={() => handleDeleteItem(item.tempId)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  {canEditItem && (
+                    <Button variant="destructive" size="icon" onClick={() => handleDeleteItem(item.tempId)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
         <div className="flex justify-between items-center mt-4">
-          <Button variant="outline" onClick={() => setIsProductModalOpen(true)}>
-            <PlusCircle className="h-4 w-4 mr-2" />
-            Add Item
-          </Button>
-          <Button onClick={handleAmendSubmit} disabled={isSubmitting}>
+          {canEditItem && (
+            <Button variant="outline" onClick={() => setIsProductModalOpen(true)}>
+                <PlusCircle className="h-4 w-4 mr-2" />
+                Add Item
+            </Button>
+          )}
+          <Button onClick={handleAmendSubmit} disabled={isSubmitting || !canEditItem}>
             {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            <span className="ml-2">Save Changes</span>
+            <span className="ml-2">{isSubmitting ? 'Saving...' : 'Save Changes'}</span>
           </Button>
         </div>
       </div>
 
-      {/* Product Search Modal for adding new items */}
       <Dialog open={isProductModalOpen} onOpenChange={setIsProductModalOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
@@ -380,11 +401,20 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
   const [isSearchingProducts, setIsSearchingProducts] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // --- PERMISSIONS START ---
+  const { can } = useAuth();
+  const canExchange = can('change'); // Exchange likely requires 'change' permission for processing
+  // --- PERMISSIONS END ---
+
   const priceDifference = itemToReturn && newItem
     ? (newItem.current_selling_price || 0) * newQuantity - parseFloat(itemToReturn.unit_cost || '0') * returnedQuantity
     : 0;
 
   const handleOpenProductSearch = (item: InvoiceItem) => {
+    if (!canExchange) {
+        toast.error("Permission Denied", { description: "You do not have permission to create exchanges." });
+        return;
+    }
     setItemToReturn(item);
     setReturnedQuantity(1);
     setNewQuantity(1);
@@ -408,6 +438,8 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
 
   const handleSelectNewItem = (product: Product) => {
     setNewItem(product);
+    // If selecting a new item automatically moves to review step (unless quantity needs immediate adjustment)
+    // We keep it in select step until user confirms quantities/finishes setup
     setIsProductModalOpen(false);
     setProductSearchTerm('');
     setAvailableProducts([]);
@@ -418,16 +450,23 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
     const qty = parseInt(value, 10);
     if (!itemToReturn) return;
     
+    const maxReturn = itemToReturn.returnable_quantity || 0;
+    
     if (isNaN(qty) || qty < 1) {
       setReturnedQuantity(1);
-    } else if (qty > itemToReturn.returnable_quantity) {
-      setReturnedQuantity(itemToReturn.returnable_quantity);
+    } else if (qty > maxReturn) {
+      setReturnedQuantity(maxReturn);
     } else {
       setReturnedQuantity(qty);
     }
   };
 
   const handleSubmit = async () => {
+    if (!canExchange) {
+        toast.error("Permission Denied", { description: "You do not have permission to create exchanges." });
+        return;
+    }
+    
     if (!itemToReturn || !newItem) {
       setError("You must select an item to return and a new item for the exchange.");
       return;
@@ -436,7 +475,7 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
       setError("Quantities must be greater than zero.");
       return;
     }
-    if (returnedQuantity > itemToReturn.returnable_quantity) {
+    if (returnedQuantity > (itemToReturn.returnable_quantity || 0)) {
       setError(`Cannot return ${returnedQuantity} units. Only ${itemToReturn.returnable_quantity} are available.`);
       return;
     }
@@ -455,21 +494,20 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
     try {
       await createExchange(payload);
       toast.success("Exchange created successfully!");
-      router.push('/Sale/Exchange');
+      router.push('/Sale/Exchange'); // Assuming /Sale/Exchange is the list page
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create exchange.');
+      toast.error("Exchange Failed", { description: error || undefined });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // --- START OF FIX ---
-  // Wrap the entire return in a React Fragment <> and move the Dialog outside the conditional logic
   return (
     <>
       {step === 'select' ? (
         <div className="space-y-4">
-          <Alert variant="destructive">
+          <Alert variant="default"> {/* Changed to default variant, as this is the expected flow for post-dispatch */}
             <Replace className="h-4 w-4" />
             <AlertDescription>
               This order has been dispatched. You must process a logistical exchange for returned items.
@@ -495,7 +533,7 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
                     <Button 
                       size="sm" 
                       onClick={() => handleOpenProductSearch(item)} 
-                      disabled={item.returnable_quantity <= 0}
+                      disabled={item.returnable_quantity <= 0 || !canExchange}
                     >
                       Exchange
                     </Button>
@@ -519,7 +557,7 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
               <CardContent className="pt-4 space-y-4">
                 <p className="font-semibold text-sm">{itemToReturn?.product.product_name}</p>
                 <div className="space-y-2">
-                  <Label htmlFor="returnedQuantity">Return Quantity</Label>
+                  <Label htmlFor="returnedQuantity">Return Quantity (Max: {itemToReturn?.returnable_quantity})</Label>
                   <Input 
                     id="returnedQuantity" 
                     type="number" 
@@ -527,6 +565,7 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
                     onChange={(e) => handleReturnedQuantityChange(e.target.value)} 
                     max={itemToReturn?.returnable_quantity} 
                     min={1} 
+                    disabled={!canExchange}
                   />
                 </div>
               </CardContent>
@@ -548,11 +587,12 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
                       type="number" 
                       value={newQuantity} 
                       onChange={(e: ChangeEvent<HTMLInputElement>) => setNewQuantity(Number(e.target.value) || 1)} 
-                      min={1} 
+                      min={1}
+                      disabled={!canExchange}
                     />
                   </div>
                 ) : (
-                  <Button onClick={() => setIsProductModalOpen(true)}>Select Product</Button>
+                  <Button onClick={() => setIsProductModalOpen(true)} disabled={!canExchange}>Select Product</Button>
                 )}
               </CardContent>
             </Card>
@@ -568,10 +608,10 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
                   <div className={`p-4 rounded-lg text-center ${
                     priceDifference >= 0 ? 'bg-orange-100 text-orange-800' : 'bg-green-100 text-green-800'
                   }`}>
-                    <p className="text-sm">Price Difference</p>
+                    <p className="text-sm">Price Difference (New - Returned)</p>
                     <p className="text-2xl font-bold">{formatCurrency(priceDifference)}</p>
                     <p className="text-xs">
-                      {priceDifference >= 0 ? 'Additional payment required from customer.' : 'Credit due to customer.'}
+                      {priceDifference > 0.01 ? 'Additional payment required from customer.' : priceDifference < -0.01 ? 'Credit due to customer.' : 'Value is balanced.'}
                     </p>
                   </div>
                 </CardContent>
@@ -584,14 +624,15 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
                   placeholder="Optional notes for this exchange..." 
                   value={notes} 
                   onChange={(e) => setNotes(e.target.value)} 
+                  disabled={!canExchange}
                 />
               </div>
               
               <div className="flex justify-end gap-2">
                 <Button variant="outline" onClick={() => setStep('select')}>Back</Button>
-                <Button onClick={handleSubmit} disabled={isSubmitting || !newItem}>
+                <Button onClick={handleSubmit} disabled={isSubmitting || !canExchange || !newItem}>
                   {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                  <span className="ml-2">Submit Exchange Request</span>
+                  <span className="ml-2">{isSubmitting ? 'Submitting...' : 'Submit Exchange Request'}</span>
                 </Button>
               </div>
             </>
@@ -599,7 +640,6 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
         </div>
       )}
 
-      {/* Product Search Modal is now rendered unconditionally at the end */}
       <Dialog open={isProductModalOpen} onOpenChange={setIsProductModalOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
@@ -622,9 +662,7 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
             </div>
             <div className="max-h-[60vh] overflow-y-auto border rounded-lg">
               {isSearchingProducts ? (
-                <div className="text-center p-8">
-                  <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
-                </div>
+                <div className="text-center p-8"><Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" /></div>
               ) : (
                 <Table>
                   <TableHeader>

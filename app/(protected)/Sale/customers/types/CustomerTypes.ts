@@ -136,7 +136,9 @@ export interface InvoiceHistoryItem {
   invoice_number: string;
   invoice_date: string;
   status: string;
-  total_amount: string;
+  // --- [FIX] ---
+  // Use adjusted_total_amount which is the correct current value of the invoice
+  adjusted_total_amount: string; 
 }
 
 export interface PaginatedResponse<T> {
@@ -145,3 +147,6 @@ export interface PaginatedResponse<T> {
   previous: string | null;
   results: T[];
 }
+
+export interface PaginatedInvoices extends PaginatedResponse<InvoiceHistoryItem> {}
+export interface PaginatedTransactions extends PaginatedResponse<Transaction> {}

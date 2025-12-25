@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDebounce } from "use-debounce";
-import { usePermissions } from "@/context/PermissionContext";
+import { useAuth } from "@/context/AuthContext";
 
 import { PaidLeave, PaidLeaveFormData, EmployeeListItem } from "./types/PaidLeaveTypes";
 import {
@@ -46,7 +46,7 @@ export default function PaidLeaveManagement() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const { can, isLoading: permissionsLoading } = usePermissions();
+  const { can, user, loading } = useAuth();
   
   const [formData, setFormData] = useState<PaidLeaveFormData>({
     employee: null,
@@ -90,13 +90,13 @@ export default function PaidLeaveManagement() {
   }, []);
 
   useEffect(() => {
-    if (!permissionsLoading) {
+    if (!loading) {
         fetchEntitlements(currentPage, debouncedSearchTerm);
     }
-  }, [currentPage, debouncedSearchTerm, fetchEntitlements, permissionsLoading]);
+  }, [currentPage, debouncedSearchTerm, fetchEntitlements, loading]);
 
   useEffect(() => {
-    if (!permissionsLoading) {
+    if (!loading) {
         const loadEmployees = async () => {
             try {
                 const employeeList = await fetchEmployees();
@@ -107,7 +107,7 @@ export default function PaidLeaveManagement() {
         };
         loadEmployees();
     }
-  }, [permissionsLoading]);
+  }, [loading]);
 
   const refetchCurrentPage = () => {
     fetchEntitlements(currentPage, debouncedSearchTerm);
@@ -115,7 +115,7 @@ export default function PaidLeaveManagement() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!can('add_paidleave')) {
+    if (!can('add')) {
         toast.error("You don't have permission to add entitlements.");
         return;
     }
@@ -138,7 +138,7 @@ export default function PaidLeaveManagement() {
   };
 
   const handleUpdate = async (id: number) => {
-    if (!can('change_paidleave')) {
+    if (!can('change')) {
         toast.error("You don't have permission to update entitlements.");
         return;
     }
@@ -156,7 +156,7 @@ export default function PaidLeaveManagement() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!can('delete_paidleave')) {
+    if (!can('delete')) {
         toast.error("You don't have permission to delete entitlements.");
         return;
     }
@@ -174,7 +174,7 @@ export default function PaidLeaveManagement() {
   };
   
   const handleAddClick = () => {
-    if (!can('add_paidleave')) {
+    if (!can('add')) {
         toast.error("You don't have permission to add entitlements.");
         return;
     }
@@ -189,7 +189,7 @@ export default function PaidLeaveManagement() {
   };
 
   const handleStartEditing = (entitlement: PaidLeave) => {
-    if (!can('change_paidleave')) {
+    if (!can('change')) {
         toast.error("You don't have permission to edit entitlements.");
         return;
     }
@@ -211,7 +211,7 @@ export default function PaidLeaveManagement() {
   
   const pageNumbers = generatePagination(currentPage, totalPages);
   
-  if (permissionsLoading) {
+  if (loading) {
     return (
         <div className="flex items-center justify-center h-screen">
             <Loader2 className="h-8 w-8 animate-spin" />
@@ -219,7 +219,7 @@ export default function PaidLeaveManagement() {
     );
   }
 
-  if (!can('view_paidleave')) {
+  if (!can('view')) {
       return (
           <div className="w-full max-w-7xl mx-auto mt-8 text-center">
               <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
@@ -246,14 +246,14 @@ export default function PaidLeaveManagement() {
               <CardTitle>Employee Leave Entitlements</CardTitle>
               <CardDescription>Manage annual leave balances for all employees.</CardDescription>
             </div>
-            {!showForm && can('add_paidleave') && <Button size="sm" onClick={handleAddClick}><Plus className="mr-2 h-4 w-4" /> Add Entitlement</Button>}
+            {!showForm && can('add') && <Button size="sm" onClick={handleAddClick}><Plus className="mr-2 h-4 w-4" /> Add Entitlement</Button>}
           </div>
           <div className="relative pt-4">
               <Search className="absolute left-3 top-1/2 h-4 w-4 text-muted-foreground" />
               <Input placeholder="Search by employee email..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-10" />
           </div>
         </CardHeader>
-        {showForm && can('add_paidleave') && (
+        {showForm && can('add') && (
             <form onSubmit={handleSubmit}>
               <CardContent className="space-y-4 border-t pt-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -312,7 +312,7 @@ export default function PaidLeaveManagement() {
                             <div className="font-medium">{item.employee_email}</div>
                         </TableCell>
                         <TableCell>{item.year}</TableCell>
-                        {editingId === item.id && can('change_paidleave') ? (
+                        {editingId === item.id && can('change') ? (
                             <>
                                 <TableCell><Input className="h-8 w-20" type="number" value={editData.max_sick_leave} onChange={e => handleInputChange(e, setEditData)} name="max_sick_leave" /></TableCell>
                                 <TableCell><Input className="h-8 w-20" type="number" value={editData.max_annual_leave} onChange={e => handleInputChange(e, setEditData)} name="max_annual_leave" /></TableCell>
@@ -339,8 +339,8 @@ export default function PaidLeaveManagement() {
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                    {can('change_paidleave') && <DropdownMenuItem onClick={() => handleStartEditing(item)}><Edit className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>}
-                                    {can('delete_paidleave') && 
+                                    {can('change') && <DropdownMenuItem onClick={() => handleStartEditing(item)}><Edit className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>}
+                                    {can('delete') && 
                                         <AlertDialog>
                                             <AlertDialogTrigger asChild><DropdownMenuItem className="text-destructive" onSelect={e => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem></AlertDialogTrigger>
                                             <AlertDialogContent>

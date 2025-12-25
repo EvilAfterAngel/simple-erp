@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Product, Warehouse } from '@/app/(protected)/Inventory/stock/types/stock';
 import { createStockTransfer } from '@/app/(protected)/Inventory/stock/actions/stock';
-import { getWarehouses } from '@/app/(protected)/Inventory/warehouse/actions/Warehouseactions';
+import { getWarehouses } from '@/app/(protected)/Settings/warehouse/actions/Warehouseactions';
 import { getProducts } from '@/app/(protected)/Inventory/product-catalogs/actions/products';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

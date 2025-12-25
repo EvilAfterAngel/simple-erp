@@ -9,14 +9,15 @@ import { AppSidebar } from "@/components/app-sidebar";
 import GoodsReceiptNotesDetailPage from "./grn-detail-client";
 
 interface PageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
-export default async function Page(props: Promise<PageProps>) {
-  const { params } = await props;
+export default async function Page(props: PageProps) {
+  const params = await props.params;
   const grnId = Number(params.id);
+  
   let grnData: GoodsReceiptNote | null = null;
   let error: string | null = null;
 

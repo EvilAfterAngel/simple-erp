@@ -23,7 +23,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Package2, Plus, MoreHorizontal, Edit, Trash2, Check, X, Search, ArrowUpDown, Calendar, MapPin, Phone, Loader2, ShieldX } from "lucide-react";
-import { usePermissions } from "@/context/PermissionContext";
+import { useAuth } from "@/context/AuthContext";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -34,7 +34,7 @@ export default function BranchesPage() {
     const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
     const [pageLoading, setPageLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const { can, isLoading: permissionsLoading } = usePermissions();
+    const { can, user, loading } = useAuth();
     
     // UI State
     const [showForm, setShowForm] = useState(false);
@@ -83,16 +83,16 @@ export default function BranchesPage() {
     }, []);
 
     useEffect(() => {
-        if (!permissionsLoading) {
+        if (!loading) {
             fetchBranches(currentPage, ordering, debouncedSearchTerm);
         }
-    }, [currentPage, ordering, debouncedSearchTerm, fetchBranches, permissionsLoading]);
+    }, [currentPage, ordering, debouncedSearchTerm, fetchBranches, loading]);
 
     useEffect(() => {
-        if (!permissionsLoading) {
+        if (!loading) {
             fetchWarehouses();
         }
-    }, [fetchWarehouses, permissionsLoading]);
+    }, [fetchWarehouses, loading]);
 
     useEffect(() => {
         if (currentPage !== 1) {
@@ -118,7 +118,7 @@ export default function BranchesPage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!can('add_branch')) {
+        if (!can('add')) {
             toast.error("You don't have permission to add branches.");
             return;
         }
@@ -137,7 +137,7 @@ export default function BranchesPage() {
     };
 
     const handleUpdate = async (id: number) => {
-        if (!can('change_branch')) {
+        if (!can('change')) {
             toast.error("You don't have permission to update branches.");
             return;
         }
@@ -155,7 +155,7 @@ export default function BranchesPage() {
     };
     
     const handleDelete = async (id: number) => {
-        if (!can('delete_branch')) {
+        if (!can('delete')) {
             toast.error("You don't have permission to delete branches.");
             return;
         }
@@ -176,7 +176,7 @@ export default function BranchesPage() {
     };
 
     const startEditing = (branch: Branch) => {
-        if (!can('change_branch')) {
+        if (!can('change')) {
             toast.error("You don't have permission to edit branches.");
             return;
         }
@@ -218,7 +218,7 @@ export default function BranchesPage() {
     const formatDate = (dateString: string) => new Date(dateString).toLocaleString();
     const toggleSortOrder = () => setOrdering(prev => prev === 'name' ? '-name' : 'name');
     
-    if (permissionsLoading) {
+    if (loading) {
         return (
             <div className="flex items-center justify-center h-screen">
                 <Loader2 className="h-8 w-8 animate-spin" />
@@ -226,7 +226,7 @@ export default function BranchesPage() {
         );
     }
 
-    if (!can('view_branch')) {
+    if (!can('view')) {
         return (
             <div className="w-full max-w-7xl mx-auto mt-8 text-center">
                 <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
@@ -251,7 +251,7 @@ export default function BranchesPage() {
                 <CardHeader>
                     <div className="flex justify-between items-center">
                         <CardTitle>Branches ({totalCount})</CardTitle>
-                        {can('add_branch') && <Button size="sm" onClick={() => { setShowForm(true); setEditingId(null); }} disabled={isSubmitting}>
+                        {can('add') && <Button size="sm" onClick={() => { setShowForm(true); setEditingId(null); }} disabled={isSubmitting}>
                             <Plus className="mr-2 h-4 w-4" /> Add New
                         </Button>}
                     </div>
@@ -261,7 +261,7 @@ export default function BranchesPage() {
                     </div>
                 </CardHeader>
 
-                {showForm && can('add_branch') && (
+                {showForm && can('add') && (
                     <form onSubmit={handleSubmit}>
                         <CardContent className="space-y-4 border-t pt-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -322,8 +322,8 @@ export default function BranchesPage() {
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0" disabled={isSubmitting}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
-                                                        {can('change_branch') && <DropdownMenuItem onClick={() => startEditing(branch)}><Edit className="mr-2 h-4 w-4" /><span>Edit</span></DropdownMenuItem>}
-                                                        {can('delete_branch') && <AlertDialog>
+                                                        {can('change') && <DropdownMenuItem onClick={() => startEditing(branch)}><Edit className="mr-2 h-4 w-4" /><span>Edit</span></DropdownMenuItem>}
+                                                        {can('delete') && <AlertDialog>
                                                             <AlertDialogTrigger asChild><DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" /><span>Delete</span></DropdownMenuItem></AlertDialogTrigger>
                                                             <AlertDialogContent>
                                                                 <AlertDialogHeader><AlertDialogTitle>Delete {branch.name}?</AlertDialogTitle><AlertDialogDescription>This action cannot be undone and will permanently delete the branch.</AlertDialogDescription></AlertDialogHeader>

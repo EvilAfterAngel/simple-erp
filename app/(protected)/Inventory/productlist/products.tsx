@@ -23,7 +23,7 @@ import { getProducts, updateProduct, deleteProduct, createProduct, uploadProduct
 import { getAllBrands } from '../brand/actions/Brandsactions';
 import { getAllCategories } from '../category/actions/Categoryactions';
 import * as T from "../product-catalogs/ProductTypes/ProductType";
-import { usePermissions } from "@/context/PermissionContext";
+import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 
 const ITEMS_PER_PAGE = 10;
@@ -82,7 +82,7 @@ export default function ProductsPage() {
     const [ordering, setOrdering] = useState<string>('');
     const [searchTerm, setSearchTerm] = useState('');
     const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
-    const { can, isLoading: permissionsLoading } = usePermissions();
+    const { can, user, loading } = useAuth();
 
     useEffect(() => {
         const fetchDropdownData = async () => {
@@ -201,7 +201,7 @@ export default function ProductsPage() {
 
     const handleAddSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!can('add_product')) {
+        if (!can('add')) {
             toast.error("You don't have permission to add products.");
             return;
         }
@@ -258,7 +258,7 @@ export default function ProductsPage() {
     };
 
     const startEditing = (product: T.Product) => {
-        if (!can('change_product')) {
+        if (!can('change')) {
             toast.error("You don't have permission to edit products.");
             return;
         }
@@ -371,7 +371,7 @@ export default function ProductsPage() {
 
     const handleUpdateSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!can('change_product')) {
+        if (!can('change')) {
             toast.error("You don't have permission to update products.");
             return;
         }
@@ -483,7 +483,7 @@ export default function ProductsPage() {
     };
 
     const handleDelete = async (id: number) => {
-        if (!can('delete_product')) {
+        if (!can('delete')) {
             toast.error("You don't have permission to delete products.");
             return;
         }
@@ -565,7 +565,7 @@ export default function ProductsPage() {
 
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
 
-    if (permissionsLoading) {
+    if (loading) {
         return (
             <div className="flex items-center justify-center h-screen">
                 <Loader2 className="h-8 w-8 animate-spin" />
@@ -573,7 +573,7 @@ export default function ProductsPage() {
         );
     }
 
-    if (!can('view_product')) {
+    if (!can('view')) {
         return (
             <div className="w-full max-w-7xl mx-auto mt-8 text-center">
                 <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
@@ -599,7 +599,7 @@ export default function ProductsPage() {
                     <div className="flex justify-between items-center">
                         <CardTitle>Products ({totalCount})</CardTitle>
                         <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-                            {can('add_product') && <DialogTrigger asChild>
+                            {can('add') && <DialogTrigger asChild>
                                 <Button size="sm" onClick={() => resetAddForm()}>
                                     <Plus className="mr-2 h-4 w-4" /> Add New Product
                                 </Button>
@@ -792,8 +792,8 @@ export default function ProductsPage() {
                                                     </Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end" className="w-48">
-                                                    {can('change_product') && <DropdownMenuItem onClick={() => startEditing(product)}>Edit</DropdownMenuItem>}
-                                                    {can('delete_product') && <AlertDialog>
+                                                    {can('change') && <DropdownMenuItem onClick={() => startEditing(product)}>Edit</DropdownMenuItem>}
+                                                    {can('delete') && <AlertDialog>
                                                         <AlertDialogTrigger asChild>
                                                             <DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}>
                                                                 Delete

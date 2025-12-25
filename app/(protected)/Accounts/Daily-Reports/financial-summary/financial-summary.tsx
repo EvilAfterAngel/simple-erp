@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Calendar as CalendarIcon, Loader2 } from 'lucide-react';
+import { ArrowLeft, Calendar as CalendarIcon, Loader2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format, subDays } from 'date-fns';
@@ -14,6 +14,7 @@ import { getAllBranches } from '@/app/(protected)/Settings/branch/actions/Branch
 import type { Branch } from '@/app/(protected)/Settings/branch/types/branchtypes';
 import { getFinancialSummary } from '../actions/ReportActions';
 import { FinancialSummary } from '../types/ReportTypes';
+import Link from 'next/link';
 
 const formatCurrency = (amount: number): string => {
   return `TK ${amount.toLocaleString('en-BD', {
@@ -81,6 +82,14 @@ export default function FinancialSummaryPage() {
 
   return (
     <div className="container mx-auto py-6">
+      <div className="flex items-center justify-between">
+                <Button variant="outline" size="sm" asChild className="mb-4">
+                    {/* NOTE: This implementation uses a static Link to navigate back to /Sale */}
+                    <Link href="/Accounts/daily-reports">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
+                    </Link>
+                </Button>
+            </div>
       <Card>
         <CardHeader>
           <CardTitle>Financial Summary Report</CardTitle>

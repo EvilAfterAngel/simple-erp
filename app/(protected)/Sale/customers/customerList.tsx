@@ -1,5 +1,3 @@
-// app/Sale/customers/customerList.tsx (renamed for clarity as it's not the page itself)
-
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -21,6 +19,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { Customer } from "./types/CustomerTypes";
 import { useDebounce } from "use-debounce";
 import { createCustomer, deleteCustomer, getCustomers, updateCustomer } from "./actions/customers";
+import { useAuth } from "@/context/AuthContext";
 
 const initialFormData = {
   title: "",
@@ -48,12 +47,25 @@ export default function CustomersList() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery] = useDebounce(searchQuery, 500);
   const [refetchTrigger, setRefetchTrigger] = useState(0);
+  
+  const { can, user, loading: isUserLoading } = useAuth();
+
+  // --- PERMISSIONS LOGIC CORRECTED FOR THIS PAGE ---
+  const canCreateCustomer = can('add');
+  const canViewCustomerDetails = can('view');
+  const canEditCustomer = can('change');
+  const canDeleteCustomer = can('delete');
+
+  const showActionsColumn = canEditCustomer || canDeleteCustomer || canViewCustomerDetails;
+  // --- END OF CORRECTION ---
+
+  // REMOVE THE EARLY RETURN FROM HERE - KEEP IT COMMENTED OUT OR DELETE IT
 
   useEffect(() => {
     if (currentPage !== 1 && debouncedSearchQuery !== searchQuery) {
       setCurrentPage(1);
     }
-  }, [debouncedSearchQuery]);
+  }, [debouncedSearchQuery, searchQuery, currentPage]);
 
   const fetchCustomers = useCallback(async (page: number, search: string) => {
     setLoading(true);
@@ -79,6 +91,16 @@ export default function CustomersList() {
     fetchCustomers(currentPage, debouncedSearchQuery);
   }, [currentPage, debouncedSearchQuery, refetchTrigger, fetchCustomers]);
 
+  // ✅ MOVE THE LOADING CHECK HERE - AFTER ALL HOOKS ARE CALLED
+  if (isUserLoading) {
+    return (
+        <div className="flex justify-center items-center h-screen">
+            <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+    );
+  }
+
+  // Now continue with the rest of your component logic...
   const triggerRefetch = () => setRefetchTrigger(prev => prev + 1);
   const handleAddClick = () => {
     setShowForm(true);
@@ -187,8 +209,8 @@ export default function CustomersList() {
     } else {
       pages.push(1);
       let start = Math.max(2, currentPage - 1), end = Math.min(totalPages - 1, currentPage + 1);
-      if (currentPage <= 2) end = Math.min(totalPages - 1, 4); // Show up to page 4 if current is 1 or 2
-      if (currentPage >= totalPages - 1) start = Math.max(2, totalPages - 3); // Show last 3 pages
+      if (currentPage <= 2) end = Math.min(totalPages - 1, 4);
+      if (currentPage >= totalPages - 1) start = Math.max(2, totalPages - 3); 
       
       if (start > 2) pages.push('...');
       for (let i = start; i <= end; i++) pages.push(i);
@@ -212,10 +234,11 @@ export default function CustomersList() {
         </Button>
       </div>
 
-      {/* Main Title and Add New Button */}
       <div className="flex justify-between items-center mb-4">
         <h1 className="text-3xl font-bold">Customer Management ({totalCount})</h1>
-        <Button size="sm" onClick={handleAddClick}><Plus className="mr-2 h-4 w-4" /> Add New</Button>
+        {canCreateCustomer && (
+          <Button size="sm" onClick={handleAddClick}><Plus className="mr-2 h-4 w-4" /> Add New</Button>
+        )}
       </div>
 
       <Card>
@@ -251,9 +274,12 @@ export default function CustomersList() {
         <CardContent className="p-0">
           <div className="rounded-md border-t">
             <Table>
-              <TableHeader><TableRow><TableHead>SL#</TableHead><TableHead>Customer</TableHead><TableHead>Contact</TableHead><TableHead>Address</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>SL#</TableHead><TableHead>Customer</TableHead><TableHead>Contact</TableHead><TableHead>Address</TableHead><TableHead>Status</TableHead>
+                  {showActionsColumn && <TableHead className="text-right">Actions</TableHead>}
+                </TableRow>
+                </TableHeader>
               <TableBody>
-                {loading && <TableRow><TableCell colSpan={6} className="text-center"><div className="flex justify-center items-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div></TableCell></TableRow>}
+                {loading && <TableRow><TableCell colSpan={showActionsColumn ? 7 : 6} className="text-center"><div className="flex justify-center items-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div></TableCell></TableRow>}
                 {!loading && customers.map((customer, index) => {
                   const serialNumber = (currentPage - 1) * PAGE_SIZE + index + 1;
                   return (
@@ -270,9 +296,15 @@ export default function CustomersList() {
                         ) : (
                           <div className="flex items-center gap-2">
                             <UserIcon className="h-4 w-4 text-muted-foreground" />
-                            <Link href={`/Sale/customers/${customer.id}`} className="hover:underline cursor-pointer font-semibold">
-                              {customer.title} {customer.customer_name}
-                            </Link>
+                            {canViewCustomerDetails ? (
+                              <Link href={`/Sale/customers/${customer.id}`} className="hover:underline cursor-pointer font-semibold">
+                                {customer.title} {customer.customer_name}
+                              </Link>
+                            ) : (
+                              <span className="font-semibold cursor-default">
+                                {customer.title} {customer.customer_name}
+                              </span>
+                            )}
                           </div>
                         )}
                       </TableCell>
@@ -287,7 +319,7 @@ export default function CustomersList() {
                         {editingId === customer.id ? (
                           <div className="space-y-2"><Label htmlFor={`address-${customer.id}`} className="text-xs">Address *</Label><Input id={`address-${customer.id}`} value={editData.address} onChange={handleInputChange} name="address" /><div className="grid grid-cols-3 gap-2"><div className="space-y-1"><Label htmlFor={`house-${customer.id}`} className="text-xs">House/Flat</Label><Input id={`house-${customer.id}`} value={editData.house_or_flat_no || ""} onChange={handleInputChange} name="house_or_flat_no" placeholder="Number" /></div><div className="space-y-1"><Label htmlFor={`city-${customer.id}`} className="text-xs">City</Label><Input id={`city-${customer.id}`} value={editData.city || ""} onChange={handleInputChange} name="city" placeholder="City" /></div><div className="space-y-1"><Label htmlFor={`postcode-${customer.id}`} className="text-xs">Post Code</Label><Input id={`postcode-${customer.id}`} value={editData.post_code || ""} onChange={handleInputChange} name="post_code" placeholder="Post Code" /></div></div></div>
                         ) : (
-                          <div className="space-y-1"><div className="flex items-center gap-2"><Home className="h-4 w-4 text-muted-foreground" />{customer.address}</div>{(customer.house_or_flat_no || customer.city || customer.post_code) && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Hash className="h-4 w-4" />{customer.house_or_flat_no} {customer.city} {customer.post_code}</div>}</div>
+                          <div className="space-y-1"><div className="flex items-center gap-2"><Home className="h-4 w-4 text-muted-foreground" />{customer.address}</div>{(customer.house_or_flat_no || customer.city || customer.post_code) && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Hash className="h-4 w-4" />{`${customer.house_or_flat_no || ''} ${customer.city || ''} ${customer.post_code || ''}`.trim()}</div>}</div>
                         )}
                       </TableCell>
                       <TableCell>
@@ -296,32 +328,36 @@ export default function CustomersList() {
                         ) : (<Badge variant={customer.is_active ? "default" : "outline"}>{customer.is_active ? "Active" : "Inactive"}</Badge>)}
                       </TableCell>
                       
-                      <TableCell className="text-right">
-                        {editingId === customer.id ? (
-                          <div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={() => handleUpdate(customer.id)}><Check className="h-4 w-4 stroke-green-500" /></Button><Button variant="ghost" size="sm" onClick={cancelEditing}><X className="h-4 w-4 stroke-red-500" /></Button></div>
-                        ) : (
-                          <div className="flex justify-end">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><span className="sr-only">Open menu</span><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => startEditing(customer)}><Edit className="mr-2 h-4 w-4" /><span>Edit</span></DropdownMenuItem>
-                                <Link href={`/Sale/customers/${customer.id}`}><DropdownMenuItem><Eye className="mr-2 h-4 w-4" /><span>View Details</span></DropdownMenuItem></Link>
-                                <AlertDialog>
-                                  <AlertDialogTrigger asChild><DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" /><span>Delete</span></DropdownMenuItem></AlertDialogTrigger>
-                                  <AlertDialogContent>
-                                    <AlertDialogHeader><AlertDialogTitle>Delete {customer.title} {customer.customer_name}?</AlertDialogTitle><AlertDialogDescription>This action cannot be undone. This will permanently delete the customer and all associated data.</AlertDialogDescription></AlertDialogHeader>
-                                    <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDelete(customer.id)} className="bg-red-600 hover:bg-red-700">Delete</AlertDialogAction></AlertDialogFooter>
-                                  </AlertDialogContent>
-                                </AlertDialog>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </div>
-                        )}
-                      </TableCell>
+                      {showActionsColumn && (
+                        <TableCell className="text-right">
+                          {editingId === customer.id ? (
+                            <div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={() => handleUpdate(customer.id)}><Check className="h-4 w-4 stroke-green-500" /></Button><Button variant="ghost" size="sm" onClick={cancelEditing}><X className="h-4 w-4 stroke-red-500" /></Button></div>
+                          ) : (
+                            <div className="flex justify-end">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><span className="sr-only">Open menu</span><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  {canEditCustomer && <DropdownMenuItem onClick={() => startEditing(customer)}><Edit className="mr-2 h-4 w-4" /><span>Edit</span></DropdownMenuItem>}
+                                  {canViewCustomerDetails && <Link href={`/Sale/customers/${customer.id}`} passHref><DropdownMenuItem><Eye className="mr-2 h-4 w-4" /><span>View Details</span></DropdownMenuItem></Link>}
+                                  {canDeleteCustomer && (
+                                    <AlertDialog>
+                                      <AlertDialogTrigger asChild><DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" /><span>Delete</span></DropdownMenuItem></AlertDialogTrigger>
+                                      <AlertDialogContent>
+                                        <AlertDialogHeader><AlertDialogTitle>Delete {customer.title} {customer.customer_name}?</AlertDialogTitle><AlertDialogDescription>This action cannot be undone. This will permanently delete the customer and all associated data.</AlertDialogDescription></AlertDialogHeader>
+                                        <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDelete(customer.id)} className="bg-red-600 hover:bg-red-700">Delete</AlertDialogAction></AlertDialogFooter>
+                                      </AlertDialogContent>
+                                    </AlertDialog>
+                                  )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          )}
+                        </TableCell>
+                      )}
                     </TableRow>
                   );
                 })}
-                {!loading && customers.length === 0 && <TableRow><TableCell colSpan={6} className="text-center p-8"><h3 className="text-lg font-semibold">No Customers Found</h3><p className="text-sm text-muted-foreground">{searchQuery ? "No results for your current search." : "There are no customers yet."}</p></TableCell></TableRow>}
+                {!loading && customers.length === 0 && <TableRow><TableCell colSpan={showActionsColumn ? 7 : 6} className="text-center p-8"><h3 className="text-lg font-semibold">No Customers Found</h3><p className="text-sm text-muted-foreground">{searchQuery ? "No results for your current search." : "There are no customers yet."}</p></TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>

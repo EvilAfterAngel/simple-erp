@@ -1,142 +1,107 @@
-// middleware.ts - Updated version
+// middleware.ts (FINAL, CORRECT VERSION)
 
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 const publicRoutes = ['/login', '/', '/home', '/unauthorized'];
-// Routes that all authenticated users can access regardless of department
-const commonAuthRoutes = ['/user-profile', '/user-profile/*'];
+const commonAuthRoutes = ['/user-profile'];
 
-// Helper functions
-const isPublic = (path: string) => publicRoutes.includes(path);
-const isCommonAuthRoute = (path: string) => 
-  commonAuthRoutes.some(route => path === route || path.startsWith(route + '/'));
+interface UiRule {
+  group_name: string;
+  department_name: string;
+  route_patterns: string[];
+}
+
+const isPathAllowed = (path: string, patterns: string[]): boolean => {
+  for (const pattern of patterns) {
+    const regex = new RegExp('^' + pattern.replace(/\[.*?\]/g, '[^/]+') + '$');
+    if (regex.test(path)) {
+      return true;
+    }
+  }
+  return false;
+};
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const token = req.cookies.get('accessToken')?.value;
 
-  console.log('Middleware processing path:', pathname);
+  console.log(`[Middleware] Processing path: ${pathname}`);
 
-  // 1. Handle redirects for the base department URLs
-  if (pathname === '/Sale') {
-    return NextResponse.redirect(new URL('/Sale/dashboard', req.url));
-  }
-  if (pathname === '/Inventory') {
-    return NextResponse.redirect(new URL('/Inventory/dashboard', req.url));
-  }
-  if (pathname === '/HR') {
-    return NextResponse.redirect(new URL('/HR/dashboard', req.url));
-  }
-  if (pathname === '/Accounts') {
-    return NextResponse.redirect(new URL('/Accounts/dashboard', req.url));
-  }
+  // 1. Base URL redirects
+  if (pathname === '/Sale') return NextResponse.redirect(new URL('/Sale/dashboard', req.url));
+  if (pathname === '/Inventory') return NextResponse.redirect(new URL('/Inventory/dashboard', req.url));
+  // ... add other base redirects if needed
 
-  // 2. Handle unauthenticated users
+  // 2. Unauthenticated users
   if (!token) {
-    return isPublic(pathname)
+    return publicRoutes.includes(pathname)
       ? NextResponse.next()
       : NextResponse.redirect(new URL('/login', req.url));
   }
 
-  // 3. Handle authenticated users trying to access public routes
-  if (isPublic(pathname)) {
-    if (pathname === '/login') {
-      return NextResponse.redirect(new URL('/', req.url));
-    }
+  // 3. Authenticated users on public routes
+  if (publicRoutes.includes(pathname)) {
+    if (pathname === '/login') return NextResponse.redirect(new URL('/', req.url));
     return NextResponse.next();
   }
 
-  // 4. Check if it's a common authenticated route (accessible to all logged-in users)
-  if (isCommonAuthRoute(pathname)) {
-    console.log('Common authenticated route - access granted');
-    return NextResponse.next();
-  }
-
-  // 5. Fetch user data and apply role/department-based access control
   try {
     const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://127.0.0.1:8000';
     
-    const response = await fetch(`${apiUrl}/auth/me/`, {
-      headers: {
-        'Authorization': `Bearer ${token}`,
-      },
-    });
+    // --- THIS IS THE KEY CHANGE ---
+    // The middleware now makes BOTH API calls, just like the AuthContext.
+    const [userResponse, rulesResponse] = await Promise.all([
+      fetch(`${apiUrl}/auth/me/`, { headers: { 'Authorization': `Bearer ${token}` } }),
+      fetch(`${apiUrl}/ui/ui-rules/`, { headers: { 'Authorization': `Bearer ${token}` } })
+    ]);
 
-    if (!response.ok) {
-      throw new Error('Failed to fetch user data');
+    if (!userResponse.ok || !rulesResponse.ok) {
+      throw new Error('Failed to fetch user data or UI rules');
     }
 
-    const userData = await response.json();
-    const userDepartment = userData.department?.department_name;
-    const userGroups = userData.groups?.map((group: any) => group.name) || [];
+    const userData = await userResponse.json();
+    const allRulesData = await rulesResponse.json();
+    const allRules: UiRule[] = allRulesData.results || [];
 
-    console.log('User department:', userDepartment);
-
-    // Determine high-privilege access
-    const isAdmin = userGroups.includes('Administrator Admin') || userData.is_superuser; 
-    const isManager = userGroups.includes('Manager');
-    const isAdministratorDept = userDepartment === 'Administrator';
-
-    // 5a. Admins, Managers, and users from the Administrator department have full access
-    if (isAdmin || isManager || isAdministratorDept) {
-      console.log('User has full access (Admin/Manager/Administrator)');
+    // 4a. Superusers get full access
+    if (userData.is_superuser) {
+      console.log('[Middleware] Access granted: Superuser');
+      return NextResponse.next();
+    }
+    
+    // 4b. All users get common auth routes
+    if (commonAuthRoutes.some(route => pathname.startsWith(route))) {
+      console.log('[Middleware] Access granted: Common authenticated route');
       return NextResponse.next();
     }
 
-    // 5b. Handle specific department access restrictions
-    const DEPARTMENT_ROUTE_MAPPING: { [key: string]: string } = {
-      "Administrator": "/*",
-      "Sale": "/Sale",
-      "Inventory": "/Inventory",
-      "HR": "/HR",
-      "Accountant": "/Accounts",
-    };
+    // 4c. Derive the user's specific allowed routes
+    const userDepartment = userData.department?.department_name;
+    const firstGroup = userData.groups?.[0];
+    const userGroup = (typeof firstGroup === 'object' && firstGroup !== null) ? firstGroup.name : undefined;
 
-    const routePrefix = DEPARTMENT_ROUTE_MAPPING[userDepartment];
+    const matchingRule = allRules.find(
+      (rule) => rule.department_name === userDepartment && rule.group_name === userGroup
+    );
 
-    if (routePrefix) {
-      console.log('User department mapped to route prefix:', routePrefix);
-      
-      // Check if user is accessing a route within their department's authorized prefix
-      if (pathname.startsWith(routePrefix)) {
-        console.log('Access granted: Route matches department prefix');
-        return NextResponse.next();
-      } else {
-        // User is attempting to access a route outside their department
-        console.log('Access denied: Route outside department prefix');
-        
-        let redirectPath: string;
-        
-        // Construct the appropriate dashboard redirect based on the department
-        if (userDepartment === "Sale") {
-          redirectPath = '/Sale/dashboard';
-        } else if (userDepartment === "Inventory") {
-          redirectPath = '/Inventory/dashboard';
-        } else if (userDepartment === "HR") {
-          redirectPath = '/HR/dashboard';
-        } else if (userDepartment === "Accountant") {
-          redirectPath = '/Accounts/dashboard';
-        } else if (userDepartment === "Administrator") {
-          redirectPath = '/';
-        } else {
-          redirectPath = '/unauthorized';
-        }
+    const allowedRoutes = matchingRule ? matchingRule.route_patterns : [];
 
-        console.log('Redirecting to:', redirectPath);
-        return NextResponse.redirect(new URL(redirectPath, req.url));
-      }
+    // 4d. Final check: Is the requested path in their derived list?
+    if (isPathAllowed(pathname, allowedRoutes)) {
+      console.log(`[Middleware] Access granted: Path matched user's UI rules.`);
+      return NextResponse.next();
     }
 
-    // 5c. If user is authenticated but doesn't belong to a mapped department
-    console.log('User department not mapped or not found');
+    // 4e. If nothing matches, deny access.
+    console.warn(`[Middleware] Access DENIED for user ${userData.email} to path ${pathname}.`);
     return NextResponse.redirect(new URL('/unauthorized', req.url));
 
   } catch (error) {
-    console.error('Middleware Error:', error);
-    // Clear the cookie and redirect to login if token is invalid
+    console.error('[Middleware] Error:', error);
     const response = NextResponse.redirect(new URL('/login', req.url));
     response.cookies.delete('accessToken');
+    response.cookies.delete('refreshToken');
     return response;
   }
 }

@@ -13,6 +13,12 @@ export interface PaginatedResponse<T> {
 }
 type Optional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
 export interface Branch {
+  branch_created_at: string;
+  created_by_email: string;
+  created_by: number;
+  warehouse_name: string;
+  warehouse: number;
+  is_active: boolean | undefined;
   id: number;
   name: string;
   address?: string;

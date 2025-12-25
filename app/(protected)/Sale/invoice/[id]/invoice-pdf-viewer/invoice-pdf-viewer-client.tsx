@@ -4,21 +4,46 @@
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Download, FileText } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { toast, Toaster } from "sonner";
 
-import { pdf, PDFViewer } from '@react-pdf/renderer';
-import { LogoData } from '@/app/(protected)/PrintData/types';
+import dynamic from 'next/dynamic';
+import { pdf } from '@react-pdf/renderer';
+import { CompanyLogoData } from '@/app/(protected)/PrintData/actions';
 import { HydratedInvoice } from '../../actions/invoiceactions';
 import { InvoicePDF } from '../../components/InvoicePDF';
 
+// Dynamically import PDFViewer with no SSR
+const PDFViewer = dynamic(
+  () => import('@react-pdf/renderer').then((mod) => mod.PDFViewer),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading PDF viewer...</p>
+        </div>
+      </div>
+    )
+  }
+);
+
+// Alternatively, if you're not using Next.js dynamic import:
+// const PDFViewer = dynamic(() => import('@react-pdf/renderer').then((mod) => mod.PDFViewer), { ssr: false });
+
 interface InvoicePdfViewerClientProps {
   invoice: HydratedInvoice | null;
-  logoData: LogoData | null;
+  logoData: CompanyLogoData | null;
 }
 
 export default function InvoicePdfViewerClient({ invoice, logoData }: InvoicePdfViewerClientProps) {
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   const handleDownloadPDF = async () => {
     if (!invoice) {
@@ -53,7 +78,7 @@ export default function InvoicePdfViewerClient({ invoice, logoData }: InvoicePdf
       </div>
     );
   }
-  
+
   const backToDetailsPath = `/Sale/invoice/${invoice.id}`;
 
   return (
@@ -86,10 +111,26 @@ export default function InvoicePdfViewerClient({ invoice, logoData }: InvoicePdf
         </div>
       </div>
 
-      <div className="flex-grow"> 
-        <PDFViewer className='w-full h-full'>
-          <InvoicePDF invoice={invoice} logoData={logoData} />
-        </PDFViewer>
+      <div className="flex-grow">
+        {/* Only render PDFViewer on client side */}
+        {isClient ? (
+          <Suspense fallback={
+            <div className="flex items-center justify-center h-full">
+              <div className="text-center">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
+                <p className="text-gray-600">Loading PDF preview...</p>
+              </div>
+            </div>
+          }>
+            <PDFViewer className='w-full h-full'>
+              <InvoicePDF invoice={invoice} logoData={logoData} />
+            </PDFViewer>
+          </Suspense>
+        ) : (
+          <div className="flex items-center justify-center h-full">
+            <p className="text-gray-600">Initializing PDF viewer...</p>
+          </div>
+        )}
       </div>
     </div>
   );

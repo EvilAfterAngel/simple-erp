@@ -7,8 +7,6 @@ import { AppSidebar } from "@/components/app-sidebar";
 import InvoiceUpdatePage from '@/app/(protected)/Sale/invoice/InvoiceUpdatePage';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Button } from "@/components/ui/button";
-import { FileText } from 'lucide-react';
 
 interface PageProps {
   params: {

@@ -8,7 +8,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { extractBranchId, extractDepartmentId, extractGroupIds, User, UserUpdatePayload, userUpdatePayloadSchema } from "../../types/UserTypes";
 import { getUserById, updateUser } from "../../actions/userActions";
-import { getAllBranches } from "@/app/(protected)/PrintData/actions";
 import { getDepartments } from "../../../department/actions/DepartmentActions";
 import { getRoles } from "../../../RolePermissions/actions/RolePermissionsActions";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -20,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import Link from "next/link";
+import { getAllBranches } from "../../../branch/actions/Branchactions";
 
 
 

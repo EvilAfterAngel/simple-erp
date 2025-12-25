@@ -5,7 +5,8 @@ import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/challanTypes';
-import { getBranchById } from '@/app/(protected)/PrintData/actions';
+import { getBranchById } from '@/app/(protected)/Settings/branch/actions/Branchactions';
+
 
 
 export interface PaginatedResponse<T> {

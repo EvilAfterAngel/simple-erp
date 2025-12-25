@@ -8,6 +8,11 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { LedgerDetail } from '../../../types/ReportTypes';
 import { getCentralCashLedgerDetail } from '../../../actions/ReportActions';
+import Link from 'next/link';
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { Separator } from "@/components/ui/separator";
+import BreadCrumb from "@/components/BreadCrumb";
 
 interface PageProps {
     params: Promise<{
@@ -79,43 +84,101 @@ export default function LedgerDetailPage({ params }: PageProps) {
         fetchDetail();
     }, [resolvedParams]);
 
-    if (isLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="h-8 w-8 animate-spin" /></div>;
-    if (error) return <div className="text-center py-12 text-destructive">{error}</div>;
-    if (!detail) return <div className="text-center py-12">Transaction details not found.</div>;
+    if (isLoading) return (
+        <SidebarProvider>
+            <AppSidebar />
+            <SidebarInset>
+                <header className="relative flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
+                    <div className="flex items-center gap-2 px-4">
+                        <SidebarTrigger className="-ml-1" />
+                        <Separator orientation="vertical" className="mr-2 h-4" />
+                        <BreadCrumb />
+                    </div>
+                </header>
+                <div className="flex items-center justify-center h-screen">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                </div>
+            </SidebarInset>
+        </SidebarProvider>
+    );
+
+    if (error) return (
+        <SidebarProvider>
+            <AppSidebar />
+            <SidebarInset>
+                <header className="relative flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
+                    <div className="flex items-center gap-2 px-4">
+                        <SidebarTrigger className="-ml-1" />
+                        <Separator orientation="vertical" className="mr-2 h-4" />
+                        <BreadCrumb />
+                    </div>
+                </header>
+                <div className="text-center py-12 text-destructive">{error}</div>
+            </SidebarInset>
+        </SidebarProvider>
+    );
+
+    if (!detail) return (
+        <SidebarProvider>
+            <AppSidebar />
+            <SidebarInset>
+                <header className="relative flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
+                    <div className="flex items-center gap-2 px-4">
+                        <SidebarTrigger className="-ml-1" />
+                        <Separator orientation="vertical" className="mr-2 h-4" />
+                        <BreadCrumb />
+                    </div>
+                </header>
+                <div className="text-center py-12">Transaction details not found.</div>
+            </SidebarInset>
+        </SidebarProvider>
+    );
 
     return (
-        <div className="container mx-auto py-6">
-            <div className="flex items-center mb-4">
-                 <Button variant="outline" size="icon" onClick={() => router.back()}>
-                    <ArrowLeft className="h-4 w-4" />
-                </Button>
-                <h1 className="text-2xl font-bold ml-4">Ledger Entry Details</h1>
-            </div>
-
-            <Card>
-                <CardHeader>
-                    <div className="flex justify-between items-start">
-                        <div>
-                            <CardTitle>Transaction: {resolvedParams?.transactionId}</CardTitle>
-                            <CardDescription>{new Date(detail.date).toUTCString()}</CardDescription>
-                        </div>
-                        <Badge variant="outline" className="text-lg">
-                            {detail.type.replace(/_/g, ' ')}
-                        </Badge>
+        <SidebarProvider>
+            <AppSidebar />
+            <SidebarInset>
+                <header className="relative flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
+                    <div className="flex items-center gap-2 px-4">
+                        <SidebarTrigger className="-ml-1" />
+                        <Separator orientation="vertical" className="mr-2 h-4" />
+                        <BreadCrumb />
                     </div>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                    <div>
-                        <p className="text-sm text-muted-foreground">Amount</p>
-                        <p className="text-4xl font-bold">
-                             {parseFloat(detail.amount).toLocaleString('en-US', { style: 'currency', currency: 'BDT' })}
-                        </p>
+                </header>
+                <div className="container mx-auto py-6 px-4">
+                    <div className="flex items-center justify-between">
+                        <Button variant="outline" size="sm" asChild className="mb-4">
+                            <Link href={`/Accounts/daily-reports/central-cash-ledger/${resolvedParams?.centralCashAccountId}`}>
+                                <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
+                            </Link>
+                        </Button>
                     </div>
-                    <hr />
-                    <TransferDetails detail={detail} />
-                    <DirectMovementDetails detail={detail} />
-                </CardContent>
-            </Card>
-        </div>
+                    <Card>
+                        <CardHeader>
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <CardTitle>Transaction: {resolvedParams?.transactionId}</CardTitle>
+                                    <CardDescription>{new Date(detail.date).toUTCString()}</CardDescription>
+                                </div>
+                                <Badge variant="outline" className="text-lg">
+                                    {detail.type.replace(/_/g, ' ')}
+                                </Badge>
+                            </div>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            <div>
+                                <p className="text-sm text-muted-foreground">Amount</p>
+                                <p className="text-4xl font-bold">
+                                    {parseFloat(detail.amount).toLocaleString('en-US', { style: 'currency', currency: 'BDT' })}
+                                </p>
+                            </div>
+                            <hr />
+                            <TransferDetails detail={detail} />
+                            <DirectMovementDetails detail={detail} />
+                        </CardContent>
+                    </Card>
+                </div>
+            </SidebarInset>
+        </SidebarProvider>
     );
 }

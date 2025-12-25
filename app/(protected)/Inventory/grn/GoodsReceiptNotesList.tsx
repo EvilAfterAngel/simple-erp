@@ -17,7 +17,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { formatDate } from "@/lib/utils/utils";
 import { useDebounce } from "use-debounce";
-import { usePermissions } from "@/context/PermissionContext";
+import { useAuth } from "@/context/AuthContext";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -45,7 +45,7 @@ export default function GoodsReceiptNotesList() {
   const [statusFilter, setStatusFilter] = useState<GRNStatus | "all">("all");
   const [ordering, setOrdering] = useState<string>("-received_at");
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
-  const { can, isLoading: permissionsLoading } = usePermissions();
+  const { can, loading } = useAuth();
 
   const fetchGrns = useCallback(async () => {
     setIsLoading(true);
@@ -70,8 +70,11 @@ export default function GoodsReceiptNotesList() {
   }, [currentPage, debouncedSearchTerm, statusFilter, ordering]);
 
   useEffect(() => {
-    fetchGrns();
-  }, [fetchGrns]);
+    if (!loading) {
+      fetchGrns();
+    }
+  }, [fetchGrns, loading]);
+
   useEffect(() => {
     if (currentPage !== 1) {
       setCurrentPage(1);
@@ -157,7 +160,7 @@ export default function GoodsReceiptNotesList() {
     return pages;
   };
 
-  if (permissionsLoading) {
+  if (loading) {
       return (
           <div className="flex items-center justify-center h-screen">
               <Loader2 className="h-8 w-8 animate-spin" />

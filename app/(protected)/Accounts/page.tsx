@@ -1,6 +1,6 @@
 
 import type { Metadata } from 'next';
-import Dashboard from "./dashboard/page"
+import Dashboard from "./dashboard/Dashboard"
 
 export const metadata: Metadata = {
   title: 'Dashboard',

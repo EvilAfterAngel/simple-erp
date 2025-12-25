@@ -8,6 +8,10 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft } from "lucide-react";
 import { getCentralCash, getCentralCashLedger } from "../../actions/ccactions";
 import { CentralCashTransaction } from "../../types/cctypes";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { Separator } from "@/components/ui/separator";
+import BreadCrumb from "@/components/BreadCrumb";
 
 export default async function CentralCashDetailPage({ params }: { params: { id: string } }) {
   const accountId = Number(params.id);
@@ -21,9 +25,18 @@ export default async function CentralCashDetailPage({ params }: { params: { id: 
       getCentralCash(accountId),
       getCentralCashLedger(accountId),
     ]);
-
     return (
-      <div className="p-4 md:p-8 max-w-7xl mx-auto bg-background text-foreground">
+      <SidebarProvider>
+            <AppSidebar />
+            <SidebarInset>
+              <header className="relative flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
+                    <div className="flex items-center gap-2 px-4">
+                        <SidebarTrigger className="-ml-1" />
+                        <Separator orientation="vertical" className="mr-2 h-4" />
+                        <BreadCrumb />
+                    </div>
+                </header>
+      <div className="w-full max-w-7xl mx-auto mt-8 text-foreground">
         <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
           <div>
             <Button asChild variant="outline" size="sm" className="mb-4">
@@ -88,6 +101,9 @@ export default async function CentralCashDetailPage({ params }: { params: { id: 
           </CardContent>
         </Card>
       </div>
+      </SidebarInset>
+      <AppSidebar />
+      </SidebarProvider>
     );
   } catch (error) {
     console.error("Failed to fetch account details:", error);

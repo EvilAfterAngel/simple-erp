@@ -8,11 +8,12 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
-import { Search, Loader2 } from 'lucide-react';
+import { Search, Loader2, ArrowLeft } from 'lucide-react';
 import { getAllBranches } from '@/app/(protected)/Settings/branch/actions/Branchactions';
 import type { Branch } from '@/app/(protected)/Settings/branch/types/branchtypes';
 import { PaginatedTransactions, PaymentType, Transaction } from './types/transaction-logTypes';
 import { getAllPaymentTypes, getTransactions } from './actions/transaction-logActions';
+import Link from 'next/link';
 
 type DateRange = {
   from?: Date;
@@ -158,22 +159,56 @@ const getDetailsText = (transaction: Transaction): string => {
     return transaction.source_object_display;
   }
   
+  // Handle null or undefined
+  if (!transaction.source_object_display) {
+    return transaction.notes || 'No additional details';
+  }
+  
   // Handle object source_object_display
-  if (transaction.source_object_display && typeof transaction.source_object_display === 'object') {
-    const sourceObj = transaction.source_object_display;
-    
-    // Check for invoice payment
-    if ('invoice' in sourceObj && sourceObj.invoice) {
-      return `Payment for Invoice #${sourceObj.invoice}`;
+  const sourceObj = transaction.source_object_display;
+  
+  // First check for invoice payment (your main case based on the data)
+  if ('invoice' in sourceObj && sourceObj.invoice) {
+    // Check if invoice is an object with invoice_number property
+    if (typeof sourceObj.invoice === 'object' && sourceObj.invoice !== null) {
+      const invoice = sourceObj.invoice as any;
+      if (invoice.invoice_number) {
+        return `Payment for Invoice #${invoice.invoice_number}`;
+      }
+      if (invoice.id) {
+        return `Payment for Invoice ID: ${invoice.id}`;
+      }
     }
-    // Check for purchase payment
-    if ('purchase_order' in sourceObj && sourceObj.purchase_order) {
+    // Check if invoice is just a number
+    else if (typeof sourceObj.invoice === 'number') {
+      return `Payment for Invoice ID: ${sourceObj.invoice}`;
+    }
+    // Check if invoice is a string
+    else if (typeof sourceObj.invoice === 'string') {
+      return `Payment for Invoice: ${sourceObj.invoice}`;
+    }
+  }
+  
+  // Check for purchase payment
+  if ('purchase_order' in sourceObj && sourceObj.purchase_order) {
+    if (typeof sourceObj.purchase_order === 'object' && sourceObj.purchase_order !== null) {
+      const po = sourceObj.purchase_order as any;
+      if (po.po_number) {
+        return `Payment for PO #${po.po_number}`;
+      }
+    } else {
       return `Payment for PO #${sourceObj.purchase_order}`;
     }
-    // Check for amount field as fallback
-    if ('amount' in sourceObj) {
-      return `Transaction amount: ${sourceObj.amount}`;
-    }
+  }
+  
+  // Check for petty cash expense name
+  if ('name' in sourceObj && sourceObj.name) {
+    return `Petty Cash: ${sourceObj.name}`;
+  }
+  
+  // Check for amount field as fallback
+  if ('amount' in sourceObj) {
+    return `Transaction amount: ${sourceObj.amount}`;
   }
   
   // Priority 2: Transaction notes
@@ -244,6 +279,14 @@ const getDetailsText = (transaction: Transaction): string => {
 
   return (
     <div className="container mx-auto py-6">
+      <div className="flex items-center justify-between">
+                <Button variant="outline" size="sm" asChild className="mb-4">
+                    {/* NOTE: This implementation uses a static Link to navigate back to /Sale */}
+                    <Link href="/Accounts/daily-reports">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
+                    </Link>
+                </Button>
+            </div>
       <Card>
         <CardHeader>
           <CardTitle>Transaction Log</CardTitle>

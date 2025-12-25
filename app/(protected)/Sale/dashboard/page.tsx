@@ -1,13 +1,13 @@
-import { Metadata } from 'next'
-import { AppSidebar } from "@/components/app-sidebar"
-import { Breadcrumb,BreadcrumbItem,BreadcrumbLink,BreadcrumbList,BreadcrumbPage,BreadcrumbSeparator,} from "@/components/ui/breadcrumb"
-import { Separator } from "@/components/ui/separator"
-import { SidebarInset,SidebarProvider,SidebarTrigger,
-} from "@/components/ui/sidebar"
-import { SalesBarChart } from "../components/charts/sales-bar-chart"
-import { QuotationStatusChart } from "../components/charts/quotation-status-chart"
-import { fetchMonthlySales, fetchQuotationStatus, fetchCurrentUser } from "../actions/DashboardActions"
-import { DashboardData, MonthlySalesData, QuotationStatusData, UserData } from "../types/DashboardTypes"
+import { Metadata } from 'next';
+import { AppSidebar } from "@/components/app-sidebar";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Separator } from "@/components/ui/separator";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+// Assuming these paths are correct for the sales dashboard components
+import { SalesBarChart } from "../components/charts/sales-bar-chart";
+import { QuotationStatusChart } from "../components/charts/quotation-status-chart";
+import { fetchMonthlySales, fetchQuotationStatus, fetchCurrentUser } from "../actions/DashboardActions";
+import { DashboardData, MonthlySalesData, QuotationStatusData, UserData } from "../types/DashboardTypes";
 
 const defaultDashboardData: DashboardData = {
   summary: {
@@ -16,12 +16,11 @@ const defaultDashboardData: DashboardData = {
     average_sale_value: 0,
   },
   monthly_breakdown: [],
-}
+};
 
 async function getSalesData(): Promise<DashboardData> {
   try {
-    const salesData = await fetchMonthlySales()
-    
+    const salesData = await fetchMonthlySales();
     return {
       summary: {
         total_revenue: parseFloat(salesData.summary.total_revenue as any) || 0,
@@ -34,41 +33,44 @@ async function getSalesData(): Promise<DashboardData> {
       }))
     };
   } catch (error) {
-    console.error('Failed to fetch sales data:', error)
-    return defaultDashboardData
+    console.error('Failed to fetch sales data:', error);
+    return defaultDashboardData;
   }
 }
 
 function enhanceChartData(originalData: MonthlySalesData[]): { date: string; total_sales: number }[] {
-  if (!originalData || originalData.length === 0) return []
+  if (!originalData || originalData.length === 0) return [];
 
+  // This enhancement logic seems specific to displaying a smooth chart even with sparse data.
+  // We'll keep it as is, as it's not permission-related.
   if (originalData.length <= 3) {
-    const enhancedData = [...originalData]
-    const firstDate = new Date(originalData[0].month)
-    const lastDate = new Date(originalData[originalData.length - 1].month)
+    const enhancedData = [...originalData];
+    // Ensure dates are valid for manipulation
+    const firstDate = originalData.length > 0 ? new Date(originalData[0].month) : new Date();
+    const lastDate = originalData.length > 0 ? new Date(originalData[originalData.length - 1].month) : new Date();
 
     for (let i = 1; i <= 2; i++) {
-      const prevDate = new Date(firstDate)
-      prevDate.setMonth(prevDate.getMonth() - i)
-      enhancedData.unshift({ month: prevDate.toISOString().split('T')[0], total_sales: 0 })
+      const prevDate = new Date(firstDate);
+      prevDate.setMonth(prevDate.getMonth() - i);
+      enhancedData.unshift({ month: prevDate.toISOString().split('T')[0], total_sales: 0 });
     }
 
     for (let i = 1; i <= 2; i++) {
-      const nextDate = new Date(lastDate)
-      nextDate.setMonth(nextDate.getMonth() + i)
-      enhancedData.push({ month: nextDate.toISOString().split('T')[0], total_sales: 0 })
+      const nextDate = new Date(lastDate);
+      nextDate.setMonth(nextDate.getMonth() + i);
+      enhancedData.push({ month: nextDate.toISOString().split('T')[0], total_sales: 0 });
     }
     
     return enhancedData.map(item => ({
       date: item.month,
       total_sales: Number(item.total_sales) || 0
-    }))
+    }));
   }
   
   return originalData.map(item => ({
     date: item.month,
     total_sales: Number(item.total_sales) || 0
-  }))
+  }));
 }
 
 function findBestMonth(data: MonthlySalesData[]): { month: string; sales: number } | null {
@@ -106,6 +108,7 @@ async function getCurrentUser(): Promise<UserData | null> {
     return null;
   }
 }
+
 export const metadata: Metadata = {
   title: 'Sales Dashboard | Analytics & Performance',
   description: 'Comprehensive sales dashboard with revenue analytics, monthly performance tracking, quotation funnel analysis, and business insights',
@@ -153,7 +156,7 @@ export const metadata: Metadata = {
       'max-snippet': -1,
     },
   },
-}
+};
 
 export default async function Page() {
   const [dashboardData, quotationData, currentUser] = await Promise.all([
@@ -162,16 +165,28 @@ export default async function Page() {
     getCurrentUser(),
   ]);
 
-  const userRoles = currentUser?.groups?.map(group => group.name) ?? [];
-  const isAdminOrManager = userRoles.includes('Administrator Admin') || userRoles.includes('Manager');
-  const isSaleSupport = currentUser?.department?.department_name === "Sale Support";
+  const userGroups = currentUser?.groups?.map(group => group.name) ?? [];
+  const userDepartmentName = currentUser?.department?.department_name;
+  const isSuperuser = currentUser?.is_superuser ?? false;
+
+  // Updated permission flags based on backend
+  const isAdmin = isSuperuser || userGroups.includes('Admin');
+  // Manager includes Admin as well for dashboard view purposes, meaning Manager sees the comprehensive view
+  const isManager = isAdmin || userGroups.includes('Manager'); 
+  // This replaces the old 'isSaleSupport' check. Now it looks for the core 'Sale' department.
+  const isSaleDepartmentUser = userDepartmentName === "Sale"; 
+
+  // Decide if the user should see the restricted "Sale Department" view.
+  // This applies if they are in the "Sale" department AND are NOT an Admin or Manager (group role).
+  const showRestrictedSaleDepartmentView = isSaleDepartmentUser && !isAdmin && !isManager;
 
   const { summary, monthly_breakdown } = dashboardData;
   const chartData = enhanceChartData(monthly_breakdown);
   const bestMonth = findBestMonth(monthly_breakdown);
 
-  const QuickNavigation = () => {
-    if (isSaleSupport) {
+  // QuickNavigation component logic adapted to the new flag
+  const QuickNavigation = ({ isRestricted = false }: { isRestricted?: boolean }) => {
+    if (isRestricted) {
       return (
         <div className="bg-muted/50 rounded-xl p-4">
           <h3 className="font-semibold text-lg mb-3 text-muted-foreground">Quick Navigation</h3>
@@ -183,6 +198,7 @@ export default async function Page() {
       );
     }
 
+    // Full navigation for everyone else
     return (
       <div className="bg-muted/50 rounded-xl p-4">
         <h3 className="font-semibold text-lg mb-3 text-muted-foreground">Quick Navigation</h3>
@@ -196,8 +212,9 @@ export default async function Page() {
           <a href="/Sale/refund-receipts" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Invoice Refund Receipts</a>
           <a href="/Sale/quotations" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Quotation</a>
           <a href="/Sale/challan" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Challan</a>
+          <a href="/Sale/transferdailycash" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Daily Cash Transfer</a>
           <a href="/Sale/branchexpense" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Branch Expense</a>
-          <a href="/Sale/branch-expenses" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Daily Sale Report</a>
+          <a href="/Sale/dailyreports" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Daily Sale Report</a>
           <a href="/Sale/stock" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Product Stock</a>
         </div>
       </div>
@@ -232,9 +249,27 @@ export default async function Page() {
         </header>
 
         <div className="flex flex-1 flex-col gap-4 p-4 pt-0 overflow-y-auto">
-          {isAdminOrManager && !isSaleSupport ? (
+          {/* Conditional rendering for the main dashboard content */}
+          {showRestrictedSaleDepartmentView ? (
             <>
-              {/* --- Row 1: Summary Cards --- */}
+              {/* If restricted, only show Quick Navigation (restricted version) */}
+              <QuickNavigation isRestricted={true} />
+              {/* You might want to add some basic KPIs or read-only operational info here for restricted users */}
+              <div className="grid auto-rows-min gap-4 md:grid-cols-2 lg:grid-cols-3">
+                <div className="bg-muted/50 rounded-xl p-4">
+                  <h3 className="font-semibold mb-2 text-muted-foreground">Total Sales Count</h3>
+                  <p className="text-2xl font-bold">{summary.total_sales_count}</p>
+                </div>
+                {/* Perhaps add a direct link to their operational tools here if needed */}
+                <div className="bg-muted/50 rounded-xl p-4">
+                  <h3 className="font-semibold mb-2 text-muted-foreground">Total Quotations Created</h3>
+                  <p className="text-2xl font-bold">{quotationData.reduce((acc, curr) => acc + curr.total_created, 0)}</p>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* --- Row 1: Summary Cards (Full View for Admin/Manager/Others) --- */}
               <div className="grid auto-rows-min gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <div className="bg-muted/50 rounded-xl p-4">
                   <h3 className="font-semibold mb-2 text-muted-foreground">Total Revenue</h3>
@@ -301,11 +336,12 @@ export default async function Page() {
                   </div>
                 )}
               </div>
+              {/* Full Quick Navigation for non-restricted users */}
+              <QuickNavigation isRestricted={false} /> 
             </>
-          ) : null}
-          <QuickNavigation />
+          )}
         </div>
       </SidebarInset>
     </SidebarProvider>
-  )
+  );
 }

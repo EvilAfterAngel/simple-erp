@@ -20,7 +20,7 @@ import { useDebounce } from "use-debounce";
 import { InventoryAdjustment, ProductForSelect, WarehouseForSelect, CreateInventoryAdjustmentPayload, ADJUSTMENT_TYPE_CHOICES } from "./types/audit-adjustmentTypes";
 import { getInventoryAdjustments, createInventoryAdjustment, searchProducts, getAllWarehouses } from "./actions/audits-adjustment";
 import { CommandLoading } from "cmdk";
-import { usePermissions } from "@/context/PermissionContext";
+import { useAuth } from "@/context/AuthContext";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -43,7 +43,7 @@ export default function InventoryAdjustmentPage() {
   const [productSearchInput, setProductSearchInput] = useState("");
   const [isSearchingProducts, setIsSearchingProducts] = useState(false);
   const [debouncedProductSearch] = useDebounce(productSearchInput, 300);
-  const { can, isLoading: permissionsLoading } = usePermissions();
+  const { can, user, loading } = useAuth();
 
   const fetchAdjustments = useCallback(async (page: number, search: string) => {
     setPageLoading(true);
@@ -65,7 +65,7 @@ export default function InventoryAdjustmentPage() {
   }, []);
 
   useEffect(() => {
-    if (!permissionsLoading) {
+    if (!loading) {
         async function loadWarehouses() {
           try {
             const warehousesData = await getAllWarehouses();
@@ -76,7 +76,7 @@ export default function InventoryAdjustmentPage() {
         }
         loadWarehouses();
     }
-  }, [permissionsLoading]);
+  }, [loading]);
 
   useEffect(() => {
     async function performSearch() {
@@ -98,10 +98,10 @@ export default function InventoryAdjustmentPage() {
   }, [debouncedProductSearch]);
 
   useEffect(() => {
-    if (!permissionsLoading) {
+    if (!loading) {
         fetchAdjustments(currentPage, debouncedSearchTerm);
     }
-  }, [currentPage, debouncedSearchTerm, fetchAdjustments, permissionsLoading]);
+  }, [currentPage, debouncedSearchTerm, fetchAdjustments, loading]);
 
   useEffect(() => {
     if (debouncedSearchTerm && currentPage !== 1) {
@@ -132,7 +132,7 @@ export default function InventoryAdjustmentPage() {
   };
 
   const handleSubmit = async () => {
-    if (!can('add_inventoryadjustment')) {
+    if (!can('add')) {
         toast.error("You don't have permission to add inventory adjustments.");
         return;
     }
@@ -212,7 +212,7 @@ export default function InventoryAdjustmentPage() {
     ? products.find(p => p.id === newAdjustment.product)?.product_name || productSearchInput
     : "Select product...";
     
-  if (permissionsLoading) {
+  if (loading) {
       return (
           <div className="flex items-center justify-center h-screen">
               <Loader2 className="h-8 w-8 animate-spin" />
@@ -220,7 +220,7 @@ export default function InventoryAdjustmentPage() {
       );
   }
 
-  if (!can('view_inventoryadjustment')) {
+  if (!can('view')) {
       return (
           <div className="w-full max-w-7xl mx-auto mt-8 text-center">
               <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
@@ -245,7 +245,7 @@ export default function InventoryAdjustmentPage() {
         <CardHeader>
           <div className="flex justify-between items-center">
             <CardTitle>Adjustment History ({totalCount})</CardTitle>
-            {can('add_inventoryadjustment') && <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            {can('add') && <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
               <DialogTrigger asChild>
                 <Button>
                   <PlusCircle className="mr-2 h-4 w-4" /> Add New Adjustment

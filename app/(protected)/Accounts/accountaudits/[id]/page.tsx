@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { getAccountAudit } from "@/app/Accounts/accountaudits/actions/accountauditsactions";
-import { AccountAudit, AuditedObjectDetails } from "@/app/Accounts/accountaudits/types/auditTypes";
+import { getAccountAudit } from "@/app/(protected)/Accounts/accountaudits/actions/accountauditsactions";
+import { AccountAudit, AuditedObjectDetails } from "@/app/(protected)/Accounts/accountaudits/types/auditTypes";
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, FileJson, Package} from "lucide-react";

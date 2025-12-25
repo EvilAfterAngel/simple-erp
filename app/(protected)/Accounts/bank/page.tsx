@@ -6,7 +6,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import BreadCrumb from "@/components/BreadCrumb";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Button } from "@/components/ui/button";
-import { CreditCard, Banknote, Landmark, Coins, Smartphone } from 'lucide-react';
+import { CreditCard, Banknote, Landmark, Coins, Smartphone, ArrowLeft } from 'lucide-react';
 import Banks from './banks/bank';
 import BankAccounts from './bankaccounts/bankaccount';
 import PaymentTypes from './paymentTypes/patymenttypes';
@@ -14,6 +14,8 @@ import BranchCashAccounts from './branchaccounts/branchaccounts';
 import MFSPayments from './mfspaymet/mfspayment';
 import PettyCashAccounts from './pettycashaccounts/pettycashaccounts';
 import CentralCashAccounts from './centralcashaccounts/centralcashaccounts';
+import { Toaster } from '@/components/ui/sonner';
+import Link from 'next/link';
 
 type BankPagesType = "all bank" | "bank account's" | "mfs account" | "cash account's"| "petty cash balance"| "payment type's"| "central cash balance";
 
@@ -103,7 +105,17 @@ function PageSwitcher({ activePage, setActivePage }: PageSwitcherProps) {
     }
 
     return (
-        <div className="w-full max-w-7xl mx-auto mt-8 bg-background text-foreground">
+        <div className="w-full max-w-7xl mx-auto mt-8 text-foreground">
+            <Toaster />
+
+            <div className="flex items-center justify-between">
+                <Button variant="outline" size="sm" asChild className="mb-4">
+                    {/* NOTE: This implementation uses a static Link to navigate back to /Sale */}
+                    <Link href="/Accounts">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
+                    </Link>
+                </Button>
+            </div>
             <div className="px-6">
                 <div className="flex space-x-2 justify-start">
                     <PageButton

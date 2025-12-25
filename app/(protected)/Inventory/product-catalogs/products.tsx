@@ -1,4 +1,3 @@
-// path: app/Inventory/products/page.tsx
 "use client";
 
 import Image from "next/image";
@@ -15,8 +14,30 @@ import { SkeletonCard } from "@/components/ui/skeleton-card";
 import { Carousel,CarouselContent,CarouselItem,CarouselNext,CarouselPrevious,} from "@/components/ui/carousel";
 import { getProducts } from "./actions/products";
 import { getBrands } from "../brand/actions/Brandsactions";
-import { formatCurrency, getAbsoluteImageUrl } from "@/lib/utils/utils";
+import { formatCurrency } from "@/lib/utils/utils";
+import { API_MEDIA_URL } from "@/config/defaults"; // Import the URL
+
 const ITEMS_PER_PAGE = 10;
+
+// Add this helper function
+function getAbsoluteImageUrl(imageUrl: string | null | undefined): string {
+  if (!imageUrl) {
+    return '';
+  }
+  
+  // If already absolute
+  if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+    return imageUrl;
+  }
+  
+  // If starts with /media/
+  if (imageUrl.startsWith('/media/')) {
+    return `${API_MEDIA_URL}${imageUrl}`;
+  }
+  
+  // Default case
+  return `${API_MEDIA_URL}${imageUrl}`;
+}
 
 function ProductCarousel({
     images,
@@ -156,12 +177,12 @@ export default function Products() {
                                                     {product.main_image_url ? (
                                                         <div className="bg-gray-200 border-2 border-dashed rounded-t-lg w-full h-40 flex items-center justify-center overflow-hidden cursor-pointer" onClick={() => handleProductClick(product)}>
                                                             <Image 
-                            src={getAbsoluteImageUrl(product.main_image_url)}
-                            alt={product.product_name} 
-                            fill 
-                            style={{ objectFit: "cover" }} 
-                            className="rounded-t-lg hover:opacity-90 transition-opacity" 
-                        />
+                                                                src={getAbsoluteImageUrl(product.main_image_url)}
+                                                                alt={product.product_name} 
+                                                                fill 
+                                                                style={{ objectFit: "cover" }} 
+                                                                className="rounded-t-lg hover:opacity-90 transition-opacity" 
+                                                            />
                                                         </div>
                                                     ) : (
                                                         <div className="bg-gray-200 border-2 border-dashed rounded-t-lg w-full h-40 flex items-center justify-center cursor-pointer" onClick={() => handleProductClick(product)}>
@@ -187,7 +208,13 @@ export default function Products() {
                                             <div className="relative">
                                                 {product.main_image_url ? (
                                                     <div className="bg-gray-200 border-2 border-dashed rounded-t-lg w-full h-40 flex items-center justify-center overflow-hidden cursor-pointer" onClick={() => handleProductClick(product)}>
-                                                        <Image src={product.main_image_url} alt={product.product_name} fill style={{ objectFit: "cover" }} className="rounded-t-lg hover:opacity-90 transition-opacity" />
+                                                        <Image 
+                                                            src={getAbsoluteImageUrl(product.main_image_url)} 
+                                                            alt={product.product_name} 
+                                                            fill 
+                                                            style={{ objectFit: "cover" }} 
+                                                            className="rounded-t-lg hover:opacity-90 transition-opacity" 
+                                                        />
                                                     </div>
                                                 ) : (
                                                     <div className="bg-gray-200 border-2 border-dashed rounded-t-lg w-full h-40 flex items-center justify-center cursor-pointer" onClick={() => handleProductClick(product)}>

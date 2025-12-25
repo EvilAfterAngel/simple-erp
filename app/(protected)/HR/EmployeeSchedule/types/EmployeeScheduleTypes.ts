@@ -23,6 +23,8 @@ function createPaginatedResponseSchema<T extends z.ZodTypeAny>(itemSchema: T) {
  * Represents a single employee object as received from the EmployeeViewSet.
  */
 export interface Employee {
+    last_name: string;
+    first_name: string;
     id: number;
     email: string;
     full_name: string;
@@ -95,14 +97,13 @@ export const paginatedEmployeeScheduleSchema = createPaginatedResponseSchema(emp
 export type PaginatedEmployeeScheduleResponse = z.infer<typeof paginatedEmployeeScheduleSchema>;
 
 export const createEmployeeScheduleRequestSchema = z.object({
-    employee: z.number({ required_error: "Employee is required." }),
+    employee: z.number().min(1, "Employee is required."),
     day_of_week: z.union([
-        z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)
-    ], {
-        required_error: "Day of the week is required.",
-    }),
-    start_time: z.string({ required_error: "Start time is required." }).regex(/^\d{2}:\d{2}(:\d{2})?$/, "Invalid time format. Use HH:MM or HH:MM:SS."),
-    end_time: z.string({ required_error: "End time is required." }).regex(/^\d{2}:\d{2}(:\d{2})?$/, "Invalid time format. Use HH:MM or HH:MM:SS."),
+        z.literal(0), z.literal(1), z.literal(2), z.literal(3), 
+        z.literal(4), z.literal(5), z.literal(6)
+    ]),
+    start_time: z.string().min(1, "Start time is required.").regex(/^\d{2}:\d{2}(:\d{2})?$/, "Invalid time format. Use HH:MM or HH:MM:SS."),
+    end_time: z.string().min(1, "End time is required.").regex(/^\d{2}:\d{2}(:\d{2})?$/, "Invalid time format. Use HH:MM or HH:MM:SS."),
     effective_start_date: z.string().nullable().optional(),
     effective_end_date: z.string().nullable().optional(),
 }).superRefine((data, ctx) => {

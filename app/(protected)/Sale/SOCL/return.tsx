@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -39,6 +39,7 @@ import {
   CashAccount
 } from './types/types';
 import { formatCurrency, formatDate } from '@/lib/utils/utils';
+import { useAuth } from "@/context/AuthContext"; // Import the permissions hook
 
 const STATUS_CONFIG: Record<ReturnStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
   pending_approval: { label: 'Pending Approval', variant: 'secondary' },
@@ -60,6 +61,18 @@ export default function ReturnManagementPage() {
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get('tab') as TabType) || 'all';
 
+  // --- PERMISSIONS START ---
+  const { can, loading: authLoading } = useAuth();
+  
+  // Mapping permissions based on AuthContext.tsx logic:
+  // User can create if they have 'add' permission.
+  const canCreateReturn = useMemo(() => can('add'), [can]);
+  // Manager/Admin roles typically need 'change' (approve/process) and 'delete'
+  const canManageReturns = useMemo(() => can('change') || can('delete'), [can]); 
+  const canApproveOrProcess = useMemo(() => can('change'), [can]);
+  const canDelete = useMemo(() => can('delete'), [can]);
+  // --- PERMISSIONS END ---
+
   const [activeTab, setActiveTab] = useState<TabType>(initialTab);
   const [returns, setReturns] = useState<Return[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,26 +85,26 @@ export default function ReturnManagementPage() {
   const [selectedReturn, setSelectedReturn] = useState<Return | null>(null);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
 
-  // Dialog states
   const [rejectionReason, setRejectionReason] = useState('');
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
   const [receiptDialogOpen, setReceiptDialogOpen] = useState(false);
   const [receiptData, setReceiptData] = useState<RefundReceipt | null>(null);
   const [processRefundDialogOpen, setProcessRefundDialogOpen] = useState(false);
 
-  // Refund form state
   const [refundPayload, setRefundPayload] = useState<ProcessRefundPayload>({
     refund_method: 'original',
     payment_type: undefined,
   });
 
-  // Data for forms
   const [paymentTypes, setPaymentTypes] = useState<PaymentType[]>([]);
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
   const [mfsAccounts, setMfsAccounts] = useState<MFSAccount[]>([]);
   const [cashAccounts, setCashAccounts] = useState<CashAccount[]>([]);
+  
+  const isPageLoading = loading || authLoading;
 
   const fetchReturns = async () => {
+    if (authLoading) return; // Wait for auth context to load
     try {
       setLoading(true);
       setError(null);
@@ -107,6 +120,7 @@ export default function ReturnManagementPage() {
           response = await getProcessedReturns(page, pageSize);
           break;
         default:
+          // Note: The original implementation filtered by searchTerm/refundMethodFilter only in the 'all' tab.
           response = await getSaleReturns(page, pageSize, searchTerm, 'all', refundMethodFilter);
       }
       setReturns(response.results);
@@ -122,28 +136,32 @@ export default function ReturnManagementPage() {
 
   useEffect(() => {
     fetchReturns();
-  }, [activeTab, page, searchTerm, refundMethodFilter]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, page, searchTerm, refundMethodFilter, authLoading]); // Added authLoading dependency
 
+  const loadFormData = async () => {
+    try {
+      const [pTypes, bAccounts, mAccounts, cAccounts] = await Promise.all([
+        getPaymentTypes(),
+        getBankAccounts(),
+        getMFSAccounts(),
+        getCashAccounts(),
+      ]);
+      setPaymentTypes(pTypes);
+      setBankAccounts(bAccounts);
+      setMfsAccounts(mAccounts);
+      setCashAccounts(cAccounts);
+    } catch (err) {
+      setError("Failed to load required data for processing refunds.");
+      console.error("Error loading form data:", err);
+    }
+  };
+    
   useEffect(() => {
-    const loadFormData = async () => {
-      try {
-        const [pTypes, bAccounts, mAccounts, cAccounts] = await Promise.all([
-          getPaymentTypes(),
-          getBankAccounts(),
-          getMFSAccounts(),
-          getCashAccounts(),
-        ]);
-        setPaymentTypes(pTypes);
-        setBankAccounts(bAccounts);
-        setMfsAccounts(mAccounts);
-        setCashAccounts(cAccounts);
-      } catch (err) {
-        setError("Failed to load required data for processing refunds.");
-        console.error("Error loading form data:", err);
-      }
-    };
-    loadFormData();
-  }, []);
+    if (!authLoading) {
+        loadFormData();
+    }
+  }, [authLoading]);
 
   useEffect(() => {
     const params = new URLSearchParams(searchParams);
@@ -152,12 +170,18 @@ export default function ReturnManagementPage() {
     } else {
       params.delete('tab');
     }
+    // Only push if pathname changes, or parameters change to avoid unnecessary re-renders
     const newUrl = params.toString() ? `?${params.toString()}` : window.location.pathname;
-    window.history.replaceState(null, '', newUrl);
-  }, [activeTab]);
-
+    if (window.location.search !== newUrl.substring(newUrl.indexOf('?'))) {
+        router.replace(newUrl);
+    }
+  }, [activeTab, searchParams, router]);
 
   const handleApprove = async (returnId: number) => {
+    if (!canApproveOrProcess) {
+      toast.error("Permission Denied", { description: "You are not authorized to approve returns." });
+      return;
+    }
     try {
       setActionLoading(returnId);
       await manageSaleReturnApproval(returnId, { action: 'approve' });
@@ -173,8 +197,13 @@ export default function ReturnManagementPage() {
   };
 
   const handleReject = async (returnId: number) => {
+    if (!canApproveOrProcess) {
+      toast.error("Permission Denied", { description: "You are not authorized to reject returns." });
+      return;
+    }
     if (!rejectionReason.trim()) {
       setError('Rejection reason is required');
+      toast.error('Validation Error', { description: 'Rejection reason is required.' });
       return;
     }
     try {
@@ -194,28 +223,34 @@ export default function ReturnManagementPage() {
   };
 
   const handleProcessRefund = async (returnId: number) => {
-    // --- START: CRITICAL BUG FIX (VALIDATION) ---
+    if (!canApproveOrProcess) {
+      toast.error("Permission Denied", { description: "You are not authorized to process refunds." });
+      return;
+    }
+    
+    const currentReturn = returns.find(r => r.id === returnId);
+    if (!currentReturn) return;
+
     if (refundPayload.refund_method !== 'adjust_due') {
       if (!refundPayload.payment_type) {
         setError('Payment type is required for this refund method.');
         toast.error("Validation Error", { description: "Payment type is required." });
         return;
       }
+      // Check for exactly one source account if not adjusting due
+      const sourceAccountSelected = [
+          refundPayload.bank_account_id, 
+          refundPayload.mfs_account_id, 
+          refundPayload.cash_account_id
+      ].filter(id => id != null && id !== 0).length;
 
-      const accountCount = [
-        refundPayload.bank_account_id,
-        refundPayload.mfs_account_id,
-        refundPayload.cash_account_id
-      ].filter(id => id != null).length;
-
-      if (accountCount !== 1) {
-        setError('You must select exactly one source account (Bank, MFS, or Cash).');
+      if (sourceAccountSelected !== 1) {
+        setError('You must select exactly one source account (Bank, MFS, or Cash) for direct refunds.');
         toast.error("Validation Error", { description: "You must select exactly one source account." });
         return;
       }
     }
-    // --- END: CRITICAL BUG FIX ---
-
+    
     try {
       setActionLoading(returnId);
       await processSaleRefund(returnId, refundPayload);
@@ -246,6 +281,27 @@ export default function ReturnManagementPage() {
 
   const totalPages = Math.ceil(totalCount / pageSize);
 
+  if (authLoading) {
+    return (
+      <div className="flex justify-center items-center h-screen">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      </div>
+    );
+  }
+  
+  // Fallback if user cannot even view the list
+  if (!can('view') && !canCreateReturn && !canManageReturns) {
+     return (
+        <div className="container mx-auto py-6 space-y-6">
+            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mt-6" role="alert">
+                <p className="font-bold">Access Denied</p>
+                <p className="block sm:inline">You do not have permission to view the Return Management page.</p>
+            </div>
+        </div>
+    );
+  }
+
+
   return (
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex justify-between items-center">
@@ -254,11 +310,13 @@ export default function ReturnManagementPage() {
           <p className="text-muted-foreground">Manage product returns and refund processing</p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={() => router.push('/Sale/SOCL/create')} className="gap-2">
-            <PlusCircle className="h-4 w-4" /> Create Return
-          </Button>
-          <Button onClick={fetchReturns} variant="outline" className="gap-2" disabled={loading}>
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+          {canCreateReturn && (
+            <Button onClick={() => router.push('/Sale/SOCL/create')} className="gap-2">
+              <PlusCircle className="h-4 w-4" /> Create Return
+            </Button>
+          )}
+          <Button onClick={fetchReturns} variant="outline" className="gap-2" disabled={isPageLoading}>
+            <RefreshCw className={`h-4 w-4 ${isPageLoading ? 'animate-spin' : ''}`} /> Refresh
           </Button>
         </div>
       </div>
@@ -268,7 +326,12 @@ export default function ReturnManagementPage() {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div className="flex space-x-1 flex-wrap">
               {(['all', 'pending_approval', 'approved', 'processed'] as TabType[]).map((tab) => (
-                <Button key={tab} variant={activeTab === tab ? 'default' : 'ghost'} onClick={() => { setActiveTab(tab); setPage(1); }} className="capitalize">
+                <Button 
+                    key={tab} 
+                    variant={activeTab === tab ? 'default' : 'ghost'} 
+                    onClick={() => { setActiveTab(tab); setPage(1); }} 
+                    className="capitalize"
+                >
                   {tab.replace(/_/g, ' ')}
                 </Button>
               ))}
@@ -278,7 +341,7 @@ export default function ReturnManagementPage() {
                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Search returns..." className="pl-8" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
               </div>
-              <Select value={refundMethodFilter} onValueChange={(value: RefundMethod | 'all') => setRefundMethodFilter(value)}>
+              <Select value={refundMethodFilter} onValueChange={(value: RefundMethod | 'all') => { setRefundMethodFilter(value); setPage(1); }}>
                 <SelectTrigger className="w-[180px]"><SelectValue placeholder="Refund Method" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Methods</SelectItem>
@@ -291,7 +354,7 @@ export default function ReturnManagementPage() {
 
         <CardContent>
           {error && (<Alert variant="destructive" className="mb-4"><AlertDescription>{error}</AlertDescription></Alert>)}
-          {loading ? (<div className="flex justify-center items-center py-8"><Loader2 className="h-8 w-8 animate-spin" /></div>
+          {isPageLoading ? (<div className="flex justify-center items-center py-8"><Loader2 className="h-8 w-8 animate-spin" /></div>
           ) : returns.length === 0 ? (<div className="text-center py-8 text-muted-foreground">No returns found</div>
           ) : (
             <>
@@ -326,14 +389,16 @@ export default function ReturnManagementPage() {
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuItem onClick={() => setSelectedReturn(returnItem)}><FileText className="h-4 w-4 mr-2" /> View Details</DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            {returnItem.status === 'pending_approval' && (
+                            
+                            {canApproveOrProcess && <DropdownMenuSeparator />}
+                            
+                            {canApproveOrProcess && returnItem.status === 'pending_approval' && (
                               <>
                                 <DropdownMenuItem onClick={() => handleApprove(returnItem.id)} disabled={actionLoading === returnItem.id}><CheckCircle className="h-4 w-4 mr-2" /> {actionLoading === returnItem.id ? 'Approving...' : 'Approve'}</DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => { setSelectedReturn(returnItem); setRejectDialogOpen(true); }}><XCircle className="h-4 w-4 mr-2" /> Reject</DropdownMenuItem>
                               </>
                             )}
-                            {returnItem.status === 'approved' && returnItem.can_process_refund && (
+                            {canApproveOrProcess && returnItem.status === 'approved' && returnItem.can_process_refund && (
                               <DropdownMenuItem onClick={() => { setSelectedReturn(returnItem); setProcessRefundDialogOpen(true); }}><CheckCircle className="h-4 w-4 mr-2" /> Process Refund</DropdownMenuItem>
                             )}
                             {returnItem.status === 'processed' && (<DropdownMenuItem onClick={() => handleViewReceipt(returnItem.id)}><FileText className="h-4 w-4 mr-2" /> View Receipt</DropdownMenuItem>)}
@@ -419,34 +484,59 @@ export default function ReturnManagementPage() {
             <DialogDescription>Select the method and source account. Refund amount: <strong>{formatCurrency(selectedReturn?.total_returned_value)}</strong></DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <Select value={refundPayload.refund_method} onValueChange={(value: RefundMethod) => setRefundPayload({ refund_method: value, payment_type: undefined })}>
+            <Select value={refundPayload.refund_method} onValueChange={(value: RefundMethod) => setRefundPayload({ refund_method: value, payment_type: undefined, bank_account_id: undefined, mfs_account_id: undefined, cash_account_id: undefined })}>
               <SelectTrigger><SelectValue placeholder="Select Refund Method" /></SelectTrigger>
               <SelectContent>{Object.entries(REFUND_METHOD_CONFIG).map(([value, label]) => (<SelectItem key={value} value={value as RefundMethod}>{label}</SelectItem>))}</SelectContent>
             </Select>
 
             {refundPayload.refund_method !== 'adjust_due' && (
               <>
-                <Select value={refundPayload.payment_type ? String(refundPayload.payment_type) : ''} onValueChange={(value) => setRefundPayload(prev => ({ ...prev, payment_type: Number(value) }))}>
+                <Select value={String(refundPayload.payment_type || '')} onValueChange={(value) => setRefundPayload(prev => ({ ...prev, payment_type: Number(value), bank_account_id: undefined, mfs_account_id: undefined, cash_account_id: undefined }))}>
                   <SelectTrigger><SelectValue placeholder="Select Payment Type" /></SelectTrigger>
                   <SelectContent>{paymentTypes.map((pt) => <SelectItem key={pt.id} value={String(pt.id)}>{pt.name}</SelectItem>)}</SelectContent>
                 </Select>
 
-                <Select value={String(refundPayload.bank_account_id || '')} onValueChange={(value) => setRefundPayload(prev => ({ ...prev, bank_account_id: value ? Number(value) : null, mfs_account_id: null, cash_account_id: null }))}>
-                  <SelectTrigger><SelectValue placeholder="Source: Bank Account" /></SelectTrigger>
-                  <SelectContent>{bankAccounts.map((acc) => <SelectItem key={acc.id} value={String(acc.id)}>{acc.account_name} - {acc.account_number}</SelectItem>)}</SelectContent>
+                {/* Bank Account Selection */}
+                <Select value={String(refundPayload.bank_account_id || '')} onValueChange={(value) => setRefundPayload(prev => ({ 
+                    ...prev, 
+                    bank_account_id: value ? Number(value) : undefined, 
+                    mfs_account_id: undefined, 
+                    cash_account_id: undefined 
+                }))}>
+                  <SelectTrigger><SelectValue placeholder="Source: Bank Account (Select one)" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={String(0)} disabled>--- Bank Accounts ---</SelectItem>
+                    {bankAccounts.map((acc) => <SelectItem key={acc.id} value={String(acc.id)}>{acc.account_name} - {acc.account_number}</SelectItem>)}
+                  </SelectContent>
                 </Select>
 
-                <Select value={String(refundPayload.mfs_account_id || '')} onValueChange={(value) => setRefundPayload(prev => ({ ...prev, mfs_account_id: value ? Number(value) : null, bank_account_id: null, cash_account_id: null }))}>
-                  <SelectTrigger><SelectValue placeholder="Source: MFS Account" /></SelectTrigger>
-                  <SelectContent>{mfsAccounts.map((acc) => <SelectItem key={acc.id} value={String(acc.id)}>{acc.provider_name} - {acc.account_number}</SelectItem>)}</SelectContent>
+                {/* MFS Account Selection */}
+                <Select value={String(refundPayload.mfs_account_id || '')} onValueChange={(value) => setRefundPayload(prev => ({ 
+                    ...prev, 
+                    mfs_account_id: value ? Number(value) : undefined, 
+                    bank_account_id: undefined, 
+                    cash_account_id: undefined 
+                }))}>
+                  <SelectTrigger><SelectValue placeholder="Source: MFS Account (Select one)" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={String(0)} disabled>--- MFS Accounts ---</SelectItem>
+                    {mfsAccounts.map((acc) => <SelectItem key={acc.id} value={String(acc.id)}>{acc.provider_name} - {acc.account_number}</SelectItem>)}
+                  </SelectContent>
                 </Select>
 
+                {/* Cash Account Selection */}
                 <Select
                   value={String(refundPayload.cash_account_id || '')}
-                  onValueChange={(value) => setRefundPayload(prev => ({ ...prev, cash_account_id: value ? Number(value) : null, bank_account_id: null, mfs_account_id: null }))}
+                  onValueChange={(value) => setRefundPayload(prev => ({ 
+                    ...prev, 
+                    cash_account_id: value ? Number(value) : undefined, 
+                    bank_account_id: undefined, 
+                    mfs_account_id: undefined 
+                  }))}
                 >
-                  <SelectTrigger><SelectValue placeholder="Source: Cash Account" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder="Source: Cash Account (Select one)" /></SelectTrigger>
                   <SelectContent>
+                    <SelectItem value={String(0)} disabled>--- Cash Accounts ---</SelectItem>
                     {cashAccounts.map((acc) => (
                       <SelectItem key={acc.id} value={String(acc.id)}>
                         {acc.branch_name}

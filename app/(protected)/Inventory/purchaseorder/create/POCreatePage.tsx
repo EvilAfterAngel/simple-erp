@@ -6,12 +6,13 @@ import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Loader2, Search, Package,X, ArrowLeft } from "lucide-react";
+import { Loader2, Search, Package, X, ArrowLeft, ShieldX } from "lucide-react"; // FIXED: Added ShieldX
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Form, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Card } from "@/components/ui/card"; // FIXED: Added Card for the Access Denied message
 import { formatCurrency } from "@/lib/utils/utils";
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -21,8 +22,9 @@ import { Product } from '../../product-catalogs/ProductTypes/ProductType';
 import { CreatePurchaseOrderPayload } from '../types/POtype';
 import { getSuppliers } from '../../supplier/actions/Supplieractions';
 import { getWarehouses } from '@/app/(protected)/Settings/warehouse/actions/Warehouseactions';
-import { getAllProducts, getProducts } from '../../product-catalogs/actions/products';
+import { getProducts } from '../../product-catalogs/actions/products';
 import { createPurchaseOrder } from '../actions/POactions';
+import { useAuth } from '@/context/AuthContext';
 
 const formSchema = z.object({
     supplier_id: z.number().min(1, "Supplier is required."),
@@ -58,6 +60,7 @@ const POCreatePage: React.FC = () => {
     const [isWarehouseLoading, setIsWarehouseLoading] = useState(false);
     const [isProductLoading, setIsProductLoading] = useState(false);
     const [allProducts, setAllProducts] = useState<Product[]>([]);
+    const { can, loading } = useAuth();
 
     const form = useForm<FormData>({
         resolver: zodResolver(formSchema),
@@ -213,6 +216,32 @@ const POCreatePage: React.FC = () => {
         }
     };
 
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center h-screen">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <p className="ml-2 text-muted-foreground">Verifying permissions...</p>
+            </div>
+        );
+    }
+    if (!can('add')) {
+        return (
+            <div className="container mx-auto p-6 text-center">
+              <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50 dark:bg-red-900/20">
+                <div className="flex flex-col items-center gap-4">
+                  <ShieldX className="h-12 w-12 text-red-600 dark:text-red-400" />
+                  <h1 className="text-2xl font-bold text-red-700 dark:text-red-300">Access Denied</h1>
+                  <p className="text-red-600 dark:text-red-400">
+                    You do not have permission to create a new Purchase Order.
+                  </p>
+                  <Link href="/Inventory/purchaseorder">
+                    <Button variant="outline">Back to Purchase Orders</Button>
+                  </Link>
+                </div>
+              </Card>
+            </div>
+        );
+    }
     return (
         <div className="container mx-auto p-6 space-y-6">
             <div className="flex items-center space-x-4">

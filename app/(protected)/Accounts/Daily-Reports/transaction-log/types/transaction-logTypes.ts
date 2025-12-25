@@ -56,34 +56,52 @@ export const userSchema = z.object({
   full_name: z.string().nullable(),
 });
 
-// FIX: Update sourceObjectSchema to handle both objects and strings
+// Define invoice schema separately
+const invoiceSchema = z.union([
+  z.object({
+    id: z.number(),
+    invoice_number: z.string().optional(),
+  }),
+  z.number(),
+  z.string(),
+]);
+
+// Update sourceObjectSchema to handle all cases properly
 export const sourceObjectSchema = z.union([
-  // For detailed object responses (like invoice payments)
+  // For detailed invoice payments (from your data example)
   z.object({
     id: z.number(),
     amount: z.string(),
     payment_type: z.number(),
     payment_date: z.string(),
-    invoice: z.number().optional(),
-    purchase_order: z.number().optional(),
+    invoice: invoiceSchema.optional(),
+    purchase_order: z.any().optional(),
   }),
-  // For string representations (like return descriptions)
+  // For petty cash expenses (from your data example)
+  z.object({
+    id: z.number(),
+    name: z.string().optional(),
+    amount: z.string().optional(),
+    date: z.string().optional(),
+    branch: z.union([z.number(), z.string()]).optional(),
+  }),
+  // For string representations
   z.string(),
   // For empty or null values
   z.null(),
+  z.undefined(),
 ]);
 
 // Consolidated transactionApiSchema with all properties
 export const transactionApiSchema = z.object({
-  id: z.number(),
-  date: z.string().datetime({ offset: true }),
+  id: z.union([z.number(), z.string()]),
+  date: z.string(),
   amount: z.string(),
   transaction_type: z.string(),
   notes: z.string().nullable(),
   has_balance_updated: z.boolean(),
   content_type_model: z.string().nullable(),
-  source_object_id: z.number().nullable(),
-  // FIX: Use the updated sourceObjectSchema that handles both objects and strings
+  source_object_id: z.union([z.number(), z.string()]).nullable(),
   source_object_display: sourceObjectSchema,
   cheque_number: z.string().nullable(),
   cheque_status: z.string().nullable(),
@@ -101,7 +119,6 @@ export const transactionApiSchema = z.object({
   }).nullable().optional(),
 });
 
-// This is the type you will import into your components
 export type Transaction = z.infer<typeof transactionApiSchema>;
 
 export const paginatedTransactionsSchema = z.object({
@@ -111,6 +128,3 @@ export const paginatedTransactionsSchema = z.object({
   results: z.array(transactionApiSchema),
 });
 export type PaginatedTransactions = z.infer<typeof paginatedTransactionsSchema>;
-
-// Remove the duplicate transactionSchema and sourceObjectDisplaySchema at the bottom
-// since they're already defined above

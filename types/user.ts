@@ -1,12 +1,18 @@
 // src/types/user.ts
 import { Branch } from "./inventory";
 import { Department } from "./inventory";
-import { GroupWithFullPermissions } from "./groupsAndpermissions";
+
 
 export interface Permission {
   id: number;
   name: string;
   codename: string;
+}
+
+export interface Group {
+  id: number;
+  name: string;
+  permissions?: any[]; // Keep this flexible for now
 }
 
 export interface User {
@@ -20,9 +26,12 @@ export interface User {
   last_name?: string;
   is_active?: boolean;
   is_staff?: boolean;
-  groups?: number[] | GroupWithFullPermissions[]; 
-  branch?: Branch;
-  department?: Department;
+  groups: Group[];
+  branch?: Branch | null;
+  department: {
+    id: number;
+    department_name: string;
+  } | null;
   last_login?: Date | null;
   emp_id?: string;
   date_of_birth?: string;

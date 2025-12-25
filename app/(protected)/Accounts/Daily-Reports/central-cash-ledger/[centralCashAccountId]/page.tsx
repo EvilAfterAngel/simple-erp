@@ -9,6 +9,11 @@ import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { getCentralCashLedger } from '../../actions/ReportActions';
 import { LedgerEntry } from '../../types/ReportTypes';
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { Separator } from "@/components/ui/separator";
+import BreadCrumb from "@/components/BreadCrumb";
+import Link from 'next/link';
 
 interface PageProps {
     params: Promise<{ centralCashAccountId: string }>;
@@ -53,56 +58,98 @@ export default function LedgerListPage({ params }: PageProps) {
 
     const handleRowClick = (transactionId: string) => {
         if (!resolvedParams?.centralCashAccountId) return;
-        router.push(`/Accounts/Daily-Reports/central-cash-ledger/${resolvedParams.centralCashAccountId}/${transactionId}`);
+        router.push(`/Accounts/daily-reports/central-cash-ledger/${resolvedParams.centralCashAccountId}/${transactionId}`);
     };
 
     return (
-        <div className="container mx-auto py-6">
-            <div className="flex items-center mb-4">
-                 <Button variant="outline" size="icon" onClick={() => router.back()}>
-                    <ArrowLeft className="h-4 w-4" />
-                </Button>
-                <h1 className="text-2xl font-bold ml-4">Central Cash Ledger</h1>
-            </div>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Transaction History</CardTitle>
-                    <CardDescription>Showing all movements for this account.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="rounded-md border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Type</TableHead>
-                                    <TableHead>Summary</TableHead>
-                                    <TableHead className="text-right">Amount</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {isLoading && <TableRow><TableCell colSpan={4} className="text-center py-8"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></TableCell></TableRow>}
-                                {error && <TableRow><TableCell colSpan={4} className="text-center py-8 text-destructive">{error}</TableCell></TableRow>}
-                                {!isLoading && entries.length === 0 && <TableRow><TableCell colSpan={4} className="text-center py-8">No ledger entries found.</TableCell></TableRow>}
-                                {!isLoading && entries.map(entry => (
-                                    <TableRow key={entry.id} onClick={() => handleRowClick(entry.id)} className="cursor-pointer">
-                                        <TableCell>{new Date(entry.date).toLocaleString()}</TableCell>
-                                        <TableCell>
-                                            <Badge variant="outline">
-                                                {entry.type.replace(/_/g, ' ')}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell className="max-w-xs truncate">{entry.summary}</TableCell>
-                                        <TableCell className="text-right font-medium">
-                                            {parseFloat(entry.amount.toString()).toLocaleString('en-US', { style: 'currency', currency: 'BDT' })}
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
+        <SidebarProvider>
+            <AppSidebar />
+            <SidebarInset>
+                <header className="relative flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
+                    <div className="flex items-center gap-2 px-4">
+                        <SidebarTrigger className="-ml-1" />
+                        <Separator orientation="vertical" className="mr-2 h-4" />
+                        <BreadCrumb />
                     </div>
-                </CardContent>
-            </Card>
-        </div>
+                </header>
+                <div className="container mx-auto py-6 px-4">
+                    <div className="flex items-center mb-4">
+                        <Button variant="outline" size="sm" asChild className="mb-4">
+                            <Link href="/Accounts/daily-reports">
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back to Reports
+                            </Link>
+                        </Button>
+                        <h1 className="text-2xl font-bold ml-4">Central Cash Ledger</h1>
+                    </div>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Transaction History</CardTitle>
+                            <CardDescription>
+                                Showing all movements for account: {resolvedParams?.centralCashAccountId}
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="rounded-md border">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Date</TableHead>
+                                            <TableHead>Type</TableHead>
+                                            <TableHead>Summary</TableHead>
+                                            <TableHead className="text-right">Amount</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {isLoading && (
+                                            <TableRow>
+                                                <TableCell colSpan={4} className="text-center py-8">
+                                                    <Loader2 className="h-6 w-6 animate-spin mx-auto" />
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                        {error && (
+                                            <TableRow>
+                                                <TableCell colSpan={4} className="text-center py-8 text-destructive">
+                                                    {error}
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                        {!isLoading && entries.length === 0 && (
+                                            <TableRow>
+                                                <TableCell colSpan={4} className="text-center py-8">
+                                                    No ledger entries found.
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                        {!isLoading && entries.map(entry => (
+                                            <TableRow 
+                                                key={entry.id} 
+                                                onClick={() => handleRowClick(entry.id)} 
+                                                className="cursor-pointer hover:bg-muted/50 transition-colors"
+                                            >
+                                                <TableCell>{new Date(entry.date).toLocaleString()}</TableCell>
+                                                <TableCell>
+                                                    <Badge variant="outline">
+                                                        {entry.type.replace(/_/g, ' ')}
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell className="max-w-xs truncate">{entry.summary}</TableCell>
+                                                <TableCell className="text-right font-medium">
+                                                    {parseFloat(entry.amount.toString()).toLocaleString('en-US', { 
+                                                        style: 'currency', 
+                                                        currency: 'BDT' 
+                                                    })}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            </SidebarInset>
+        </SidebarProvider>
     );
 }

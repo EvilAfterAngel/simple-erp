@@ -44,8 +44,8 @@ const OperationsQueue = ({ data }: { data: InventoryDashboardData['operational_s
   </div>
 );
 
-const QuickNavigation = ({ isInventorySupport = false }: { isInventorySupport?: boolean }) => {
-  if (isInventorySupport) {
+const QuickNavigation = ({ isInventoryDepartmentUser = false }: { isInventoryDepartmentUser?: boolean }) => {
+  if (isInventoryDepartmentUser) {
     return (
       <div className="bg-muted/50 rounded-xl p-4">
         <h3 className="font-semibold text-lg mb-3 text-muted-foreground">Quick Navigation</h3>
@@ -139,13 +139,25 @@ export default async function InventoryDashboardPage() {
   ]);
 
   const { kpis, operational_status, insights } = dashboardData;
-  const userRoles = currentUser?.groups?.map(group => group.name) ?? [];
-  const userDepartment = currentUser?.department?.department_name;
+  const userGroups = currentUser?.groups?.map(group => group.name) ?? [];
+  const userDepartmentName = currentUser?.department?.department_name;
   
-  const isAdminOrManager = userRoles.includes('Administrator Admin') || userRoles.includes('Manager');
-  const isInventorySupport = userDepartment === 'Inventory Support';
+  // New permission flags based on backend
+  const isSuperuser = currentUser?.is_superuser ?? false;
+  const isAdmin = isSuperuser || userGroups.includes('Admin');
+  const isManager = isAdmin || userGroups.includes('Manager'); // Manager also sees admin content, unless specifically restricted below
+  const isInventoryDepartmentUser = userDepartmentName === 'Inventory'; // Corresponds to the 'Inventory' core department
 
-  if (isInventorySupport) {
+  // The previous logic for 'Inventory Support' was very restrictive.
+  // We need to decide: does ANYONE in the 'Inventory' department see a restricted view,
+  // or only if they *also* don't have Manager/Admin group roles?
+
+  // Let's assume the most restrictive view applies if the user is in the 'Inventory' department
+  // AND is NOT an Admin or Manager group member.
+  const showRestrictedInventoryDepartmentView = isInventoryDepartmentUser && !isAdmin && !isManager;
+
+
+  if (showRestrictedInventoryDepartmentView) {
     return (
       <SidebarProvider>
         <AppSidebar />
@@ -170,14 +182,24 @@ export default async function InventoryDashboardPage() {
 
           <div className="flex flex-1 flex-col gap-4 p-4 pt-0 overflow-y-auto">
             <div className="grid grid-cols-1 gap-4">
-              <QuickNavigation isInventorySupport={true} />
+              {/* Only show Quick Navigation for specific Inventory Department users */}
+              <QuickNavigation isInventoryDepartmentUser={true} />
             </div>
+             {/* Perhaps some basic inventory KPIs that are always visible to ANY inventory user */}
+             <div className="grid auto-rows-min gap-4 md:grid-cols-2 lg:grid-cols-3">
+                <KpiCard title="Total Unique Products" value={kpis.total_skus} />
+                <KpiCard title="Items with Low Stock" value={kpis.low_stock_items_count} href="/Inventory/stock?status=low_stock"/>
+                <KpiCard title="Items Out of Stock" value={kpis.out_of_stock_items_count} href="/Inventory/stock?status=out_of_stock"/>
+            </div>
+            <OperationsQueue data={operational_status} /> {/* Operational queue seems relevant for all inventory roles */}
           </div>
         </SidebarInset>
       </SidebarProvider>
     );
   }
 
+  // This is the default comprehensive view for Admin, Manager, or users not in Inventory department but with other roles (e.g., 'User' group in Sale department)
+  // or a user in Inventory department who *is* an Admin/Manager.
   return (
     <SidebarProvider>
       <AppSidebar />
@@ -202,7 +224,8 @@ export default async function InventoryDashboardPage() {
 
         <div className="flex flex-1 flex-col gap-4 p-4 pt-0 overflow-y-auto">
           <div className="grid auto-rows-min gap-4 md:grid-cols-2 lg:grid-cols-5">
-            {isAdminOrManager && (
+            {/* These KPIs are now shown to Admin or Manager groups */}
+            {(isAdmin || isManager) && (
               <>
                 <KpiCard title="Total Inventory Value" value={`Tk ${kpis.total_inventory_value.toFixed(2)}`} />
                 <KpiCard title="Value of Open POs" value={`Tk ${kpis.open_po_value.toFixed(2)}`} />
@@ -213,7 +236,8 @@ export default async function InventoryDashboardPage() {
             <KpiCard title="Items Out of Stock" value={kpis.out_of_stock_items_count} href="/Inventory/stock?status=out_of_stock"/>
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {isAdminOrManager && (
+            {/* Stock Value by Warehouse chart is shown to Admin or Manager groups */}
+            {(isAdmin || isManager) && (
               <div className="lg:col-span-2 bg-muted/50 rounded-xl p-4">
                 <h2 className="font-semibold text-lg mb-2">Stock Value by Warehouse</h2>
                 {insights.stock_value_by_warehouse.length > 0 ? (
@@ -225,7 +249,8 @@ export default async function InventoryDashboardPage() {
                 )}
               </div>
             )}
-            <div className={!isAdminOrManager ? "lg:col-span-3" : ""}>
+            {/* Operations Queue is now visible to all non-restricted users */}
+            <div className={!(isAdmin || isManager) ? "lg:col-span-3" : ""}> 
               <OperationsQueue data={operational_status} />
             </div>
           </div>
@@ -248,7 +273,8 @@ export default async function InventoryDashboardPage() {
               )}
             </div>
             
-            {isAdminOrManager && (
+            {/* Top 5 Suppliers by Value chart is shown to Admin or Manager groups */}
+            {(isAdmin || isManager) && (
               <div className="bg-muted/50 rounded-xl p-4">
                 <h2 className="font-semibold text-lg mb-2">Top 5 Suppliers by Value</h2>
                 {insights.top_suppliers.length > 0 ? (
@@ -264,7 +290,7 @@ export default async function InventoryDashboardPage() {
             )}
           </div>
           <div className="grid grid-cols-1 gap-4">
-            <QuickNavigation isInventorySupport={false} />
+            <QuickNavigation isInventoryDepartmentUser={false} /> {/* Full navigation for non-restricted users */}
           </div>
         </div>
       </SidebarInset>

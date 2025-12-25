@@ -1,9 +1,8 @@
-import { RouteGuard } from '@/components/auth/RouteGuard';
-
+// app/(protected)/layout.tsx (New Simplified Version)
 export default function ProtectedLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <RouteGuard>{children}</RouteGuard>;
+  return <>{children}</>;
 }

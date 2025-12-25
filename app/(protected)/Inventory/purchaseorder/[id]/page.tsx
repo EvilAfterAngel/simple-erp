@@ -11,13 +11,11 @@ import { ArrowLeft,FileText,Truck,Warehouse,Calendar,User,Building,Phone,CreditC
 import { formatCurrency, formatDate } from '@/lib/utils/utils';
 import type { Metadata } from "next";
 
-
-export async function generateMetadata({
-  params,
-}: {
-  params: { id: string };
+export async function generateMetadata(props: {
+  params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   try {
+    const params = await props.params;
     const po = await getPurchaseOrder(Number(params.id));
     const supplierName = po.supplier?.supplier_name || "a supplier";
     return {
@@ -46,11 +44,12 @@ const getStatusBadgeVariant = (
   }
 };
 
-export default async function PurchaseOrderDetailPage({
-  params,
-}: {
-  params: { id: string };
-}) {
+interface PageProps {
+  params: Promise<{ id: string }>;
+}
+
+export default async function PurchaseOrderDetailPage(props: PageProps) {
+  const params = await props.params;
   let order: PurchaseOrder;
 
   try {
