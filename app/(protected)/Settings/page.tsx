@@ -7,7 +7,6 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import BreadCrumb from "@/components/BreadCrumb";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Users,
   BriefcaseBusiness,
@@ -16,6 +15,7 @@ import {
   GitCompareArrows,
   Factory,
   Split,
+  ArrowLeft,
 } from 'lucide-react';
 import Warehouse from './warehouse/warehouses';
 import Branch from './branch/branch';
@@ -24,6 +24,7 @@ import OrganizationsList from './organization/organizations/orgaizationsList';
 import RoleManagement from './RolePermissions/RolePermissionsList';
 import UserListPage from './users/userlistpage';
 import AccessControlPage from './access_control/access_control';
+import Link from 'next/link';
 
 type PageType = 'warehouse' | 'branch' | 'department' | 'organization' | 'RolePermissions' | 'access_control' | 'users';
 
@@ -31,41 +32,49 @@ const PAGE_CONFIG: Record<PageType, {
   title: string;
   icon: React.ReactNode;
   description: string;
+  component: React.ComponentType<any>;
 }> = {
   warehouse: {
     title: 'Warehouses',
     icon: <Factory className="h-4 w-4" />,
-    description: 'Manage warehouse locations and inventory storage'
+    description: 'Manage warehouse locations and inventory storage',
+    component: Warehouse,
   },
   branch: {
     title: 'Branches',
     icon: <Split className="h-4 w-4" />,
-    description: 'Manage business branches and their configurations'
+    description: 'Manage business branches and their configurations',
+    component: Branch,
   },
   department: {
     title: 'Departments',
     icon: <BriefcaseBusiness className="h-4 w-4" />,
-    description: 'Manage organizational departments and teams'
+    description: 'Manage organizational departments and teams',
+    component: Departments,
   },
   organization: {
     title: 'Organizations',
     icon: <Building className="h-4 w-4" />,
-    description: 'Configure organization settings and structure'
+    description: 'Configure organization settings and structure',
+    component: OrganizationsList,
   },
   RolePermissions: {
     title: 'Role & Permission',
     icon: <ShieldUser className="h-4 w-4" />,
-    description: 'Manage user roles and access permissions'
+    description: 'Manage user roles and access permissions',
+    component: RoleManagement,
   },
   access_control: {
     title: 'UI Access Control',
     icon: <GitCompareArrows className="h-4 w-4" />,
-    description: 'Control UI element access for different roles'
+    description: 'Control UI element access for different roles',
+    component: AccessControlPage,
   },
   users: {
     title: 'Users',
     icon: <Users className="h-4 w-4" />,
-    description: 'Manage user accounts and access'
+    description: 'Manage user accounts and access',
+    component: UserListPage,
   }
 };
 
@@ -104,8 +113,8 @@ function Page() {
             <BreadCrumb />
           </div>
         </header>
-        <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-          <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 md:min-h-min">
+        <div className="flex flex-1 flex-col gap-4 pt-0">
+          <div className="flex-1">
             <PageSwitcher activePage={activePage} setActivePage={setActivePage} />
           </div>
         </div>
@@ -122,51 +131,29 @@ interface PageSwitcherProps {
 }
 
 function PageSwitcher({ activePage, setActivePage }: PageSwitcherProps) {
-  let PageComponent;
-  switch (activePage) {
-    case 'warehouse':
-      PageComponent = Warehouse;
-      break;
-    case 'branch':
-      PageComponent = Branch;
-      break;            
-    case 'department':
-      PageComponent = Departments;
-      break;
-    case 'organization':
-      PageComponent = OrganizationsList;
-      break;
-    case 'RolePermissions':
-      PageComponent = RoleManagement;
-      break;
-    case 'access_control':
-      PageComponent = AccessControlPage;
-      break;
-    case 'users':
-      PageComponent = UserListPage;
-      break;
-    default:
-      PageComponent = () => <div>Invalid Setting Type</div>;
-  }
+  const ActiveComponent = PAGE_CONFIG[activePage].component;
 
   return (
-    <div className="w-full max-w-7xl mx-auto mt-8">
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">
-                {PAGE_CONFIG[activePage].title}
-              </h1>
-              <p className="text-muted-foreground">
-                {PAGE_CONFIG[activePage].description}
-              </p>
+    <div className="w-full">
+      {/* Page Navigation Header */}
+      <div className="bg-background border-b">
+        <div className="container mx-auto px-6 py-6">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            {/* Left side: Title and back button */}
+            <div className="flex items-center gap-4">
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight">
+                  Settings & Configuration
+                </h1>
+                <p className="text-muted-foreground">
+                  Manage your system settings and configurations
+                </p>
+              </div>
             </div>
           </div>
-        </CardHeader>
-        <CardContent>
+          
           {/* Navigation Tabs */}
-          <div className="mb-6">
+          <div className="mt-6">
             <div className="flex flex-wrap gap-2">
               {(Object.keys(PAGE_CONFIG) as PageType[]).map((pageType) => (
                 <PageButton
@@ -179,13 +166,20 @@ function PageSwitcher({ activePage, setActivePage }: PageSwitcherProps) {
               ))}
             </div>
           </div>
-          
-          {/* Page Content */}
-          <div className="mt-6">
-            <PageComponent searchParams={{}} />
+        </div>
+      </div>
+      
+      {/* Component will handle its own container and design */}
+      <div className="container mx-auto px-6 py-8">
+        <div className="mb-6">
+          <div className="flex items-center gap-2 mb-2">
+            {PAGE_CONFIG[activePage].icon}
+            <h2 className="text-xl font-semibold">{PAGE_CONFIG[activePage].title}</h2>
           </div>
-        </CardContent>
-      </Card>
+          <p className="text-muted-foreground">{PAGE_CONFIG[activePage].description}</p>
+        </div>
+        <ActiveComponent />
+      </div>
     </div>
   );
 }
@@ -200,9 +194,11 @@ interface PageButtonProps {
 function PageButton({ isActive, onClick, title, icon }: PageButtonProps) {
   return (
     <Button
-      variant={isActive ? "default" : "outline"}
+      variant={isActive ? "default" : "ghost"}
       onClick={onClick}
-      className={`flex items-center space-x-2 rounded-full px-4 py-2 transition-all ${isActive ? 'shadow-md' : 'hover:shadow-sm'}`}
+      className={`flex items-center space-x-2 rounded-full px-4 py-2 transition-all hover:scale-105 ${
+        isActive ? 'shadow-lg scale-105' : ''
+      }`}
     >
       {icon}
       <span>{title}</span>

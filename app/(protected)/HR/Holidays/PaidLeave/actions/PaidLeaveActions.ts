@@ -8,7 +8,6 @@ import { getValidAccessToken } from '@/lib/auth';
 import { PaidLeave, PaidLeaveFormData, PaginatedPaidLeaveResponse, EmployeeListItem } from '../types/PaidLeaveTypes';
 
 async function handleApiError(response: Response): Promise<never> {
-    // ... (Your existing handleApiError function is fine)
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
     let errorData;
     try {
@@ -27,9 +26,7 @@ async function handleApiError(response: Response): Promise<never> {
     throw new Error(errorMessage);
 }
 
-// This is your base fetch function. It remains unchanged.
 export async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promise<Response> {
-    // ... (Your existing apiFetch function is fine)
     const accessToken = await getValidAccessToken();
     if (!accessToken) {
         console.error("Authentication failed: No access token found.");
@@ -53,7 +50,8 @@ export async function apiFetch(urlOrEndpoint: string, options: RequestInit = {})
     return response;
 }
 
-const PAID_LEAVE_ENDPOINT = 'attendance/admin/entitlements/';
+// FIXED: Use the correct endpoints from your Django URLs
+const PAID_LEAVE_ENDPOINT = 'attendance/paid-leaves/'; // CHANGED!
 const EMPLOYEE_LIST_ENDPOINT = 'attendance/employees/';
 
 /**
@@ -63,14 +61,26 @@ const EMPLOYEE_LIST_ENDPOINT = 'attendance/employees/';
  */
 export async function fetchEmployees(): Promise<EmployeeListItem[]> {
   let allEmployees: EmployeeListItem[] = [];
-  let nextPageUrl: string | null = `${API_BASE_URL}${EMPLOYEE_LIST_ENDPOINT}`;
+  let nextPageUrl: string | null = EMPLOYEE_LIST_ENDPOINT; // FIXED: Use relative URL
 
   try {
     while (nextPageUrl) {
       const response = await apiFetch(nextPageUrl);
       const data = await response.json();
-      allEmployees = allEmployees.concat(data.results || []);
-      nextPageUrl = data.next; // Get the URL for the next page
+      
+      // Handle different response formats
+      if (data.results) {
+        // Paginated response
+        allEmployees = allEmployees.concat(data.results);
+        nextPageUrl = data.next ? data.next.replace(API_BASE_URL, '') : null;
+      } else if (Array.isArray(data)) {
+        // Non-paginated array response
+        allEmployees = allEmployees.concat(data);
+        nextPageUrl = null;
+      } else {
+        console.error('Unexpected response format from employees endpoint:', data);
+        throw new Error('Invalid response format from employees API');
+      }
     }
     return allEmployees;
   } catch (error) {
@@ -86,12 +96,13 @@ export async function fetchEmployees(): Promise<EmployeeListItem[]> {
  */
 export async function fetchPaidLeaves(queryParams: Record<string, string | number>): Promise<PaginatedPaidLeaveResponse> {
   try {
-    const url = new URL(`${API_BASE_URL}${PAID_LEAVE_ENDPOINT}`);
+    const queryString = new URLSearchParams();
     Object.entries(queryParams).forEach(([key, value]) => {
-      url.searchParams.append(key, String(value));
+      queryString.append(key, String(value));
     });
     
-    const response = await apiFetch(url.toString());
+    const url = `${PAID_LEAVE_ENDPOINT}${queryString.toString() ? `?${queryString.toString()}` : ''}`;
+    const response = await apiFetch(url);
     const data: PaginatedPaidLeaveResponse = await response.json();
     return data;
   } catch (error) {
@@ -126,7 +137,12 @@ export async function createPaidLeave(formData: PaidLeaveFormData): Promise<Paid
       method: 'POST',
       body: JSON.stringify(formData),
     });
-    revalidatePath('/hr/entitlements'); // Adjust path as needed
+    
+    // Revalidate paths - adjust based on your actual routes
+    revalidatePath('/HR-Department/Holidays/PaidLeave');
+    revalidatePath('/HR/entitlements');
+    revalidatePath('/hr/paid-leaves');
+    
     return await response.json();
   } catch (error) {
     console.error("Failed to create paid leave entitlement:", error);
@@ -142,12 +158,17 @@ export async function createPaidLeave(formData: PaidLeaveFormData): Promise<Paid
  */
 export async function updatePaidLeave(id: number, formData: Omit<PaidLeaveFormData, 'employee' | 'year'>): Promise<PaidLeave> {
   try {
-    // Note: We typically don't allow changing the employee or year of an existing record.
     const response = await apiFetch(`${PAID_LEAVE_ENDPOINT}${id}/`, {
-      method: 'PATCH', // PATCH is better for updates
+      method: 'PATCH', // PATCH for partial updates
       body: JSON.stringify(formData),
     });
-    revalidatePath('/hr/entitlements'); // Adjust path as needed
+    
+    // Revalidate paths
+    revalidatePath('/HR-Department/Holidays/PaidLeave');
+    revalidatePath(`/HR-Department/Holidays/PaidLeave/${id}`);
+    revalidatePath('/HR/entitlements');
+    revalidatePath('/hr/paid-leaves');
+    
     return await response.json();
   } catch (error) {
     console.error(`Failed to update paid leave ${id}:`, error);
@@ -164,9 +185,27 @@ export async function deletePaidLeave(id: number): Promise<void> {
     await apiFetch(`${PAID_LEAVE_ENDPOINT}${id}/`, {
       method: 'DELETE',
     });
-    revalidatePath('/hr/entitlements'); // Adjust path as needed
+    
+    // Revalidate paths
+    revalidatePath('/HR-Department/Holidays/PaidLeave');
+    revalidatePath('/HR/entitlements');
+    revalidatePath('/hr/paid-leaves');
+    
   } catch (error) {
     console.error(`Failed to delete paid leave ${id}:`, error);
+    throw error;
+  }
+}
+
+/**
+ * Fetch current user's leave balance
+ */
+export async function fetchMyLeaveBalance(): Promise<any> {
+  try {
+    const response = await apiFetch(`${PAID_LEAVE_ENDPOINT}my-balance/`);
+    return await response.json();
+  } catch (error) {
+    console.error('Failed to fetch my leave balance:', error);
     throw error;
   }
 }

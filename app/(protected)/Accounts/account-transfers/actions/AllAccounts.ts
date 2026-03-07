@@ -9,6 +9,7 @@ import * as T from '../types/AllAccounts.types';
 
 // Import all schemas and payloads from the new file
 import * as S from './schemas';
+import { getProjects } from '@/app/(protected)/project-management/actions/projectactions';
 
 
 const ensureTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
@@ -230,5 +231,30 @@ export async function createAccountTransfer(data: S.CreateAccountTransferPayload
   } catch (error) {
     console.error('Account transfer creation failed:', error);
     throw error;
+  }
+}
+
+export async function getProjectAccounts(): Promise<T.AvailableAccount[]> {
+  try {
+    // Pass an empty URLSearchParams to getProjects
+    const params = new URLSearchParams();
+    const projectsData = await getProjects(params);
+    
+    // projectsData has { results: Project[], count: number } structure
+    const projects = projectsData.results;
+    
+    // Filter projects that have an account (i.e., they are approved)
+    const filteredProjects = projects.filter((p: any) => p.account);
+    
+    // Map to AvailableAccount format
+    return filteredProjects.map((p: any) => ({
+      id: p.account.id,
+      balance: p.account.balance,
+      account_type: 'Project Fund',
+      account_name: p.account.name,
+    }));
+  } catch (error) {
+    console.error('Error fetching project accounts:', error);
+    return []; // Return empty array on error
   }
 }

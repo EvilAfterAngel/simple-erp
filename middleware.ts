@@ -3,7 +3,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-const publicRoutes = ['/login', '/', '/home', '/unauthorized'];
+const publicRoutes = ['/login', '/', '/home', '/punch', '/unauthorized'];
 const commonAuthRoutes = ['/user-profile'];
 
 interface UiRule {

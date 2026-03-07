@@ -1,5 +1,3 @@
-// context/AuthContext.tsx
-
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
@@ -20,6 +18,18 @@ interface UiRule {
   route_patterns: string[];
 }
 
+// Map HTTP methods to frontend actions (based on your backend GROUP_PERMISSIONS)
+// Remove 'as const' or handle the readonly properly
+export const ACTION_GROUP_MAP = {
+  view: ['User', 'Manager', 'Admin'],      // GET
+  create: ['User', 'Manager', 'Admin'],    // POST
+  edit: ['Manager', 'Admin'],              // PATCH
+  delete: ['Admin'],                        // DELETE
+  export: ['Manager', 'Admin'],            // Extended action (requires GET + business logic)
+};
+
+export type ActionType = keyof typeof ACTION_GROUP_MAP;
+
 interface AuthContextProps {
   user: User | null;
   isAuthenticated: boolean;
@@ -27,21 +37,32 @@ interface AuthContextProps {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   verifyAndRefreshToken: () => Promise<boolean>;
-  can: (permission: string) => boolean;
+  // New group-based methods
+  userGroups: string[];
+  hasGroup: (groupName: string) => boolean;
+  hasAnyGroup: (groupNames: string[]) => boolean;
+  can: (action: ActionType) => boolean; // Updated to use action type
 }
 
 const AuthContext = createContext<AuthContextProps | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
+  const [userGroups, setUserGroups] = useState<string[]>([]); // Store group names instead of permissions
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+
+  // Helper to extract group names from user data
+  const extractGroups = useCallback((userData: User): string[] => {
+    return userData.groups?.map(group => group.name) || [];
+  }, []);
 
   const logout = useCallback(async () => {
     try {
       await authLogout();
       setUser(null);
+      setUserGroups([]);
       setIsAuthenticated(false);
       router.push('/login');
     } catch (error) {
@@ -56,15 +77,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         await logout();
         return false;
       }
-
       const newTokens = await refreshAccessToken();
-      if (newTokens) {
-        return true;
-      }
-
-      return false;
+      return !!newTokens;
     } catch (error) {
-      console.error('Error verifying or refreshing token:', error);
       await logout();
       return false;
     }
@@ -73,15 +88,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const loadUserFromCookies = useCallback(async () => {
     setLoading(true);
     try {
-      const [userData, allRules] = await Promise.all([
-        getUser(),
-        getUIRules()
-      ]);
+      const [userData, allRules] = await Promise.all([getUser(), getUIRules()]);
 
       if (userData && allRules) {
+        // 1. Extract group names
+        const groups = extractGroups(userData);
+        setUserGroups(groups);
+
+        // 2. Map UI Rules
         const userDepartment = userData.department?.department_name;
-        
-        // FIXED: Safely access the group name
         const firstGroup = userData.groups?.[0];
         const userGroup = (typeof firstGroup === 'object' && firstGroup !== null) ? firstGroup.name : undefined;
 
@@ -99,15 +114,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       } else {
         setIsAuthenticated(false);
         setUser(null);
+        setUserGroups([]);
       }
     } catch (error) {
       console.error('Error loading user session:', error);
       setIsAuthenticated(false);
-      setUser(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [extractGroups]);
 
   useEffect(() => {
     loadUserFromCookies();
@@ -120,41 +135,45 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await loadUserFromCookies();
       router.push('/');
     } catch (error) {
-      console.error('Login failed:', error);
       throw new Error('Login failed. Please check your credentials.');
     } finally {
       setLoading(false);
     }
   };
 
-  const can = useCallback((permission: string): boolean => {
+  // Check if user has a specific group
+  const hasGroup = useCallback((groupName: string): boolean => {
+    return userGroups.includes(groupName);
+  }, [userGroups]);
+
+  // Check if user has any of the specified groups
+  const hasAnyGroup = useCallback((groupNames: string[]): boolean => {
+    return groupNames.some(group => userGroups.includes(group));
+  }, [userGroups]);
+
+  // Updated can function - checks if user can perform an action based on their groups
+  const can = useCallback((action: ActionType): boolean => {
     if (loading) return false;
     if (user?.is_superuser) return true;
 
-    // FIXED: Safely access the group name
-    const firstGroup = user?.groups?.[0];
-    const groupName = (typeof firstGroup === 'object' && firstGroup !== null) ? firstGroup.name : undefined;
-
-    const roles = {
-        Admin: ['view', 'add', 'change', 'delete', 'approve', 'reject', 'review'],
-        Manager: ['view', 'add', 'change', 'delete', 'approve', 'reject', 'review'],
-        User: ['view', 'add'],
-    };
-
-    // Get the allowed actions for the user's group, or default to an empty array
-    const allowedActions = roles[groupName as keyof typeof roles] || [];
-    
-    // Check if the permission string STARTS WITH any of the allowed actions.
-    // This makes it very flexible. `can('approve_leaverequest')` will match 'approve'.
-    // `can('view')` will match 'view'.
-    return allowedActions.some(action => permission.startsWith(action));
-
-}, [user, loading]);
+    const allowedGroups = ACTION_GROUP_MAP[action];
+    // allowedGroups is already string[], no need for type assertion
+    return hasAnyGroup(allowedGroups);
+  }, [user, loading, hasAnyGroup]);
 
   return (
-    <AuthContext.Provider
-      value={{ user, isAuthenticated, loading, login, logout, verifyAndRefreshToken, can }}
-    >
+    <AuthContext.Provider value={{ 
+      user, 
+      isAuthenticated, 
+      loading, 
+      login, 
+      logout, 
+      verifyAndRefreshToken,
+      userGroups,
+      hasGroup,
+      hasAnyGroup,
+      can 
+    }}>
       {children}
     </AuthContext.Provider>
   );
@@ -162,8 +181,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
   return context;
 };

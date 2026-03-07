@@ -1,4 +1,4 @@
-// /Accounts/dashboard/page.tsx - UPDATED FOR NEW PERMISSIONS
+// /Accounts/dashboard/Dashboard.tsx
 
 import { Metadata } from "next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,12 +13,16 @@ import {
   AccountBalanceData,
   CashInHandData,
   RecentTransfer,
-  UserData,
+  // UserData is removed here to favor the global User type
 } from "../types/DashboardTypes";
+
+// IMPORT the global User type
+import { User } from "@/types/user"; 
+
 import { AssetDistributionPieChart } from "../components/charts/asset-distribution-pie-chart";
 import { format } from "date-fns";
-import { AppSidebar } from "@/components/app-sidebar"; // Added AppSidebar
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"; // Added Sidebar components
+import { AppSidebar } from "@/components/app-sidebar"; 
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"; 
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -26,14 +30,15 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"; // Added Breadcrumb components
-import { Separator } from "@/components/ui/separator"; // Added Separator
+} from "@/components/ui/breadcrumb"; 
+import { Separator } from "@/components/ui/separator"; 
 
+// Update the return type to use 'User | null'
 async function getDashboardData(): Promise<{
   balances: AccountBalanceData;
   recentTransfers: RecentTransfer[];
   cashInHand: CashInHandData[];
-  currentUser: UserData | null;
+  currentUser: User | null; 
 }> {
   const today = format(new Date(), "yyyy-MM-dd");
   const [balances, recentTransfers, cashInHand, currentUser] =
@@ -41,10 +46,10 @@ async function getDashboardData(): Promise<{
       fetchAccountBalances(),
       fetchRecentTransfers(),
       fetchCashInHandReport(today),
-      fetchCurrentUser(),
+      fetchCurrentUser(), // This now returns User | null
     ]);
 
-  return { balances, recentTransfers, cashInHand, currentUser };
+  return { balances, recentTransfers, cashInHand, currentUser: currentUser as User | null };
 }
 
 export const metadata: Metadata = {
@@ -53,84 +58,76 @@ export const metadata: Metadata = {
     "A high-level overview of the company's financial status, including total cash, asset distribution, recent fund transfers, and daily branch cash reports.",
 };
 
-// QuickNavigation remains a static functional component
-const QuickNavigation = () => (
-  <Card>
-    <CardHeader>
-      <CardTitle>Quick Navigation</CardTitle>
-    </CardHeader>
-    <CardContent className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3">
-      {/* Existing Links */}
-      <a
-        href="/Accounts/account-transfers"
-        className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium text-center"
-      >
-        Fund Transfers
-      </a>
-      <a
-        href="/Accounts/bank"
-        className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium text-center"
-      >
-        Bank Accounts
-      </a>
-      <a
-        href="/Accounts/central-cash"
-        className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium text-center"
-      >
-        Central Cash
-      </a>
-      <a
-        href="/Accounts/daily-reports"
-        className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium text-center"
-      >
-        Daily Reports
-      </a>
-      <a
-        href="/Accounts/payment-transaction"
-        className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium text-center"
-      >
-        Payment Transaction
-      </a>
-      <a
-        href="/Accounts/reports"
-        className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium text-center"
-      >
-        All Reports
-      </a>
-      <a
-        href="/Accounts/accountaudits"
-        className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium text-center"
-      >
-        All Transactions
-      </a>
-    </CardContent>
-  </Card>
-);
+// --- NEW DYNAMIC QUICK NAVIGATION ---
+const QuickNavigation = ({ allowedRoutes, isSuperuser }: { allowedRoutes: string[], isSuperuser: boolean }) => {
+  const navLinks = [
+    { href: "/Accounts/account-transfers", label: "Fund Transfers" },
+    { href: "/Accounts/bank", label: "Bank Accounts" },
+    { href: "/Accounts/central-cash", label: "Central Cash" },
+    { href: "/Accounts/daily-reports", label: "Daily Reports" },
+    { href: "/Accounts/payment-transaction", label: "Payment Transaction" },
+    { href: "/Accounts/reports", label: "All Reports" },
+    { href: "/Accounts/accountaudits", label: "All Transactions" },
+  ];
 
-// This Page component remains an Async Server Component
+  const checkAccess = (path: string) => {
+    if (isSuperuser) return true;
+    // Added type ': string' to pattern to fix error 7006
+    return allowedRoutes.some((pattern: string) => {
+      const regex = new RegExp('^' + pattern.replace(/\[.*?\]/g, '[^/]+') + '$');
+      return regex.test(path);
+    });
+  };
+
+  const visibleLinks = navLinks.filter(link => checkAccess(link.href));
+
+  if (visibleLinks.length === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Quick Navigation</CardTitle>
+      </CardHeader>
+      <CardContent className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3">
+        {visibleLinks.map((link) => (
+          <a
+            key={link.href}
+            href={link.href}
+            className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium text-center"
+          >
+            {link.label}
+          </a>
+        ))}
+      </CardContent>
+    </Card>
+  );
+};
+
 export default async function AccountsDashboardPage() {
   const { balances, recentTransfers, cashInHand, currentUser } =
     await getDashboardData();
 
-  const userGroups = currentUser?.groups?.map((group) => group.name) ?? [];
-  const isSuperuser = currentUser?.is_superuser ?? false; 
-  // No explicit 'Accountant' department specific restricted view here for now,
-  // as the full dashboard implies higher-level financial oversight.
-  // Users in the 'Accountant' department with 'User' group role will fall under the permission denied.
+  const isSuperuser = currentUser?.is_superuser ?? false;
+  // currentUser is now recognized as global User type, so allowedRoutes exists
+  const allowedRoutes = currentUser?.allowedRoutes ?? [];
 
-  // --- NEW ACCESS CHECK ---
-  // Allow Superusers, 'Admin' group, or 'Manager' group access to the full dashboard.
-  const hasFullAccountsDashboardAccess =
-    isSuperuser ||
-    userGroups.includes("Admin") ||
-    userGroups.includes("Manager");
+  const hasRouteAccess = (path: string) => {
+    if (isSuperuser) return true;
+    // Added type ': string' to pattern to fix error 7006
+    return allowedRoutes.some((pattern: string) => {
+      const regex = new RegExp('^' + pattern.replace(/\[.*?\]/g, '[^/]+') + '$');
+      return regex.test(path);
+    });
+  };
+
+  const hasFullAccountsDashboardAccess = hasRouteAccess('/Accounts/dashboard');
 
   const formatCurrency = (value: number) => `Tk ${value.toFixed(2)}`;
 
   return (
-    <SidebarProvider> {/* Added SidebarProvider */}
-      <AppSidebar /> {/* Added AppSidebar */}
-      <SidebarInset> {/* Added SidebarInset */}
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
         <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
           <div className="flex items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" />
@@ -152,7 +149,6 @@ export default async function AccountsDashboardPage() {
           </div>
         </header>
 
-        {/* Conditional rendering for the main dashboard content */}
         {!hasFullAccountsDashboardAccess ? (
           <div className="flex flex-1 items-center justify-center p-4">
             <p className="text-lg text-muted-foreground">You do not have permission to view this page.</p>
@@ -195,12 +191,10 @@ export default async function AccountsDashboardPage() {
               </Card>
             </div>
 
-            {/* --- Row 2: Charts and Recent Activity --- */}
             <div className="grid gap-4 lg:grid-cols-2">
               <Card>
                 <CardHeader><CardTitle>Asset Distribution</CardTitle></CardHeader>
                 <CardContent>
-                  {/* Ensure balances is defined before passing */}
                   {balances ? <AssetDistributionPieChart data={balances} /> : <p>Data unavailable</p>}
                 </CardContent>
               </Card>
@@ -237,7 +231,6 @@ export default async function AccountsDashboardPage() {
               </Card>
             </div>
 
-            {/* --- Row 3: Daily Cash In Hand Report --- */}
             <Card>
               <CardHeader>
                 <CardTitle>
@@ -276,7 +269,10 @@ export default async function AccountsDashboardPage() {
               </CardContent>
             </Card>
 
-            <QuickNavigation />
+            <QuickNavigation 
+              allowedRoutes={allowedRoutes} 
+              isSuperuser={isSuperuser} 
+            />
           </main>
         )}
       </SidebarInset>

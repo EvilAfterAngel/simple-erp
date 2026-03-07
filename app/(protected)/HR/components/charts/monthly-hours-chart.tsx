@@ -17,12 +17,12 @@ export function MonthlyHoursChart({ data }: MonthlyHoursChartProps) {
         <defs>
           <style type="text/css">{`
             :root {
-              --color-total: 84 48% 52%;
-              --color-overtime: 142.1 76.2% 36.3%;
+              --color-total: 221.2 83.2% 53.3%; /* Blue for working hours */
+              --color-overtime: 0 84.2% 60.2%;   /* Red for overtime */
             }
             .dark {
-              --color-total: 80.6 88.3% 51.2%;
-              --color-overtime: 142.1 70.6% 45.3%;
+              --color-total: 217.2 91.2% 59.8%;
+              --color-overtime: 0 72.2% 50.6%;
             }
           `}</style>
         </defs>
@@ -49,9 +49,23 @@ export function MonthlyHoursChart({ data }: MonthlyHoursChartProps) {
             borderRadius: "var(--radius)",
           }}
         />
-        <Legend wrapperStyle={{fontSize: "12px", paddingTop: '10px'}}/>
-        <Bar dataKey="Total Hours" fill="hsl(var(--color-total))" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="Overtime" fill="hsl(var(--color-overtime))" radius={[4, 4, 0, 0]} />
+        <Legend wrapperStyle={{ fontSize: "12px", paddingTop: '10px' }} />
+        {/* Skinny blue bars for working hours */}
+        <Bar
+          dataKey="Total Hours"
+          fill="hsl(var(--color-total))"
+          radius={[2, 2, 0, 0]}
+          barSize={20} // Makes bars skinny
+          opacity={0.8}
+        />
+        {/* Skinny red bars for overtime */}
+        <Bar
+          dataKey="Overtime"
+          fill="hsl(var(--color-overtime))"
+          radius={[2, 2, 0, 0]}
+          barSize={20} // Makes bars skinny
+          opacity={0.8}
+        />
       </BarChart>
     </ResponsiveContainer>
   )

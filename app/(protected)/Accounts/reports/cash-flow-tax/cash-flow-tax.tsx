@@ -7,10 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, Calendar, TrendingUp, TrendingDown, AlertCircle, ArrowLeft, Search, DollarSign, RefreshCw, Factory, BarChart3, FileText, BanknoteIcon, Receipt } from 'lucide-react';
+import { Loader2, Calendar, TrendingUp, TrendingDown, AlertCircle, ArrowLeft, Search, DollarSign, RefreshCw, Factory, BarChart3, FileText, BanknoteIcon, Receipt, Download } from 'lucide-react';
 import { format, subDays, isAfter, parseISO } from 'date-fns';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+
+// Import permission components
+import { useAuth } from '@/context/AuthContext';
+import { Can } from '@/components/Can';
 
 import { formatCurrency } from '@/lib/utils/utils';
 
@@ -19,11 +23,12 @@ import { getAllBranches } from '@/app/(protected)/Settings/branch/actions/Branch
 import type { Branch } from '@/app/(protected)/Settings/branch/types/branchtypes';
 import { ApiError, CashFlowReport, TaxLiabilityReport } from '@/app/(protected)/Accounts/reports/types/Types';
 import Link from 'next/link';
+import { toast } from 'sonner';
 
 // ===================================================================
-// Cash Flow Component - Updated to match theme
+// Cash Flow Component
 // ===================================================================
-const CashFlowSummary = ({ report }: { report: CashFlowReport }) => {
+const CashFlowSummary = ({ report, onExport }: { report: CashFlowReport; onExport?: () => void }) => {
     const isPositive = report.net_cash_flow >= 0;
 
     return (
@@ -36,9 +41,18 @@ const CashFlowSummary = ({ report }: { report: CashFlowReport }) => {
                     </CardTitle>
                     <CardDescription>Movement of cash between {report.start_date} and {report.end_date}</CardDescription>
                 </div>
-                <Badge variant={isPositive ? "default" : "destructive"}>
-                    {isPositive ? "Positive Cash Flow" : "Negative Cash Flow"}
-                </Badge>
+                <div className="flex items-center gap-2">
+                    <Badge variant={isPositive ? "default" : "destructive"}>
+                        {isPositive ? "Positive Cash Flow" : "Negative Cash Flow"}
+                    </Badge>
+                    {/* Export button with permission check */}
+                    <Can perform="export_cashflowreport">
+                        <Button variant="outline" size="sm" onClick={onExport}>
+                            <Download className="h-4 w-4 mr-2" />
+                            Export
+                        </Button>
+                    </Can>
+                </div>
             </CardHeader>
             <CardContent className="space-y-6">
                 {/* Quick Stats */}
@@ -237,9 +251,9 @@ const CashFlowSummary = ({ report }: { report: CashFlowReport }) => {
 };
 
 // ===================================================================
-// Tax Liability Component - Updated to match theme
+// Tax Liability Component
 // ===================================================================
-const TaxLiabilitySummary = ({ report }: { report: TaxLiabilityReport }) => {
+const TaxLiabilitySummary = ({ report, onExport }: { report: TaxLiabilityReport; onExport?: () => void }) => {
     const summary = report.tax_summary;
     const isLiability = summary.net_tax_liability >= 0;
     const liabilityColor = isLiability ? 'text-red-600' : 'text-green-600';
@@ -254,9 +268,18 @@ const TaxLiabilitySummary = ({ report }: { report: TaxLiabilityReport }) => {
                     </CardTitle>
                     <CardDescription>Tax (VAT/GST) due for the period {report.start_date} to {report.end_date}</CardDescription>
                 </div>
-                <Badge variant={isLiability ? "destructive" : "default"}>
-                    {isLiability ? "Tax Payable" : "Tax Refundable"}
-                </Badge>
+                <div className="flex items-center gap-2">
+                    <Badge variant={isLiability ? "destructive" : "default"}>
+                        {isLiability ? "Tax Payable" : "Tax Refundable"}
+                    </Badge>
+                    {/* Export button with permission check */}
+                    <Can perform="export_taxliabilityreport">
+                        <Button variant="outline" size="sm" onClick={onExport}>
+                            <Download className="h-4 w-4 mr-2" />
+                            Export
+                        </Button>
+                    </Can>
+                </div>
             </CardHeader>
             <CardContent className="space-y-6">
                 {/* Quick Stats */}
@@ -448,11 +471,18 @@ const TaxLiabilitySummary = ({ report }: { report: TaxLiabilityReport }) => {
     );
 };
 
-
 // ===================================================================
-// MAIN PAGE COMPONENT - Updated to match theme
+// MAIN PAGE COMPONENT
 // ===================================================================
 export default function CashFlowTaxPage() {
+    const { can, loading: authLoading } = useAuth();
+    
+    // Permission checks using Django codenames
+    const canViewCashFlow = can('view_cashflowreport');
+    const canViewTaxLiability = can('view_taxliabilityreport');
+    const canExportCashFlow = can('export_cashflowreport');
+    const canExportTaxLiability = can('export_taxliabilityreport');
+    
     // State for report data
     const [cashFlowReport, setCashFlowReport] = useState<CashFlowReport | null>(null);
     const [taxReport, setTaxReport] = useState<TaxLiabilityReport | null>(null);
@@ -477,6 +507,35 @@ export default function CashFlowTaxPage() {
         totalInflow: 0,
         totalOutflow: 0
     });
+
+    // Handle authentication loading state
+    if (authLoading) {
+        return (
+            <div className="container mx-auto py-6 space-y-6">
+                <div className="text-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+                    <p className="mt-2 text-foreground/80">Loading...</p>
+                </div>
+            </div>
+        );
+    }
+
+    // Check if user has access to either report
+    if (!canViewCashFlow && !canViewTaxLiability) {
+        return (
+            <div className="flex flex-col items-center justify-center h-[60vh]">
+                <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+                <h1 className="text-xl font-bold">Access Denied</h1>
+                <p className="text-muted-foreground">You do not have permission to view Financial Analysis Reports.</p>
+                <Button variant="outline" className="mt-4" asChild>
+                    <Link href="/Accounts/reports">
+                        <ArrowLeft className="h-4 w-4 mr-2" />
+                        Back to Reports
+                    </Link>
+                </Button>
+            </div>
+        );
+    }
 
     // Fetch branches for the filter dropdown
     useEffect(() => {
@@ -514,6 +573,21 @@ export default function CashFlowTaxPage() {
         return true;
     };
 
+    // Export handlers
+    const handleExportCashFlow = () => {
+        if (canExportCashFlow && cashFlowReport) {
+            toast.success('Exporting cash flow report...');
+            // Add export logic here
+        }
+    };
+
+    const handleExportTaxLiability = () => {
+        if (canExportTaxLiability && taxReport) {
+            toast.success('Exporting tax liability report...');
+            // Add export logic here
+        }
+    };
+
     // Main function to generate reports
     const handleGenerateReport = useCallback(async () => {
         if (!validateDates()) {
@@ -532,37 +606,47 @@ export default function CashFlowTaxPage() {
                 branch_id: branchIdValue,
             };
             
-            const cashFlowPromise = getCashFlowSummary(filters);
-            const taxFilters = { start_date: startDate, end_date: endDate };
-            const taxPromise = getTaxLiabilityReport(taxFilters);
+            // Only fetch reports the user has permission to view
+            const promises = [];
+            
+            if (canViewCashFlow) {
+                promises.push(getCashFlowSummary(filters));
+            } else {
+                promises.push(Promise.resolve(null));
+            }
+            
+            if (canViewTaxLiability) {
+                const taxFilters = { start_date: startDate, end_date: endDate };
+                promises.push(getTaxLiabilityReport(taxFilters));
+            } else {
+                promises.push(Promise.resolve(null));
+            }
 
-            const [cashFlowResult, taxResult] = await Promise.all([
-                cashFlowPromise,
-                taxPromise,
-            ]);
+            const [cashFlowResult, taxResult] = await Promise.all(promises);
 
-            // Check for API errors
-            if ('error' in cashFlowResult) {
+            // Check for API errors (only if user had permission)
+            if (canViewCashFlow && cashFlowResult && 'error' in cashFlowResult) {
                 const details = (cashFlowResult as ApiError).details;
                 throw new Error(`Cash Flow Error: ${cashFlowResult.error}${details ? ` (${details})` : ''}`);
             }
-            if ('error' in taxResult) {
+            
+            if (canViewTaxLiability && taxResult && 'error' in taxResult) {
                 const details = (taxResult as ApiError).details;
                 throw new Error(`Tax Liability Error: ${taxResult.error}${details ? ` (${details})` : ''}`);
             }
 
-            const cashFlow = cashFlowResult as CashFlowReport;
-            const tax = taxResult as TaxLiabilityReport;
+            const cashFlow = cashFlowResult && !('error' in cashFlowResult) ? cashFlowResult as CashFlowReport : null;
+            const tax = taxResult && !('error' in taxResult) ? taxResult as TaxLiabilityReport : null;
 
             setCashFlowReport(cashFlow);
             setTaxReport(tax);
 
-            // Update quick stats
+            // Update quick stats (only with available data)
             setQuickStats({
-                totalCashFlow: cashFlow.net_cash_flow,
-                netTaxLiability: tax.tax_summary.net_tax_liability,
-                totalInflow: cashFlow.total_inflow,
-                totalOutflow: cashFlow.total_outflow
+                totalCashFlow: cashFlow?.net_cash_flow ?? 0,
+                netTaxLiability: tax?.tax_summary.net_tax_liability ?? 0,
+                totalInflow: cashFlow?.total_inflow ?? 0,
+                totalOutflow: cashFlow?.total_outflow ?? 0
             });
 
         } catch (err) {
@@ -573,7 +657,7 @@ export default function CashFlowTaxPage() {
         } finally {
             setIsLoading(false);
         }
-    }, [startDate, endDate, selectedBranch]);
+    }, [startDate, endDate, selectedBranch, canViewCashFlow, canViewTaxLiability]);
 
     // Automatically generate the report on initial load
     useEffect(() => {
@@ -581,32 +665,6 @@ export default function CashFlowTaxPage() {
             handleGenerateReport();
         }
     }, [handleGenerateReport, isLoadingBranches]);
-
-    const reportContent = (
-        <>
-            <TabsContent value="cash-flow">
-                {cashFlowReport ? (
-                    <CashFlowSummary report={cashFlowReport} />
-                ) : (
-                    <Alert>
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>No cash flow data available for the selected period.</AlertDescription>
-                    </Alert>
-                )}
-            </TabsContent>
-
-            <TabsContent value="tax-liability">
-                {taxReport ? (
-                    <TaxLiabilitySummary report={taxReport} />
-                ) : (
-                    <Alert>
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>No tax liability data available for the selected period.</AlertDescription>
-                    </Alert>
-                )}
-            </TabsContent>
-        </>
-    );
 
     if (isLoadingBranches) {
         return (
@@ -631,7 +689,7 @@ export default function CashFlowTaxPage() {
                     </p>
                 </div>
                 <Button variant="outline" size="sm" asChild>
-                    <Link href="/Reports">
+                    <Link href="/Accounts/reports">
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Back to Reports
                     </Link>
@@ -661,28 +719,31 @@ export default function CashFlowTaxPage() {
                             </div>
                         </div>
                         
-                        <div className="flex-1 min-w-[180px]">
-                            <label className="text-sm font-medium block mb-2">Branch (Cash Flow Only)</label>
-                            <Select
-                                value={selectedBranch}
-                                onValueChange={setSelectedBranch}
-                                disabled={isLoading || isLoadingBranches}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder={
-                                        isLoadingBranches ? "Loading branches..." : "All Branches"
-                                    } />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All Branches</SelectItem>
-                                    {branches.map((branch) => (
-                                        <SelectItem key={branch.id} value={String(branch.id)}>
-                                            {branch.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
+                        {/* Only show branch filter if user has cash flow permission */}
+                        {canViewCashFlow && (
+                            <div className="flex-1 min-w-[180px]">
+                                <label className="text-sm font-medium block mb-2">Branch (Cash Flow Only)</label>
+                                <Select
+                                    value={selectedBranch}
+                                    onValueChange={setSelectedBranch}
+                                    disabled={isLoading || isLoadingBranches}
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue placeholder={
+                                            isLoadingBranches ? "Loading branches..." : "All Branches"
+                                        } />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Branches</SelectItem>
+                                        {branches.map((branch) => (
+                                            <SelectItem key={branch.id} value={String(branch.id)}>
+                                                {branch.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
                         
                         <div className="flex-1 min-w-[180px]">
                             <label className="text-sm font-medium block mb-2">Quick Actions</label>
@@ -734,124 +795,140 @@ export default function CashFlowTaxPage() {
                 </CardContent>
             </Card>
 
-            {/* Quick Stats Summary */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium flex items-center">
-                            <DollarSign className="h-4 w-4 mr-2" />
-                            Net Cash Flow
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className={`text-2xl font-bold ${quickStats.totalCashFlow >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                            {formatCurrency(quickStats.totalCashFlow)}
-                        </div>
-                        <p className="text-xs text-muted-foreground">Selected period</p>
-                    </CardContent>
-                </Card>
-                
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium flex items-center">
-                            <Factory className="h-4 w-4 mr-2" />
-                            Net Tax Liability
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className={`text-2xl font-bold ${quickStats.netTaxLiability >= 0 ? 'text-red-600' : 'text-green-600'}`}>
-                            {formatCurrency(Math.abs(quickStats.netTaxLiability))}
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                            {quickStats.netTaxLiability >= 0 ? 'Payable' : 'Refundable'}
-                        </p>
-                    </CardContent>
-                </Card>
-                
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium">
-                            Total Cash Inflow
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold text-green-600">
-                            {formatCurrency(quickStats.totalInflow)}
-                        </div>
-                        <p className="text-xs text-muted-foreground">Received during period</p>
-                    </CardContent>
-                </Card>
-                
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium">
-                            Total Cash Outflow
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold text-red-600">
-                            {formatCurrency(quickStats.totalOutflow)}
-                        </div>
-                        <p className="text-xs text-muted-foreground">Paid during period</p>
-                    </CardContent>
-                </Card>
-            </div>
+            {/* Quick Stats Summary - Only show if user has permission for the data */}
+            {(canViewCashFlow || canViewTaxLiability) && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {canViewCashFlow && (
+                        <>
+                            <Card>
+                                <CardHeader className="pb-2">
+                                    <CardTitle className="text-sm font-medium flex items-center">
+                                        <DollarSign className="h-4 w-4 mr-2" />
+                                        Net Cash Flow
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className={`text-2xl font-bold ${quickStats.totalCashFlow >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                        {formatCurrency(quickStats.totalCashFlow)}
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">Selected period</p>
+                                </CardContent>
+                            </Card>
+                            
+                            <Card>
+                                <CardHeader className="pb-2">
+                                    <CardTitle className="text-sm font-medium">
+                                        Total Cash Inflow
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="text-2xl font-bold text-green-600">
+                                        {formatCurrency(quickStats.totalInflow)}
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">Received during period</p>
+                                </CardContent>
+                            </Card>
+                            
+                            <Card>
+                                <CardHeader className="pb-2">
+                                    <CardTitle className="text-sm font-medium">
+                                        Total Cash Outflow
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="text-2xl font-bold text-red-600">
+                                        {formatCurrency(quickStats.totalOutflow)}
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">Paid during period</p>
+                                </CardContent>
+                            </Card>
+                        </>
+                    )}
+                    
+                    {canViewTaxLiability && (
+                        <Card>
+                            <CardHeader className="pb-2">
+                                <CardTitle className="text-sm font-medium flex items-center">
+                                    <Factory className="h-4 w-4 mr-2" />
+                                    Net Tax Liability
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className={`text-2xl font-bold ${quickStats.netTaxLiability >= 0 ? 'text-red-600' : 'text-green-600'}`}>
+                                    {formatCurrency(Math.abs(quickStats.netTaxLiability))}
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    {quickStats.netTaxLiability >= 0 ? 'Payable' : 'Refundable'}
+                                </p>
+                            </CardContent>
+                        </Card>
+                    )}
+                </div>
+            )}
 
-            {/* Main Tabs */}
+            {/* Main Tabs - Only show tabs user has permission for */}
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <TabsList className="grid grid-cols-2 mb-4">
-                    <TabsTrigger value="cash-flow" className="flex items-center">
-                        <DollarSign className="h-4 w-4 mr-2" />
-                        Cash Flow
-                    </TabsTrigger>
-                    <TabsTrigger value="tax-liability" className="flex items-center">
-                        <Factory className="h-4 w-4 mr-2" />
-                        Tax Liability
-                    </TabsTrigger>
+                <TabsList className={`grid ${canViewCashFlow && canViewTaxLiability ? 'grid-cols-2' : 'grid-cols-1'} mb-4`}>
+                    {canViewCashFlow && (
+                        <TabsTrigger value="cash-flow" className="flex items-center">
+                            <DollarSign className="h-4 w-4 mr-2" />
+                            Cash Flow
+                        </TabsTrigger>
+                    )}
+                    {canViewTaxLiability && (
+                        <TabsTrigger value="tax-liability" className="flex items-center">
+                            <Factory className="h-4 w-4 mr-2" />
+                            Tax Liability
+                        </TabsTrigger>
+                    )}
                 </TabsList>
 
                 {/* Tab Content */}
-                <TabsContent value="cash-flow">
-                    {isLoading ? (
-                        <div className="text-center py-12">
-                            <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
-                            <p className="mt-2 text-muted-foreground">Loading cash flow report...</p>
-                        </div>
-                    ) : error ? (
-                        <Alert variant="destructive">
-                            <AlertCircle className="h-4 w-4" />
-                            <AlertDescription>{error}</AlertDescription>
-                        </Alert>
-                    ) : cashFlowReport === null ? (
-                        <Alert>
-                            <AlertCircle className="h-4 w-4" />
-                            <AlertDescription>No cash flow data found for the selected filters.</AlertDescription>
-                        </Alert>
-                    ) : (
-                        <CashFlowSummary report={cashFlowReport} />
-                    )}
-                </TabsContent>
+                {canViewCashFlow && (
+                    <TabsContent value="cash-flow">
+                        {isLoading ? (
+                            <div className="text-center py-12">
+                                <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+                                <p className="mt-2 text-muted-foreground">Loading cash flow report...</p>
+                            </div>
+                        ) : error ? (
+                            <Alert variant="destructive">
+                                <AlertCircle className="h-4 w-4" />
+                                <AlertDescription>{error}</AlertDescription>
+                            </Alert>
+                        ) : cashFlowReport === null ? (
+                            <Alert>
+                                <AlertCircle className="h-4 w-4" />
+                                <AlertDescription>No cash flow data found for the selected filters.</AlertDescription>
+                            </Alert>
+                        ) : (
+                            <CashFlowSummary report={cashFlowReport} onExport={handleExportCashFlow} />
+                        )}
+                    </TabsContent>
+                )}
                 
-                <TabsContent value="tax-liability">
-                    {isLoading ? (
-                        <div className="text-center py-12">
-                            <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
-                            <p className="mt-2 text-muted-foreground">Loading tax liability report...</p>
-                        </div>
-                    ) : error ? (
-                        <Alert variant="destructive">
-                            <AlertCircle className="h-4 w-4" />
-                            <AlertDescription>{error}</AlertDescription>
-                        </Alert>
-                    ) : taxReport === null ? (
-                        <Alert>
-                            <AlertCircle className="h-4 w-4" />
-                            <AlertDescription>No tax liability data found for the selected filters.</AlertDescription>
-                        </Alert>
-                    ) : (
-                        <TaxLiabilitySummary report={taxReport} />
-                    )}
-                </TabsContent>
+                {canViewTaxLiability && (
+                    <TabsContent value="tax-liability">
+                        {isLoading ? (
+                            <div className="text-center py-12">
+                                <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+                                <p className="mt-2 text-muted-foreground">Loading tax liability report...</p>
+                            </div>
+                        ) : error ? (
+                            <Alert variant="destructive">
+                                <AlertCircle className="h-4 w-4" />
+                                <AlertDescription>{error}</AlertDescription>
+                            </Alert>
+                        ) : taxReport === null ? (
+                            <Alert>
+                                <AlertCircle className="h-4 w-4" />
+                                <AlertDescription>No tax liability data found for the selected filters.</AlertDescription>
+                            </Alert>
+                        ) : (
+                            <TaxLiabilitySummary report={taxReport} onExport={handleExportTaxLiability} />
+                        )}
+                    </TabsContent>
+                )}
             </Tabs>
         </div>
     );

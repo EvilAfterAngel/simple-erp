@@ -53,7 +53,7 @@ const centralCashPayloadSchema = z.object({
 const bankAccountPayloadSchema = z.object({
   account_type: z.literal('Bank Transfer'),
   account_name: z.string().min(1, "Account name is required."),
-  account_number: z.string().optional(), // Optional in schema
+  // account_number is not needed for lookup by name
 });
 
 const mfsAccountPayloadSchema = z.object({
@@ -70,12 +70,18 @@ const pettyCashAccountPayloadSchema = z.object({
   account_type: z.literal('Petty Cash'),
 });
 
+const projectFundPayloadSchema = z.object({
+  account_type: z.literal('Project Fund'),
+  account_name: z.string().min(1, "Project account name is required."),
+});
+
 const accountPayloadSchema = z.discriminatedUnion('account_type', [
   cashAccountPayloadSchema,
   pettyCashAccountPayloadSchema,
   centralCashPayloadSchema,
   bankAccountPayloadSchema,
   mfsAccountPayloadSchema,
+  projectFundPayloadSchema,
 ]);
 
 export const createTransactionSchema = baseTransactionSchema.refine(data => {
@@ -138,7 +144,7 @@ export type CreatePettyCashAccountPayload = z.infer<typeof createPettyCashAccoun
 export const createAccountTransferSchema = z.object({
   branch_name: z.string().min(1, "Branch name is required"),
   user: z.number().int().positive("User ID is required"),
-  amount: z.number().positive("Amount must be positive"),
+  amount: z.coerce.number().positive("Amount must be positive"),
   from_account: accountPayloadSchema,
   to_account: accountPayloadSchema,
   notes: z.string().optional(),

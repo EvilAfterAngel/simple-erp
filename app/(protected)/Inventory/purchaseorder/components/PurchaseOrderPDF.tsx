@@ -321,7 +321,10 @@ const PurchaseOrderContent: React.FC<{
       <View wrap={false}>
         {/* Header */}
         <View style={styles.headerContainer}>
-          <CompanyLogo logoData={logoData} />
+          <CompanyLogo 
+              companyName={logoData?.companyName} 
+              logoUrl={logoData?.logoUrl} 
+          />
           <View style={styles.companyInfo}>
             <Text style={styles.companyName}>{logoData?.companyName || 'Company Name N/A'}</Text>
             <View style={styles.companyDetailRow}>

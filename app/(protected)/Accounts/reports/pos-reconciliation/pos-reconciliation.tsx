@@ -7,12 +7,17 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, Calendar, AlertCircle, ArrowLeft, RefreshCw, BarChart3, Banknote, ChevronsUpDown } from 'lucide-react';
+import { Loader2, Calendar, AlertCircle, ArrowLeft, RefreshCw, BarChart3, Banknote, ChevronsUpDown, Download } from 'lucide-react';
 import { format, subDays, isAfter, parseISO } from 'date-fns';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { formatCurrency, formatDate } from '@/lib/utils/utils';
+import { toast } from 'sonner';
+
+// Import permission components
+import { useAuth } from '@/context/AuthContext';
+import { Can } from '@/components/Can';
 
 import { getDailyPOSReconciliation } from "@/app/(protected)/Accounts/reports/actions/actions";
 import { getAllBranches } from '@/app/(protected)/Settings/branch/actions/Branchactions';
@@ -52,11 +57,10 @@ const BranchMethodsTable = ({ methods }: { methods: Record<string, Reconciliatio
     );
 };
 
-
 // ===================================================================
 // Sub-component for displaying a single day's breakdown
 // ===================================================================
-const DailyBreakdownCard = ({ day }: { day: DailyReconciliationDay }) => (
+const DailyBreakdownCard = ({ day, canExportDay = false }: { day: DailyReconciliationDay; canExportDay?: boolean }) => (
     <Card>
         <CardHeader>
             <div className="flex justify-between items-center">
@@ -64,8 +68,17 @@ const DailyBreakdownCard = ({ day }: { day: DailyReconciliationDay }) => (
                     <CardTitle className="text-xl">{format(parseISO(day.date), 'EEEE, MMM dd, yyyy')}</CardTitle>
                     <CardDescription>Total received for the day</CardDescription>
                 </div>
-                <div className="text-2xl font-bold text-primary">
-                    {formatCurrency(day.day_total_received)}
+                <div className="flex items-center gap-4">
+                    <div className="text-2xl font-bold text-primary">
+                        {formatCurrency(day.day_total_received)}
+                    </div>
+                    {canExportDay && (
+                        <Can perform="export_pos_reconciliation">
+                            <Button variant="outline" size="sm">
+                                <Download className="h-4 w-4" />
+                            </Button>
+                        </Can>
+                    )}
                 </div>
             </div>
         </CardHeader>
@@ -93,11 +106,17 @@ const DailyBreakdownCard = ({ day }: { day: DailyReconciliationDay }) => (
     </Card>
 );
 
-
 // ===================================================================
 // MAIN PAGE COMPONENT
 // ===================================================================
 export default function DailyPOSReconciliationPageContent() {
+    const { can, loading: authLoading } = useAuth();
+    
+    // Permission checks using Django codenames
+    const canViewReport = can('view_pos_reconciliation');
+    const canExportReport = can('export_pos_reconciliation');
+    const canViewFinancials = can('view_financial_details'); // For seeing currency amounts
+    
     // State for report data
     const [reportData, setReportData] = useState<DailyPOSReconciliationReport | null>(null);
 
@@ -112,6 +131,35 @@ export default function DailyPOSReconciliationPageContent() {
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 7), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [selectedBranch, setSelectedBranch] = useState<string>('all');
+    
+    // Handle authentication loading state
+    if (authLoading) {
+        return (
+            <div className="container mx-auto py-6 space-y-6">
+                <div className="text-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+                    <p className="mt-2 text-foreground/80">Loading...</p>
+                </div>
+            </div>
+        );
+    }
+
+    // Handle access denied
+    if (!canViewReport) {
+        return (
+            <div className="flex flex-col items-center justify-center h-[60vh]">
+                <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+                <h1 className="text-xl font-bold">Access Denied</h1>
+                <p className="text-muted-foreground">You do not have permission to view POS Reconciliation reports.</p>
+                <Button variant="outline" className="mt-4" asChild>
+                    <Link href="/Accounts/reports">
+                        <ArrowLeft className="h-4 w-4 mr-2" />
+                        Back to Reports
+                    </Link>
+                </Button>
+            </div>
+        );
+    }
     
     // Fetch branches for the filter dropdown
     useEffect(() => {
@@ -176,6 +224,13 @@ export default function DailyPOSReconciliationPageContent() {
         }
     }, [startDate, endDate, selectedBranch]);
 
+    const handleExportFullReport = () => {
+        if (canExportReport && reportData) {
+            toast.success('Exporting full reconciliation report...');
+            // Add export logic here
+        }
+    };
+
     useEffect(() => {
         if (!isLoadingFilters) {
             handleGenerateReport();
@@ -202,12 +257,26 @@ export default function DailyPOSReconciliationPageContent() {
                         Detailed breakdown of payments received, grouped by day, branch, and payment method.
                     </p>
                 </div>
-                <Button variant="outline" size="sm" asChild>
-                    <Link href="/Reports">
-                        <ArrowLeft className="h-4 w-4 mr-2" />
-                        Back to Reports
-                    </Link>
-                </Button>
+                <div className="flex items-center gap-2">
+                    {/* Export full report button - only if user has permission */}
+                    <Can perform="export_pos_reconciliation">
+                        <Button 
+                            variant="outline" 
+                            size="sm" 
+                            onClick={handleExportFullReport}
+                            disabled={!reportData || isLoading}
+                        >
+                            <Download className="h-4 w-4 mr-2" />
+                            Export Full Report
+                        </Button>
+                    </Can>
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href="/Accounts/reports">
+                            <ArrowLeft className="h-4 w-4 mr-2" />
+                            Back to Reports
+                        </Link>
+                    </Button>
+                </div>
             </div>
 
             {/* Filter Bar */}
@@ -288,20 +357,37 @@ export default function DailyPOSReconciliationPageContent() {
             
             {!isLoading && !error && reportData && (
                 <div className="space-y-6">
+                    {/* Grand Total Card - Only show full amounts if user has financial view permission */}
                     <Card className="bg-primary/10 dark:bg-primary/20">
-                        <CardHeader>
-                            <CardTitle className="flex items-center text-primary">
-                                <Banknote className="h-6 w-6 mr-3" />
-                                Grand Total Received
-                            </CardTitle>
-                            <CardDescription>
-                                Total amount received across all days and branches in the selected period.
-                            </CardDescription>
+                        <CardHeader className="flex flex-row items-center justify-between">
+                            <div>
+                                <CardTitle className="flex items-center text-primary">
+                                    <Banknote className="h-6 w-6 mr-3" />
+                                    Grand Total Received
+                                </CardTitle>
+                                <CardDescription>
+                                    Total amount received across all days and branches in the selected period.
+                                </CardDescription>
+                            </div>
+                            {/* Export button for grand total */}
+                            <Can perform="export_pos_reconciliation">
+                                <Button variant="ghost" size="sm" onClick={handleExportFullReport}>
+                                    <Download className="h-4 w-4 mr-2" />
+                                    Export
+                                </Button>
+                            </Can>
                         </CardHeader>
                         <CardContent>
                             <p className="text-4xl font-bold text-primary">
-                                {formatCurrency(reportData.grand_total_received)}
+                                {canViewFinancials 
+                                    ? formatCurrency(reportData.grand_total_received)
+                                    : '••••••'}
                             </p>
+                            {!canViewFinancials && (
+                                <p className="text-xs text-muted-foreground mt-2">
+                                    Contact administrator for financial details
+                                </p>
+                            )}
                         </CardContent>
                     </Card>
 
@@ -309,7 +395,24 @@ export default function DailyPOSReconciliationPageContent() {
                         <h2 className="text-2xl font-semibold">Daily Breakdown</h2>
                         {reportData.daily_breakdown.length > 0 ? (
                             reportData.daily_breakdown.map((day, index) => (
-                                <DailyBreakdownCard day={day} key={index} />
+                                <DailyBreakdownCard 
+                                    day={{
+                                        ...day,
+                                        day_total_received: canViewFinancials ? day.day_total_received : 0,
+                                        branches: canViewFinancials ? day.branches : day.branches.map(branch => ({
+                                            ...branch,
+                                            total_received: 0,
+                                            methods: Object.fromEntries(
+                                                Object.entries(branch.methods).map(([key, value]) => [
+                                                    key,
+                                                    { ...value, amount: 0 }
+                                                ])
+                                            )
+                                        }))
+                                    }} 
+                                    key={index} 
+                                    canExportDay={canExportReport}
+                                />
                             ))
                         ) : (
                             <Alert>

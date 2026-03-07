@@ -1,43 +1,53 @@
-// app/employees/page.tsx (or wherever your employee list resides)
-
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Link from "next/link"; // Assuming you might want to link to employee details
-import { useDebounce } from "use-debounce"; // For debounced search
-import { toast } from "sonner"; // For notifications
-import { Loader2, Search, ChevronDown, ChevronUp } from "lucide-react"; // Icons
+import Link from "next/link";
+import { useDebouncedCallback } from "use-debounce";
+import { 
+  Search, 
+  ArrowLeft, 
+  XCircle,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  ArrowUpDown,
+  User
+} from "lucide-react";
 
-// UI Components (assuming these are available in your @/components/ui/*)
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"; // Using Card for structure
-import { Label } from "@/components/ui/label"; // Though not directly used in this refactor, good to have if needed
-import { Badge } from "@/components/ui/badge"; // For status if you add it
+import { getEmployees } from "../actions/EmployeeScheduleAction";
+import { Employee, PaginatedEmployeeResponse } from '../types/EmployeeScheduleTypes';
 
-// Your Server Actions & Types
-import { getEmployees } from "../actions/EmployeeScheduleAction"; // Assuming this path is correct
-import { Employee, PaginatedEmployeeResponse } from '../types/EmployeeScheduleTypes'; // Assuming this path is correct
+const ITEMS_PER_PAGE = 10;
+
+const generatePagination = (currentPage: number, totalPages: number): (number | string)[] => {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  if (currentPage <= 3) {
+    return [1, 2, 3, 4, '...', totalPages];
+  }
+  if (currentPage >= totalPages - 2) {
+    return [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+  }
+  return [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages];
+};
 
 export default function EmployeeList() {
-  // --- STATE FOR THE LIST VIEW ---
-  const [employees, setEmployees] = useState<Employee[]>([]); // Store original Employee type
+  const [employees, setEmployees] = useState<Employee[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [debouncedSearchTerm] = useDebounce(searchTerm, 500);
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const itemsPerPage = 10; // Consistent with your original
-
-  // --- STATE FOR SORTING ---
+  const [search, setSearch] = useState("");
   const [sortConfig, setSortConfig] = useState<{ key: keyof Employee; direction: 'asc' | 'desc' } | null>(null);
 
-  // --- FUNCTIONS FOR LIST VIEW ---
   const fetchEmployees = useCallback(async () => {
     setIsLoading(true);
-    setError(null); // Clear previous errors
+    setError(null);
     try {
       const ordering = sortConfig
         ? `${sortConfig.direction === 'desc' ? '-' : ''}${sortConfig.key}`
@@ -45,8 +55,8 @@ export default function EmployeeList() {
 
       const response: PaginatedEmployeeResponse = await getEmployees({
         page: currentPage,
-        pageSize: itemsPerPage,
-        search: debouncedSearchTerm || undefined,
+        pageSize: ITEMS_PER_PAGE,
+        search: search || undefined,
         ordering: ordering,
       });
 
@@ -60,16 +70,21 @@ export default function EmployeeList() {
     } finally {
       setIsLoading(false);
     }
-  }, [currentPage, debouncedSearchTerm, sortConfig]); 
+  }, [currentPage, search, sortConfig]);
 
   useEffect(() => {
     fetchEmployees();
-  }, [fetchEmployees]); 
-  useEffect(() => {
-    if (currentPage !== 1) {
-      setCurrentPage(1);
-    }
-  }, [debouncedSearchTerm]);
+  }, [fetchEmployees]);
+
+  const debouncedSearch = useDebouncedCallback((value: string) => {
+    setSearch(value);
+    setCurrentPage(1);
+  }, 500);
+
+  const resetFilters = () => {
+    setSearch("");
+    setCurrentPage(1);
+  };
 
   const requestSort = (key: keyof Employee) => {
     let direction: 'asc' | 'desc' = 'asc';
@@ -80,210 +95,229 @@ export default function EmployeeList() {
     setCurrentPage(1);
   };
 
-  const getSortIndicator = (columnName: keyof Employee) => {
-    if (!sortConfig || sortConfig.key !== columnName) {
-      return null;
+  const getSortIcon = (key: keyof Employee) => {
+    if (!sortConfig || sortConfig.key !== key) {
+      return <ArrowUpDown className="ml-2 h-4 w-4 opacity-30" />;
     }
-    return sortConfig.direction === 'asc' ? (
-      <ChevronUp className="ml-2 h-4 w-4" />
-    ) : (
-      <ChevronDown className="ml-2 h-4 w-4" />
+    return <ArrowUpDown className="ml-2 h-4 w-4 text-primary" />;
+  };
+
+  const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
+  const pageNumbers = generatePagination(currentPage, totalPages);
+
+  if (isLoading && !employees.length) {
+    return (
+      <div className="container mx-auto py-8">
+        <div className="border rounded-lg">
+          <div className="border-b p-4">
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/HR/dashboard"><ArrowLeft className="mr-2 h-4 w-4" /> Go Back</Link>
+            </Button>
+          </div>
+          <div className="flex justify-center items-center h-64">
+            <div className="flex flex-col items-center gap-2">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+              <p>Loading employees...</p>
+            </div>
+          </div>
+        </div>
+      </div>
     );
-  };
+  }
 
-  const totalPages = Math.ceil(totalCount / itemsPerPage);
-
-  const nextPage = () => {
-    if (currentPage < totalPages) {
-      setCurrentPage(currentPage + 1);
-    }
-  };
-
-  const prevPage = () => {
-    if (currentPage > 1) {
-      setCurrentPage(currentPage - 1);
-    }
-  };
-
-  const getPageNumbers = () => {
-    const pages = [];
-    const maxVisiblePages = 5;
-
-    if (totalPages <= maxVisiblePages) {
-      for (let i = 1; i <= totalPages; i++) {
-        pages.push(i);
-      }
-    } else {
-      pages.push(1);
-
-      let start = Math.max(2, currentPage - 1);
-      let end = Math.min(totalPages - 1, currentPage + 1);
-
-      if (currentPage <= 3) {
-        end = 4;
-      }
-
-      if (currentPage >= totalPages - 2) {
-        start = totalPages - 3;
-      }
-
-      if (start > 2) {
-        pages.push(-1);
-      }
-
-      for (let i = start; i <= end; i++) {
-        pages.push(i);
-      }
-
-      if (end < totalPages - 1) {
-        pages.push(-2);
-      }
-
-      pages.push(totalPages);
-    }
-
-    return pages;
-  };
+  if (error) {
+    return (
+      <div className="container mx-auto py-8">
+        <div className="border rounded-lg">
+          <div className="border-b p-4">
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/HR/dashboard"><ArrowLeft className="mr-2 h-4 w-4" /> Go Back</Link>
+            </Button>
+          </div>
+          <div className="flex flex-col justify-center items-center h-64 text-destructive p-4">
+            <p className="text-lg font-medium">Error: {error}</p>
+            <p className="text-muted-foreground mb-4">Please check your connection and try again</p>
+            <Button onClick={fetchEmployees}>Retry</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="mb-2 text-2xl font-bold">Employee Directory</h1>
-          <p className="text-muted-foreground">Manage and view employee information</p>
+    <div className="container mx-auto py-8 space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/HR/dashboard"><ArrowLeft className="mr-2 h-4 w-4" /> Go Back</Link>
+          </Button>
+          <div>
+            <h1 className="text-2xl font-bold">Employee Directory</h1>
+            <p className="text-muted-foreground">Manage and view employee information</p>
+          </div>
         </div>
       </div>
 
-      {/* Search Bar */}
-      <div className="relative w-full md:w-64 mb-6">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="text"
-          placeholder="Search employees..."
-          className="pl-10"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
+      {/* Filters */}
+      <div className="border rounded-lg p-4">
+        <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
+          <div className="relative">
+            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search employees..."
+              className="pl-10"
+              value={search}
+              onChange={(e) => debouncedSearch(e.target.value)}
+            />
+          </div>
+          
+          {/* Empty columns to match the 5-column layout */}
+          <div></div>
+          <div></div>
+          <div></div>
+          <div></div>
+        </div>
+        
+        <div className="flex justify-end">
+          <Button variant="outline" onClick={resetFilters} className="flex items-center gap-2">
+            <XCircle className="h-4 w-4" />
+            Reset Filters
+          </Button>
+        </div>
       </div>
 
-      {error && <div className="mb-4 rounded-md bg-destructive/10 p-4 text-destructive">{error}</div>}
-
-      <Card className="rounded-md border">
-        <CardHeader>
-          <CardTitle>Employee List</CardTitle>
-          <CardDescription>A list of all employees in the system.</CardDescription>
-        </CardHeader>
-        <CardContent className="p-0">
+      {/* Table */}
+      <div className="border rounded-lg">
+        <div className="relative">
+          {isLoading && (
+            <div className="absolute inset-0 bg-background/50 flex items-center justify-center z-10">
+              <div className="flex flex-col items-center gap-2">
+                <div className="h-6 w-6 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+                <p className="text-sm">Updating employees...</p>
+              </div>
+            </div>
+          )}
           <Table>
-            <TableCaption>Showing {employees.length} of {totalCount} employees.</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead className="cursor-pointer" onClick={() => requestSort('id')}>
+                <TableHead className="cursor-pointer hover:bg-muted" onClick={() => requestSort('id')}>
                   <div className="flex items-center">
-                    ID {getSortIndicator('id')}
+                    ID {getSortIcon('id')}
                   </div>
                 </TableHead>
-                <TableHead className="cursor-pointer" onClick={() => requestSort('email')}>
+                <TableHead>Email</TableHead>
+                <TableHead className="cursor-pointer hover:bg-muted" onClick={() => requestSort('full_name')}>
                   <div className="flex items-center">
-                    Email {getSortIndicator('email')}
+                    Full Name {getSortIcon('full_name')}
                   </div>
                 </TableHead>
-                <TableHead className="cursor-pointer" onClick={() => requestSort('full_name')}>
+                <TableHead className="cursor-pointer hover:bg-muted" onClick={() => requestSort('branch_name')}>
                   <div className="flex items-center">
-                    Full Name {getSortIndicator('full_name')}
-                  </div>
-                </TableHead>
-                <TableHead className="cursor-pointer" onClick={() => requestSort('branch_name')}>
-                  <div className="flex items-center">
-                    Branch {getSortIndicator('branch_name')}
+                    Branch {getSortIcon('branch_name')}
                   </div>
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading ? (
-                <TableRow>
-                  <TableCell colSpan={4} className="h-24 text-center flex items-center justify-center">
-                    <Loader2 className="mr-2 h-6 w-6 animate-spin" />
-                    Loading employees...
-                  </TableCell>
-                </TableRow>
-              ) : employees.length > 0 ? (
+              {employees.length > 0 ? (
                 employees.map((employee) => (
-                  <TableRow key={employee.id}>
+                  <TableRow key={employee.id} className="hover:bg-muted/50">
                     <TableCell className="font-medium">
-                      <Link href={`EmployeeSchedule/EmployeeList/${employee.id}`} className="text-primary hover:underline">
+                      <Link 
+                        href={`/EmployeeSchedule/EmployeeList/${employee.id}`} 
+                        className="text-primary hover:underline flex items-center gap-2"
+                      >
+                        <User className="h-4 w-4" />
                         {employee.id}
                       </Link>
                     </TableCell>
                     <TableCell>{employee.email}</TableCell>
                     <TableCell>{employee.full_name}</TableCell>
-                    <TableCell className="text-blue-500 font-semibold">
-                      {employee.branch_name}
+                    <TableCell>
+                      <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-800">
+                        {employee.branch_name}
+                      </span>
                     </TableCell>
                   </TableRow>
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-24 text-center">
-                    No employees found
+                  <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                    No employees found matching your filters
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
-        </CardContent>
-        {/* CardFooter for pagination */}
-        {totalCount > itemsPerPage && (
-          <CardFooter className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="text-sm text-muted-foreground">
-              Page {currentPage} of {totalPages}
-            </div>
-            <div className="flex items-center space-x-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={prevPage}
-                disabled={currentPage === 1 || isLoading}
-              >
-                Previous
-              </Button>
-              <div className="flex space-x-1">
-                {getPageNumbers().map((pageNum, index) =>
-                  pageNum === -1 || pageNum === -2 ? (
-                    <Button
-                      key={`ellipsis-${index}`}
-                      variant="outline"
-                      className="h-10 w-10 p-0"
-                      disabled
-                    >
-                      ...
-                    </Button>
-                  ) : (
-                    <Button
-                      key={pageNum}
-                      variant={currentPage === pageNum ? "default" : "outline"}
-                      onClick={() => setCurrentPage(pageNum)}
-                      className="h-10 w-10 p-0"
-                      disabled={isLoading}
-                    >
-                      {pageNum}
-                    </Button>
-                  )
-                )}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={nextPage}
-                disabled={currentPage === totalPages || isLoading}
-              >
-                Next
-              </Button>
-            </div>
-          </CardFooter>
+        </div>
+      </div>
+
+      {/* Pagination */}
+      <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+        <div className="text-sm text-muted-foreground">
+          Showing {totalCount > 0 ? Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalCount) : 0} to {Math.min(currentPage * ITEMS_PER_PAGE, totalCount)} of {totalCount} employees
+        </div>
+        
+        {totalPages > 1 && (
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setCurrentPage(1)} 
+              disabled={currentPage === 1 || isLoading}
+              className="h-8 w-8 p-0"
+            >
+              <ChevronsLeft className="h-4 w-4" />
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setCurrentPage(currentPage - 1)} 
+              disabled={currentPage === 1 || isLoading}
+              className="h-8 w-8 p-0"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            
+            {pageNumbers.map((page, index) =>
+              page === '...' ? (
+                <span key={index} className="px-1 text-muted-foreground">...</span>
+              ) : (
+                <Button
+                  key={index}
+                  variant={currentPage === page ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setCurrentPage(page as number)}
+                  disabled={isLoading}
+                  className="h-8 w-8 p-0"
+                >
+                  {page}
+                </Button>
+              )
+            )}
+            
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setCurrentPage(currentPage + 1)} 
+              disabled={currentPage === totalPages || isLoading}
+              className="h-8 w-8 p-0"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setCurrentPage(totalPages)} 
+              disabled={currentPage === totalPages || isLoading}
+              className="h-8 w-8 p-0"
+            >
+              <ChevronsRight className="h-4 w-4" />
+            </Button>
+          </div>
         )}
-      </Card>
+      </div>
     </div>
   );
 }

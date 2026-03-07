@@ -7,24 +7,31 @@ import { NavUser } from "@/components/nav-user";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarRail } from "@/components/ui/sidebar";
 import { Skeleton } from "./ui/skeleton";
 import { OrganizationSwitcher } from "./OrganizationSwitcher";
-
-// REFACTOR: Import useAuth instead of usePermissions
 import { useAuth } from "@/context/AuthContext";
 import { FULL_NAV_ITEMS, NavItem } from "@/lib/nav-config";
 import { getPublicOrganization } from "@/app/(protected)/Settings/organization/actions/organization";
 
-// --- HELPER FUNCTION: This logic is good, but we will create the 'hasAccess' function it needs below ---
+// UPDATED HELPER: Now checks for 'can(permission)' as well
 const filterNavItemsByRouteAccess = (
   items: NavItem[],
   hasAccess: (url: string) => boolean,
+  can: (permission: string) => boolean, // Pass the can function
   pathname: string
 ): NavItem[] => {
   return items
     .map((item): NavItem | null => {
+      // 1. Check permissions for the main category
+      if (item.permission && !can(item.permission)) return null;
+
       let visibleSubItems: NavItem['items'] = undefined;
       if (item.items) {
         visibleSubItems = item.items
-          .filter(subItem => hasAccess(subItem.url))
+          .filter(subItem => {
+            // Check both route access AND granular Django permission for sub-items
+            const routeAllowed = hasAccess(subItem.url);
+            const permAllowed = subItem.permission ? can(subItem.permission) : true;
+            return routeAllowed && permAllowed;
+          })
           .map(subItem => ({
             ...subItem,
             isActive: pathname.startsWith(subItem.url),
@@ -48,42 +55,30 @@ const filterNavItemsByRouteAccess = (
 };
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  // REFACTOR: Use the useAuth hook to get user data and loading state.
-  const { user, loading: authLoading } = useAuth();
-  
+  const { user, loading: authLoading, can } = useAuth(); // Destructure 'can'
   const pathname = usePathname();
   const [organization, setOrganization] = useState<any>(null);
   const [orgLoading, setOrgLoading] = useState(true);
 
-  // REFACTOR: Derive necessary values directly from the user object.
   const isSuperuser = user?.is_superuser || false;
   const allowedRoutes = user?.allowedRoutes || [];
 
-  // REFACTOR: Recreate the `hasAccess` logic here. This ensures client-side UI
-  // filtering uses the SAME logic as the server-side middleware for consistency.
   const hasAccess = useCallback((path: string): boolean => {
-    // Superusers always have access.
     if (isSuperuser) return true;
-    
-    // Check against the user's specific route patterns.
     for (const pattern of allowedRoutes) {
-      // Create a regex to handle dynamic routes like /path/[id]
       const regex = new RegExp('^' + pattern.replace(/\[.*?\]/g, '[^/]+') + '$');
-      if (regex.test(path)) {
-        return true;
-      }
+      if (regex.test(path)) return true;
     }
     return false;
-  }, [isSuperuser, allowedRoutes]); // This function updates if the user or their permissions change.
+  }, [isSuperuser, allowedRoutes]);
 
   useEffect(() => {
     const fetchOrganization = async () => {
-        setOrgLoading(true);
         try {
             const activeOrg = await getPublicOrganization();
             setOrganization(activeOrg);
         } catch (error) {
-            console.error("Failed to fetch active organization:", error);
+            console.error("Failed to fetch organization:", error);
         } finally {
             setOrgLoading(false);
         }
@@ -91,12 +86,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     fetchOrganization();
   }, []);
   
-  // REFACTOR: Combine the auth loading state with the organization loading state.
   const isLoading = authLoading || orgLoading;
 
   const filteredNavItems = useMemo(() => {
     if (isSuperuser) {
-        // Simple logic for superuser: show everything.
         return FULL_NAV_ITEMS.map(item => ({
             ...item,
             isActive: pathname === item.url || (item.items && item.items.some(sub => pathname.startsWith(sub.url))),
@@ -106,34 +99,24 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             }))
         }));
     }
-    
-    // For regular users, filter based on their allowed routes using our new `hasAccess` function.
-    return filterNavItemsByRouteAccess(FULL_NAV_ITEMS, hasAccess, pathname);
-  }, [isSuperuser, pathname, hasAccess]); // REFACTOR: `hasAccess` is now a dependency.
+    // Pass 'can' into the filter function
+    return filterNavItemsByRouteAccess(FULL_NAV_ITEMS, hasAccess, can, pathname);
+  }, [isSuperuser, pathname, hasAccess, can]);
 
   return (
-    <Sidebar
-      collapsible="icon"
-      variant="floating"
-      className="border-r border-border"
-      {...props}
-    >
+    <Sidebar collapsible="icon" variant="floating" className="border-r border-border" {...props}>
       <SidebarHeader className="p-2">
         <OrganizationSwitcher organization={organization} isLoading={isLoading} />
       </SidebarHeader>
       <SidebarContent className="pt-2">
         {isLoading ? (
           <div className="space-y-2 px-3">
-             <Skeleton className="h-8 w-full rounded-md" />
-             <Skeleton className="h-8 w-full rounded-md" />
-             <Skeleton className="h-8 w-full rounded-md" />
-             <Skeleton className="h-8 w-full rounded-md" />
+             {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-8 w-full rounded-md" />)}
           </div>
         ) : (
           <NavMain items={filteredNavItems} />
         )}
       </SidebarContent>
-
       <SidebarFooter className="border-t border-border pt-2">
         <NavUser />
       </SidebarFooter>

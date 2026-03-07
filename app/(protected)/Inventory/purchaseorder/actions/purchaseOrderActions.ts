@@ -197,36 +197,67 @@ const PURCHASE_ORDER_DETAILS_ENDPOINT = 'inventory/purchase-order-details/';
 // --- Public API Functions ---
 
 export const getPurchaseOrderById = async (id: number): Promise<PurchaseOrder> => {
-  const data = await fetchItemById<PurchaseOrder>(PURCHASE_ORDERS_ENDPOINT, id);
-  return PurchaseOrderSchema.parse(data);
+    const data = await fetchItemById<PurchaseOrder>(PURCHASE_ORDERS_ENDPOINT, id);
+    return PurchaseOrderSchema.parse(data);
 };
 
 export const getPurchaseOrderDetailsByPO = async (poId: number): Promise<PurchaseOrderDetail[]> => {
-  const params = new URLSearchParams({ order: poId.toString() });
-  const data = await fetchAllPaginatedResults<PurchaseOrderDetail>(PURCHASE_ORDER_DETAILS_ENDPOINT, params);
-  // Need to parse each item individually as fetchAllPaginatedResults uses z.any()
-  return z.array(PurchaseOrderDetailSchema).parse(data);
+    const params = new URLSearchParams({ order: poId.toString() });
+    const data = await fetchAllPaginatedResults<PurchaseOrderDetail>(PURCHASE_ORDER_DETAILS_ENDPOINT, params);
+    return z.array(PurchaseOrderDetailSchema).parse(data);
 };
 
+export const getProductsByIds = async (productIds: number[]): Promise<Product[]> => {
+    // You'll need to implement this based on your product API
+    const params = new URLSearchParams();
+    productIds.forEach(id => params.append('id', id.toString()));
+    
+    const response = await apiFetch(`inventory/products/?${params.toString()}`);
+    return response.json();
+};
 
 export const getHydratedPurchaseOrderForPrint = async (poId: number): Promise<HydratedPurchaseOrder> => {
-  try {
-    const [poDetails, poItems] = await Promise.all([
-      getPurchaseOrderById(poId),
-      getPurchaseOrderDetailsByPO(poId),
-    ]);
+    try {
+        const [poData, poItems] = await Promise.all([
+            getPurchaseOrderById(poId),
+            getPurchaseOrderDetailsByPO(poId),
+        ]);
 
-    return {
-      ...poDetails,
-      details: poItems, // Assigning poItems to the 'details' field
-    };
-  } catch (error) {
-    console.error(`Failed to fetch hydrated data for Purchase Order ID ${poId}:`, error);
-    throw new Error(`Failed to load necessary data for printing: ${error instanceof Error ? error.message : String(error)}`);
-  }
+        // Get unique product IDs from the order items
+        const productIds = [...new Set(poItems.map(item => item.product.id))];
+        
+        // Fetch full product details
+        const fullProducts = await getProductsByIds(productIds);
+        
+        // Create a map for quick lookup
+        const productMap = new Map(fullProducts.map(product => [product.id, product]));
+        
+        // Convert API details to full details with complete product data
+        const fullDetails: PurchaseOrderDetail[] = poItems.map(apiDetail => ({
+            ...apiDetail,
+            product: productMap.get(apiDetail.product.id) || {
+                // Fallback if product not found
+                id: apiDetail.product.id,
+                product_sku: apiDetail.product.product_sku,
+                product_name: apiDetail.product.product_name,
+                // Add other required Product properties with defaults
+                // You'll need to check ProductType.ts for what's required
+            } as Product
+        }));
+
+        // Convert ApiPurchaseOrder to PurchaseOrder
+        const fullPurchaseOrder: PurchaseOrder = {
+            ...poData,
+            details: [] // Will be added in HydratedPurchaseOrder
+        };
+
+        return {
+            ...fullPurchaseOrder,
+            details: fullDetails
+        };
+    } catch (error) {
+        console.error(`Failed to fetch hydrated data for Purchase Order ID ${poId}:`, error);
+        throw new Error(`Failed to load necessary data for printing: ${error instanceof Error ? error.message : String(error)}`);
+    }
 };
 
-// --- Revalidate Paths ---
-// Add revalidation for relevant paths when POs are created/updated/deleted
-// revalidatePath('/Inventory/purchaseorder');
-// revalidatePath('/Inventory/purchaseorder/[id]');

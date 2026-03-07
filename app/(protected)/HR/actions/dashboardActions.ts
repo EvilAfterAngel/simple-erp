@@ -1,7 +1,6 @@
 'use server';
 
 import { API_BASE_URL } from '@/config/defaults';
-// V-- CHANGED: Import the new, correct names for schemas and types
 import { 
   HRDashboardStats, 
   MonthlyHoursData, 
@@ -52,12 +51,24 @@ export async function apiFetch(urlOrEndpoint: string, options: RequestInit = {})
     return response;
 }
 
-const DASHBOARD_BASE_ENDPOINT = 'attendance/dashboard/';
+// CORRECTED: Use the actual endpoints from your Django URLs
+const DASHBOARD_STATS_ENDPOINT = 'attendance/dashboard/stats/';
+const DASHBOARD_RECENT_ATTENDANCE_ENDPOINT = 'attendance/dashboard/recent-attendance/';
+// NOTE: monthly-summary endpoint doesn't exist in your Django URLs!
 
-// V-- CHANGED: Update the function to use the new type and schema names
-export async function getDashboardSummary(): Promise<HRDashboardStats> {
+export async function getDashboardSummary(startDate?: string, endDate?: string): Promise<HRDashboardStats> {
   try {
-    const response = await apiFetch(DASHBOARD_BASE_ENDPOINT);
+    let endpoint = DASHBOARD_STATS_ENDPOINT;
+    
+    const params = new URLSearchParams();
+    if (startDate) params.append('start_date', startDate);
+    if (endDate) params.append('end_date', endDate);
+    
+    if (params.toString()) {
+      endpoint += `?${params.toString()}`;
+    }
+    
+    const response = await apiFetch(endpoint);
     const data = await response.json();
     const parsedData = hrDashboardStatsSchema.parse(data);
     return parsedData;
@@ -67,10 +78,19 @@ export async function getDashboardSummary(): Promise<HRDashboardStats> {
   }
 }
 
-// V-- CHANGED: Update the function to use the new type and schema names
-export async function getRecentAttendance(): Promise<RecentAttendanceRecord[]> {
+export async function getRecentAttendance(startDate?: string, endDate?: string): Promise<RecentAttendanceRecord[]> {
   try {
-    const response = await apiFetch(`${DASHBOARD_BASE_ENDPOINT}recent-attendance/`);
+    let endpoint = DASHBOARD_RECENT_ATTENDANCE_ENDPOINT;
+    
+    const params = new URLSearchParams();
+    if (startDate) params.append('start_date', startDate);
+    if (endDate) params.append('end_date', endDate);
+    
+    if (params.toString()) {
+      endpoint += `?${params.toString()}`;
+    }
+    
+    const response = await apiFetch(endpoint);
     const data = await response.json();
     const parsedData = recentAttendanceRecordSchema.array().parse(data);
     return parsedData;
@@ -80,12 +100,18 @@ export async function getRecentAttendance(): Promise<RecentAttendanceRecord[]> {
   }
 }
 
-// V-- CHANGED: Update the function to use the new type and schema names
-export async function getMonthlySummary(year?: number): Promise<MonthlyHoursData[]> {
+export async function getMonthlySummary(startDate?: string, endDate?: string): Promise<MonthlyHoursData[]> {
   try {
-    const endpoint = year 
-      ? `${DASHBOARD_BASE_ENDPOINT}monthly-summary/?year=${year}`
-      : `${DASHBOARD_BASE_ENDPOINT}monthly-summary/`;
+    // This endpoint now exists in Django views.py
+    let endpoint = 'attendance/dashboard/monthly-summary/'; 
+    
+    const params = new URLSearchParams();
+    if (startDate) params.append('start_date', startDate);
+    if (endDate) params.append('end_date', endDate);
+    
+    if (params.toString()) {
+      endpoint += `?${params.toString()}`;
+    }
       
     const response = await apiFetch(endpoint);
     const data = await response.json();
@@ -95,6 +121,7 @@ export async function getMonthlySummary(year?: number): Promise<MonthlyHoursData
 
   } catch (error) {
     console.error('Failed to fetch monthly summary:', error);
-    throw new Error('Could not load monthly summary data.');
+    // Throwing the error is correct now, as we expect JSON.
+    throw error; 
   }
 }

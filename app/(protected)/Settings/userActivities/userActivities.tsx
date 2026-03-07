@@ -10,22 +10,12 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
-import { 
-  Search, 
-  ArrowUpDown, 
-  Calendar, 
-  User, 
-  Activity, 
-  Loader2,
-  Clock,
-  FileText,
-  Eye,
-  EyeOff
-} from "lucide-react";
+import { Search, ArrowUpDown, Calendar, User, Activity, Loader2, Clock, FileText, Eye, EyeOff } from "lucide-react";
 import { formatDate } from "@/lib/utils/utils";
 import { useAuth } from "@/context/AuthContext";
 import { PaginatedResponse, UserActivity } from "./types/activitiesTypes";
 import { getActivities } from "./actions/activitiesActions";
+import React from "react";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -33,7 +23,7 @@ export default function ActivityLogPage() {
   const [activities, setActivities] = useState<UserActivity[]>([]);
   const [pageLoading, setPageLoading] = useState(true);
   const { can, user, loading } = useAuth();
-  
+
   // Pagination & Filtering State
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -45,33 +35,33 @@ export default function ActivityLogPage() {
 
   const fetchActivities = useCallback(async (page: number, order: string, search: string) => {
     if (loading || !can('view')) return;
-    
+
     setPageLoading(true);
     try {
-        // FIX: Construct a plain JavaScript object instead of URLSearchParams
-        const params: { [key: string]: string | number } = {
-            page: String(page),
-            page_size: String(ITEMS_PER_PAGE),
-        };
-        
-        // Add optional parameters if they exist
-        if (order) params.ordering = order;
-        if (search) params.search = search;
-        
-        // Pass the plain object
-        const data: PaginatedResponse<UserActivity> = await getActivities(params);
-        
-        setActivities(data.results);
-        setTotalCount(data.count);
-        setTotalPages(Math.ceil(data.count / ITEMS_PER_PAGE));
+      // FIX: Construct a plain JavaScript object instead of URLSearchParams
+      const params: { [key: string]: string | number } = {
+        page: String(page),
+        page_size: String(ITEMS_PER_PAGE),
+      };
+
+      // Add optional parameters if they exist
+      if (order) params.ordering = order;
+      if (search) params.search = search;
+
+      // Pass the plain object
+      const data: PaginatedResponse<UserActivity> = await getActivities(params);
+
+      setActivities(data.results);
+      setTotalCount(data.count);
+      setTotalPages(Math.ceil(data.count / ITEMS_PER_PAGE));
     } catch (error: any) {
-        toast.error("Failed to fetch activities", { 
-            description: error.message || "Please try again later" 
-        });
+      toast.error("Failed to fetch activities", {
+        description: error.message || "Please try again later"
+      });
     } finally {
-        setPageLoading(false);
+      setPageLoading(false);
     }
-}, [can, loading]);
+  }, [can, loading]);
 
   useEffect(() => {
     fetchActivities(currentPage, ordering, debouncedSearchTerm);
@@ -84,8 +74,8 @@ export default function ActivityLogPage() {
   }, [debouncedSearchTerm, ordering]);
 
   const toggleRowExpansion = (id: number) => {
-    setExpandedRows(prev => 
-      prev.includes(id) 
+    setExpandedRows(prev =>
+      prev.includes(id)
         ? prev.filter(rowId => rowId !== id)
         : [...prev, id]
     );
@@ -97,7 +87,7 @@ export default function ActivityLogPage() {
 
   // --- Pagination ---
   const generatePageNumbers = () => {
-    const pages: (string|number)[] = [];
+    const pages: (string | number)[] = [];
     const maxVisiblePages = 5;
     if (totalPages <= maxVisiblePages) {
       for (let i = 1; i <= totalPages; i++) pages.push(i);
@@ -115,12 +105,12 @@ export default function ActivityLogPage() {
     return pages;
   };
 
-  const handlePreviousPage = () => { 
-    if (currentPage > 1) setCurrentPage(p => p - 1); 
+  const handlePreviousPage = () => {
+    if (currentPage > 1) setCurrentPage(p => p - 1);
   };
 
-  const handleNextPage = () => { 
-    if (currentPage < totalPages) setCurrentPage(p => p + 1); 
+  const handleNextPage = () => {
+    if (currentPage < totalPages) setCurrentPage(p => p + 1);
   };
 
   const handlePageClick = (page: number) => setCurrentPage(page);
@@ -129,7 +119,7 @@ export default function ActivityLogPage() {
 
   const getActivityTypeBadge = (type: string) => {
     if (!type) return null;
-    
+
     const types: Record<string, { label: string, variant: "default" | "secondary" | "destructive" | "outline" }> = {
       'clock_in': { label: 'Clock In', variant: 'default' },
       'clock_out': { label: 'Clock Out', variant: 'secondary' },
@@ -174,20 +164,20 @@ export default function ActivityLogPage() {
     <div className="w-full max-w-7xl mx-auto mt-8">
       <Toaster />
       <h1 className="text-3xl font-bold mb-8">Activity Log</h1>
-      
+
       <Card>
         <CardHeader>
           <div className="flex justify-between items-center">
             <CardTitle>Activities ({totalCount})</CardTitle>
           </div>
-          
+
           <div className="relative mt-4">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-            <Input 
-              placeholder="Search activities by user, action..." 
-              className="pl-10" 
-              value={searchTerm} 
-              onChange={(e) => setSearchTerm(e.target.value)} 
+            <Input
+              placeholder="Search activities by user, action..."
+              className="pl-10"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
         </CardHeader>
@@ -204,8 +194,6 @@ export default function ActivityLogPage() {
                 </TableHead>
                 <TableHead>User</TableHead>
                 <TableHead>Action</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead className="text-right">Details</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -225,72 +213,80 @@ export default function ActivityLogPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                activities.map((activity, index) => (
-                  <>
-                    <TableRow key={activity.id} className={expandedRows.includes(activity.id) ? "bg-gray-50" : ""}>
-                      <TableCell className="font-medium">
-                        {startIndex + index + 1}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                          <Calendar className="h-4 w-4" />
-                          {formatDate(activity.timestamp)}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <User className="h-4 w-4 text-muted-foreground" />
-                          {activity.user}
-                        </div>
-                      </TableCell>
-                      <TableCell className="max-w-md">
-                        <div className="line-clamp-2">{activity.action}</div>
-                      </TableCell>
-                      <TableCell>
-                        {getActivityTypeBadge(activity.activity_type)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {activity.extra_data && Object.keys(activity.extra_data).length > 0 && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => toggleRowExpansion(activity.id)}
-                            className="h-8 w-8 p-0"
-                          >
-                            {expandedRows.includes(activity.id) ? (
-                              <EyeOff className="h-4 w-4" />
-                            ) : (
-                              <Eye className="h-4 w-4" />
-                            )}
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                    
-                    {expandedRows.includes(activity.id) && activity.extra_data && (
-                      <TableRow className="bg-gray-50">
-                        <TableCell colSpan={6}>
-                          <div className="p-4">
-                            <div className="flex items-center gap-2 mb-2">
-                              <FileText className="h-4 w-4 text-muted-foreground" />
-                              <span className="font-medium">Additional Data</span>
-                            </div>
-                            <div className="bg-white rounded-lg border p-4">
-                              <pre className="text-sm overflow-auto max-h-60">
-                                {JSON.stringify(activity.extra_data, null, 2)}
-                              </pre>
-                            </div>
+                <>
+                  {activities.map((activity, index) => (
+                    <React.Fragment key={activity.id}>
+                      <TableRow className={expandedRows.includes(activity.id) ? "bg-gray-50" : ""}>
+                        <TableCell className="font-medium">
+                          {startIndex + index + 1}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2 text-muted-foreground">
+                            <Calendar className="h-4 w-4" />
+                            {formatDate(activity.timestamp)}
                           </div>
                         </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                          <a
+                            href={`/Settings/userActivities/${activity.id}`}
+                            className="text-blue-600 hover:text-blue-800 hover:underline"
+                          >
+                            {activity.user}
+                          </a>
+                          
+                            <User className="h-4 w-4 text-muted-foreground" />
+                          </div>
+                        </TableCell>
+                        <TableCell className="max-w-md">
+                          <div className="line-clamp-2">{activity.action}</div>
+                        </TableCell>
+                        <TableCell>
+                          {getActivityTypeBadge(activity.activity_type)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {activity.extra_data && Object.keys(activity.extra_data).length > 0 && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => toggleRowExpansion(activity.id)}
+                              className="h-8 w-8 p-0"
+                            >
+                              {expandedRows.includes(activity.id) ? (
+                                <EyeOff className="h-4 w-4" />
+                              ) : (
+                                <Eye className="h-4 w-4" />
+                              )}
+                            </Button>
+                          )}
+                        </TableCell>
                       </TableRow>
-                    )}
-                  </>
-                ))
+
+                      {expandedRows.includes(activity.id) && activity.extra_data && (
+                        <TableRow className="bg-gray-50">
+                          <TableCell colSpan={6}>
+                            <div className="p-4">
+                              <div className="flex items-center gap-2 mb-2">
+                                <FileText className="h-4 w-4 text-muted-foreground" />
+                                <span className="font-medium">Additional Data</span>
+                              </div>
+                              <div className="bg-white rounded-lg border p-4">
+                                <pre className="text-sm overflow-auto max-h-60">
+                                  {JSON.stringify(activity.extra_data, null, 2)}
+                                </pre>
+                              </div>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </>
               )}
             </TableBody>
           </Table>
         </CardContent>
-        
+
         {totalPages > 1 && (
           <CardFooter className="flex items-center justify-between border-t py-4">
             <div className="text-xs text-muted-foreground">
@@ -299,22 +295,22 @@ export default function ActivityLogPage() {
             <Pagination>
               <PaginationContent>
                 <PaginationItem>
-                  <PaginationPrevious 
-                    href="#" 
-                    onClick={(e) => { e.preventDefault(); handlePreviousPage(); }} 
-                    aria-disabled={currentPage === 1} 
-                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} 
+                  <PaginationPrevious
+                    href="#"
+                    onClick={(e) => { e.preventDefault(); handlePreviousPage(); }}
+                    aria-disabled={currentPage === 1}
+                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
                   />
                 </PaginationItem>
-                
+
                 {generatePageNumbers().map((page, index) => (
                   <PaginationItem key={index}>
                     {page === '...' ? (
                       <span className="px-4 py-2">...</span>
                     ) : (
-                      <PaginationLink 
-                        href="#" 
-                        isActive={currentPage === page} 
+                      <PaginationLink
+                        href="#"
+                        isActive={currentPage === page}
                         onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}
                       >
                         {page}
@@ -322,13 +318,13 @@ export default function ActivityLogPage() {
                     )}
                   </PaginationItem>
                 ))}
-                
+
                 <PaginationItem>
-                  <PaginationNext 
-                    href="#" 
-                    onClick={(e) => { e.preventDefault(); handleNextPage(); }} 
-                    aria-disabled={currentPage === totalPages} 
-                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} 
+                  <PaginationNext
+                    href="#"
+                    onClick={(e) => { e.preventDefault(); handleNextPage(); }}
+                    aria-disabled={currentPage === totalPages}
+                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
                   />
                 </PaginationItem>
               </PaginationContent>

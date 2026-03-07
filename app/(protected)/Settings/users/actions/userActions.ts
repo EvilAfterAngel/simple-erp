@@ -151,6 +151,18 @@ export async function updateItem<Payload, Response>(
         body: JSON.stringify(validatedData)
     });
     const jsonData = await response.json();
+    
+    // TEMPORARY DEBUG: Only log for user updates
+    if (endpoint.includes('users/')) {
+        console.log('=== USER UPDATE DEBUG ===');
+        console.log('Full response:', jsonData);
+        console.log('last_login:', jsonData.last_login);
+        console.log('last_login type:', typeof jsonData.last_login);
+        console.log('last_login is null?', jsonData.last_login === null);
+        console.log('last_login is undefined?', jsonData.last_login === undefined);
+        console.log('=== END DEBUG ===');
+    }
+    
     revalidationPaths.forEach(path => {
         revalidatePath(path);
         revalidatePath(`${path}/${id}`);

@@ -11,6 +11,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, Pagi
 import { CentralCashWithdrawal } from '../types/cctypes';
 import { getCentralCashWithdrawals } from '../actions/ccactions';
 import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
+import { Can } from '@/components/Can';
 
 export default function WithdrawalsList() {
   const [currentPage, setCurrentPage] = useState(1);
@@ -103,6 +104,7 @@ export default function WithdrawalsList() {
               <ArrowUpCircle className="h-6 w-6" />
               <span>Central Cash Withdrawals</span>
             </CardTitle>
+            <Can perform="add_centralcashwithdrawal">
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
               <DialogTrigger asChild>
                 <Button>
@@ -117,6 +119,7 @@ export default function WithdrawalsList() {
                 <WithdrawalForm onFormSuccess={() => setIsDialogOpen(false)} />
               </DialogContent>
             </Dialog>
+            </Can>
           </div>
         </CardHeader>
         <CardContent>

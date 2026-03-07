@@ -103,3 +103,11 @@ export const getActivities = async (
  */
 export const getActivityById = async (id: number): Promise<T.UserActivity> => 
     fetchItemById<T.UserActivity>(ACTIVITY_API_ENDPOINT, id);
+
+export const getActivitiesByUser = async (
+    userId: string,
+    queryParams?: { [key: string]: string | number }
+): Promise<T.PaginatedResponse<T.UserActivity>> => {
+    const params = { ...queryParams, user: userId };
+    return fetchPaginatedData<T.UserActivity>(ACTIVITY_API_ENDPOINT, params);
+};

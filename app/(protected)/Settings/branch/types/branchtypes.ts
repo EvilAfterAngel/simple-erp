@@ -2,6 +2,7 @@
 import { z } from 'zod';
 
 export interface Branch {
+  code: string;
   id: number;
   name: string;
   address: string;
@@ -17,6 +18,7 @@ export interface Branch {
 
 export const branchPayloadSchema = z.object({
     name: z.string().min(1, { message: "Branch name is required." }),
+    code: z.string().min(1, { message: "Branch code is required." }),
     address: z.string().min(1, { message: "Branch address is required." }),
     phone_number: z.string().min(1, { message: "Phone number is required." }),
     warehouse: z.number().min(1, { message: "You must select a warehouse." }),
@@ -27,6 +29,7 @@ export type BranchPayload = z.infer<typeof branchPayloadSchema>;
 
 export const branchSchema = z.object({
     name: z.string().min(1, { message: "Branch name is required." }),
+    code: z.string().min(1, { message: "Branch code is required." }),
     address: z.string().min(1, { message: "Branch address is required." }),
     phone_number: z.string().min(1, { message: "Phone number is required." }),
     warehouse: z.number().min(1, { message: "You must select a warehouse." }),

@@ -4,7 +4,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { format } from 'date-fns';
-import { Calendar as CalendarIcon, Loader2, Printer } from 'lucide-react';
+import { Calendar as CalendarIcon, Loader2, Printer, ArrowLeft } from 'lucide-react'; // Add ArrowLeft to imports
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -16,6 +16,9 @@ import { CashInHandEntry } from '../types/ReportTypes';
 import PrintCashInHandReport from './PrintCashInHandReport';
 import { Organization } from '@/app/(protected)/Settings/organization/types/organization';
 import { getActiveOrganization } from '@/app/(protected)/Settings/organization/actions/organization';
+import { useAuth } from "@/context/AuthContext";
+import { useRouter } from 'next/navigation'; // Add useRouter import
+import Link from 'next/link'; // Add Link import
 
 
 const formatNumber = (amount: number) => {
@@ -26,17 +29,17 @@ const formatNumber = (amount: number) => {
 };
 
 export default function CashInHandReportPage() {
+  const router = useRouter(); // Add router
+  const { can, loading: authLoading } = useAuth();
   const [reportData, setReportData] = useState<CashInHandEntry[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showPrintPreview, setShowPrintPreview] = useState(false);
-
-  // ✨ NEW: Add state for company details, just like in the sales report
+  const canView = can('view_report');
   const [companyDetails, setCompanyDetails] = useState<Organization | null>(null);
   const [isCompanyDetailsLoading, setIsCompanyDetailsLoading] = useState(true);
 
-  // ✨ NEW: Fetch company details on component mount
   useEffect(() => {
     const fetchDetails = async () => {
       setIsCompanyDetailsLoading(true);
@@ -86,6 +89,9 @@ export default function CashInHandReportPage() {
   
   const overallLoading = isLoading || isCompanyDetailsLoading;
 
+  if (authLoading) return <div className="p-8 text-center">Loading permissions...</div>;
+  if (!canView) return <div className="p-8 text-center text-red-500 font-bold">Access Denied: You do not have permission to view reports.</div>;
+
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
       {showPrintPreview && selectedDate && (
@@ -99,6 +105,15 @@ export default function CashInHandReportPage() {
       )}
 
       <div className="max-w-6xl mx-auto no-print">
+        {/* Add Go Back button section */}
+        <div className="flex items-center justify-between mb-4">
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/Accounts/daily-reports">
+              <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
+            </Link>
+          </Button>
+        </div>
+
         <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-4">
           <div>
             <h1 className="text-3xl font-bold">Cash in Hand Report</h1>

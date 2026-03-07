@@ -6,13 +6,17 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, AlertCircle, ArrowLeft, Search, Package, Warehouse, Calendar, RefreshCw, X, TrendingUp, TrendingDown, FileText } from 'lucide-react';
+import { Loader2, AlertCircle, ArrowLeft, Search, Package, RefreshCw, X, TrendingUp, FileText, Download } from 'lucide-react';
 import { format, subDays, isAfter, parseISO } from 'date-fns';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils/utils';
 import { toast } from 'sonner';
+
+// Import permission components
+import { useAuth } from '@/context/AuthContext';
+import { Can } from '@/components/Can';
 
 import { getStockAuditTrail } from "@/app/(protected)/Accounts/reports/actions/actions";
 import { getAllProducts, getProducts } from '@/app/(protected)/Inventory/product-catalogs/actions/products';
@@ -24,10 +28,12 @@ import { ApiError, StockAuditTrailReport, StockMovementDetail } from '@/app/(pro
 // ===================================================================
 // Stock Movement Detail Table
 // ===================================================================
-
-const MovementTable = ({ movements, productName }: { movements: StockMovementDetail[], productName: string }) => {
+const MovementTable = ({ movements, productName, onExport }: { 
+  movements: StockMovementDetail[], 
+  productName: string,
+  onExport?: () => void 
+}) => {
     const getMovementColor = (type: string, change: number) => {
-        const typeLower = type.toLowerCase();
         if (change > 0) return 'bg-green-50/50 dark:bg-green-950/20';
         if (change < 0) return 'bg-red-50/50 dark:bg-red-950/20';
         return '';
@@ -43,9 +49,18 @@ const MovementTable = ({ movements, productName }: { movements: StockMovementDet
                     </CardTitle>
                     <CardDescription>Chronological log of stock changes for {productName}</CardDescription>
                 </div>
-                <Badge variant="outline">
-                    {movements.length} movements
-                </Badge>
+                <div className="flex items-center gap-2">
+                    <Badge variant="outline">
+                        {movements.length} movements
+                    </Badge>
+                    {/* Export button with permission check using codename */}
+                    <Can perform="export_stockauditreport">
+                        <Button variant="outline" size="sm" onClick={onExport}>
+                            <Download className="h-4 w-4 mr-2" />
+                            Export
+                        </Button>
+                    </Can>
+                </div>
             </CardHeader>
             <CardContent>
                 <Table>
@@ -109,6 +124,12 @@ const MovementTable = ({ movements, productName }: { movements: StockMovementDet
 // MAIN PAGE COMPONENT
 // ===================================================================
 export default function StockAuditTrailPage() {
+    const { can, loading: authLoading } = useAuth();
+    
+    // Permission checks using Django codenames
+    const canViewReport = can('view_stockauditreport');
+    const canExportReport = can('export_stockauditreport');
+    
     // State for report data
     const [reportData, setReportData] = useState<StockAuditTrailReport | null>(null);
 
@@ -122,8 +143,8 @@ export default function StockAuditTrailPage() {
     const [filterError, setFilterError] = useState<string | null>(null);
 
     // Filter states
-    const [startDate, setStartDate] = useState<string>(''); // Nullable filter
-    const [endDate, setEndDate] = useState<string>('');     // Nullable filter
+    const [startDate, setStartDate] = useState<string>('');
+    const [endDate, setEndDate] = useState<string>('');
     const [selectedWarehouse, setSelectedWarehouse] = useState<string>('all');
 
     // Product Search/Selection states
@@ -133,7 +154,36 @@ export default function StockAuditTrailPage() {
     const [selectedProductId, setSelectedProductId] = useState<number | null>(null);
     const [selectedProductData, setSelectedProductData] = useState<Product | null>(null);
 
-    // 1. Fetch filter data (Warehouses and Products list for initial load)
+    // Handle authentication loading state
+    if (authLoading) {
+        return (
+            <div className="container mx-auto py-6 space-y-6">
+                <div className="text-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+                    <p className="mt-2 text-foreground/80">Loading...</p>
+                </div>
+            </div>
+        );
+    }
+
+    // Handle access denied - using Django codename
+    if (!canViewReport) {
+        return (
+            <div className="flex flex-col items-center justify-center h-[60vh]">
+                <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+                <h1 className="text-xl font-bold">Access Denied</h1>
+                <p className="text-muted-foreground">You do not have permission to view Stock Audit Trail reports.</p>
+                <Button variant="outline" className="mt-4" asChild>
+                    <Link href="/Accounts/reports">
+                        <ArrowLeft className="h-4 w-4 mr-2" />
+                        Back to Reports
+                    </Link>
+                </Button>
+            </div>
+        );
+    }
+
+    // 1. Fetch filter data
     useEffect(() => {
         const fetchFilterData = async () => {
             setIsLoadingFilters(true);
@@ -186,7 +236,6 @@ export default function StockAuditTrailPage() {
             return false;
         }
 
-        // Date validation (optional)
         if (startDate && endDate) {
             const start = parseISO(startDate);
             const end = parseISO(endDate);
@@ -213,15 +262,12 @@ export default function StockAuditTrailPage() {
         const warehouseIdValue = selectedWarehouse !== 'all' ? parseInt(selectedWarehouse) : undefined;
 
         try {
-            // Send dates in YYYY-MM-DD format only (no timezone)
             const filters = {
                 product_id: selectedProductId,
                 warehouse_id: warehouseIdValue,
                 start_date: startDate || undefined,
                 end_date: endDate || undefined,
             };
-
-            console.log('Sending filters (debug):', filters); // Debug log
 
             const result = await getStockAuditTrail(filters);
 
@@ -235,13 +281,13 @@ export default function StockAuditTrailPage() {
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred';
             setError(`Failed to generate report: ${errorMessage}`);
-            console.error('Report generation error:', err); // Debug log
+            console.error('Report generation error:', err);
         } finally {
             setIsLoading(false);
         }
     }, [selectedProductId, selectedWarehouse, startDate, endDate]);
 
-    // 5. Handlers for Product Selection
+    // 5. Handlers
     const handleProductSelect = (product: Product) => {
         setSelectedProductId(product.id);
         setSelectedProductData(product);
@@ -260,10 +306,18 @@ export default function StockAuditTrailPage() {
     const handleQuickDateRange = (days: number) => {
         const today = new Date();
         const pastDate = subDays(today, days);
-        setEndDate(formatDate(today, 'yyyy-MM-dd'));
-        setStartDate(formatDate(pastDate, 'yyyy-MM-dd'));
+        setEndDate(format(today, 'yyyy-MM-dd'));
+        setStartDate(format(pastDate, 'yyyy-MM-dd'));
     };
 
+    const handleExport = () => {
+        if (canExportReport && reportData) {
+            // Add your export logic here
+            toast.success('Exporting report...');
+        }
+    };
+
+    // Quick Stats Cards
     const quickStatsCards = reportData ? (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <Card className="bg-blue-50/50 dark:bg-blue-950/20">
@@ -293,7 +347,7 @@ export default function StockAuditTrailPage() {
                         {reportData.total_net_change_in_period.toLocaleString()}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                        Change between {reportData.audit_start_date ? formatDate(reportData.audit_start_date, 'PPP') : 'N/A'} and {reportData.audit_end_date ? formatDate(reportData.audit_end_date, 'PPP') : 'N/A'}
+                        Change between {reportData.audit_start_date ? formatDate(reportData.audit_start_date) : 'N/A'} and {reportData.audit_end_date ? formatDate(reportData.audit_end_date) : 'N/A'}
                     </p>
                 </CardContent>
             </Card>
@@ -339,7 +393,6 @@ export default function StockAuditTrailPage() {
 
     return (
         <div className="container mx-auto py-6 space-y-6">
-
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
@@ -349,14 +402,14 @@ export default function StockAuditTrailPage() {
                     </p>
                 </div>
                 <Button variant="outline" size="sm" asChild>
-                    <Link href="/Reports">
+                    <Link href="/Accounts/reports">
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Back to Reports
                     </Link>
                 </Button>
             </div>
 
-            {/* Filter Bar */}
+            {/* Filter Bar - Your existing filter bar code */}
             <Card>
                 <CardContent className="pt-6">
                     <div className="flex flex-wrap items-end gap-4">
@@ -376,7 +429,6 @@ export default function StockAuditTrailPage() {
                                     className="pl-10 pr-12"
                                     readOnly={!!selectedProductId}
                                 />
-
                                 {selectedProductData && (
                                     <Badge
                                         variant="secondary"
@@ -387,7 +439,7 @@ export default function StockAuditTrailPage() {
                                     </Badge>
                                 )}
                             </div>
-
+                            {/* Search results dropdown */}
                             {productSearchTerm && !selectedProductId && (
                                 <div className="absolute z-20 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto mt-1">
                                     {isProductSearching ? (
@@ -451,6 +503,7 @@ export default function StockAuditTrailPage() {
                             </div>
                         </div>
 
+                        {/* Quick Actions */}
                         <div className="flex-1 min-w-[180px]">
                             <label className="text-sm font-medium block mb-2">Quick Actions</label>
                             <div className="flex gap-2">
@@ -471,6 +524,7 @@ export default function StockAuditTrailPage() {
                             </div>
                         </div>
 
+                        {/* Generate Button */}
                         <div>
                             <Button
                                 onClick={handleGenerateReport}
@@ -517,6 +571,7 @@ export default function StockAuditTrailPage() {
                 <MovementTable
                     movements={reportData.movements}
                     productName={selectedProductData?.product_name || 'Selected Product'}
+                    onExport={canExportReport ? handleExport : undefined}
                 />
             )}
 

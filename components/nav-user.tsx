@@ -1,34 +1,10 @@
 "use client";
 
-import {
-  BadgeCheck,
-  ChevronsUpDown,
-  LogOut,
-  Moon,
-  Sun,
-  Palette,
-  Check,
-} from "lucide-react";
+import { BadgeCheck,ChevronsUpDown,LogOut,Moon,Sun,Palette,Check,} from "lucide-react";
 // REMOVED useState and useEffect
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from "@/components/ui/sidebar";
+import { DropdownMenu,DropdownMenuContent,DropdownMenuGroup,DropdownMenuItem,DropdownMenuLabel,DropdownMenuSeparator,DropdownMenuSub,DropdownMenuSubContent,DropdownMenuSubTrigger,DropdownMenuTrigger,} from "@/components/ui/dropdown-menu";
+import { SidebarMenu,SidebarMenuButton,SidebarMenuItem,useSidebar,} from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { THEME_COLORS, useThemeColor } from "@/components/app-theme-provider";
 import { useAuth } from "@/context/AuthContext";
@@ -42,7 +18,7 @@ export function NavUser() {
   const { themeColor, setThemeColor } = useThemeColor();
 
   const initials = user?.full_name?.split(" ").map((n) => n[0]).join("") || "U";
-  
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -75,7 +51,7 @@ export function NavUser() {
             align="end"
             sideOffset={4}
           >
-             <DropdownMenuLabel className="p-0 font-normal">
+            <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                 <Avatar className="h-8 w-8 rounded-lg">
                   <AvatarImage

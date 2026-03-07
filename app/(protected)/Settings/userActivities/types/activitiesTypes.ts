@@ -12,12 +12,13 @@ export type ExtraData = {
  * Defines the structure of a single User Activity object from your API.
  */
 export interface UserActivity {
-    id: number;
-    user: string;
-    action: string;
-    activity_type: string; // It can be 'clock_in', 'clock_out', etc., or an empty string ''
-    timestamp: string; // An ISO 8601 date-time string
-    extra_data: ExtraData;
+  id: number;
+  user: string;
+  action: string;
+  activity_type: string;
+  timestamp: string;
+  timestamp_dhaka: string; // Add this
+  extra_data: any;
 }
 
 /**

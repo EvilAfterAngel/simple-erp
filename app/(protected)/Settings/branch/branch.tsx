@@ -27,7 +27,7 @@ import { useAuth } from "@/context/AuthContext";
 
 const ITEMS_PER_PAGE = 10;
 
-const initialFormData: BranchPayload = { name: "", address: "", phone_number: "", warehouse: 0, is_active: true };
+const initialFormData: BranchPayload = { name: "", code: "", address: "", phone_number: "", warehouse: 0, is_active: true };
 
 export default function BranchesPage() {
     const [branches, setBranches] = useState<Branch[]>([]);
@@ -35,11 +35,11 @@ export default function BranchesPage() {
     const [pageLoading, setPageLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { can, user, loading } = useAuth();
-    
+
     // UI State
     const [showForm, setShowForm] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
-    
+
     // Form Data State
     const [formData, setFormData] = useState<BranchPayload>(initialFormData);
     const [editData, setEditData] = useState<BranchPayload>(initialFormData);
@@ -75,7 +75,7 @@ export default function BranchesPage() {
     const fetchWarehouses = useCallback(async () => {
         try {
             // Fetches all warehouses for the dropdown, assuming it's not a huge list
-            const allWarehouses = await getAllWarehouses(); 
+            const allWarehouses = await getAllWarehouses();
             setWarehouses(allWarehouses);
         } catch (error: any) {
             toast.error("Failed to fetch warehouses", { description: error.message });
@@ -99,9 +99,9 @@ export default function BranchesPage() {
             setCurrentPage(1);
         }
     }, [debouncedSearchTerm, ordering]);
-    
+
     const refetchCurrentPage = () => fetchBranches(currentPage, ordering, debouncedSearchTerm);
-    
+
     // --- Handlers ---
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>, setter: React.Dispatch<React.SetStateAction<BranchPayload>>) => {
@@ -153,7 +153,7 @@ export default function BranchesPage() {
             setIsSubmitting(false);
         }
     };
-    
+
     const handleDelete = async (id: number) => {
         if (!can('delete')) {
             toast.error("You don't have permission to delete branches.");
@@ -183,6 +183,7 @@ export default function BranchesPage() {
         setEditingId(branch.id);
         setEditData({
             name: branch.name,
+            code: branch.code,
             address: branch.address,
             phone_number: branch.phone_number,
             warehouse: branch.warehouse,
@@ -193,7 +194,7 @@ export default function BranchesPage() {
 
     // --- Pagination ---
     const generatePageNumbers = () => {
-        const pages: (string|number)[] = [];
+        const pages: (string | number)[] = [];
         const maxVisiblePages = 5;
         if (totalPages <= maxVisiblePages) {
             for (let i = 1; i <= totalPages; i++) pages.push(i);
@@ -217,7 +218,7 @@ export default function BranchesPage() {
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
     const formatDate = (dateString: string) => new Date(dateString).toLocaleString();
     const toggleSortOrder = () => setOrdering(prev => prev === 'name' ? '-name' : 'name');
-    
+
     if (loading) {
         return (
             <div className="flex items-center justify-center h-screen">
@@ -255,7 +256,7 @@ export default function BranchesPage() {
                             <Plus className="mr-2 h-4 w-4" /> Add New
                         </Button>}
                     </div>
-                     <div className="relative mt-4">
+                    <div className="relative mt-4">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
                         <Input placeholder="Search branches by name, address..." className="pl-10" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
                     </div>
@@ -265,10 +266,32 @@ export default function BranchesPage() {
                     <form onSubmit={handleSubmit}>
                         <CardContent className="space-y-4 border-t pt-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="space-y-2"><Label htmlFor="name">Name *</Label><Input id="name" name="name" value={formData.name} onChange={(e) => handleInputChange(e, setFormData)} required /></div>
-                                <div className="space-y-2"><Label htmlFor="phone_number">Telephone *</Label><Input id="phone_number" name="phone_number" value={formData.phone_number} onChange={(e) => handleInputChange(e, setFormData)} required /></div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="name">Name *</Label>
+                                    <Input id="name" name="name" value={formData.name} onChange={(e) => handleInputChange(e, setFormData)} required />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="code">Branch Code *</Label>
+                                    <Input
+                                        id="code"
+                                        name="code"
+                                        value={formData.code}
+                                        onChange={(e) => handleInputChange(e, setFormData)}
+                                        required
+                                        placeholder="e.g., MAIN, WH01"
+                                    />
+                                </div>
                             </div>
-                            <div className="space-y-2"><Label htmlFor="address">Address *</Label><Input id="address" name="address" value={formData.address} onChange={(e) => handleInputChange(e, setFormData)} required /></div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="phone_number">Telephone *</Label>
+                                    <Input id="phone_number" name="phone_number" value={formData.phone_number} onChange={(e) => handleInputChange(e, setFormData)} required />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="address">Address *</Label>
+                                    <Input id="address" name="address" value={formData.address} onChange={(e) => handleInputChange(e, setFormData)} required />
+                                </div>
+                            </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2"><Label htmlFor="warehouse">Warehouse *</Label>
                                     <Select required onValueChange={(v) => handleSelectChange(v, setFormData)}><SelectTrigger><SelectValue placeholder="Select a warehouse" /></SelectTrigger><SelectContent>{warehouses.map(w => <SelectItem key={w.id} value={w.id.toString()}>{w.warehouse_name}</SelectItem>)}</SelectContent></Select>
@@ -288,7 +311,12 @@ export default function BranchesPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead className="w-16">SL#</TableHead>
-                                <TableHead><Button variant="ghost" onClick={toggleSortOrder} className="px-1">Name <ArrowUpDown className="ml-2 h-4 w-4" /></Button></TableHead>
+                                <TableHead>
+                                    <Button variant="ghost" onClick={toggleSortOrder} className="px-1">
+                                        Name <ArrowUpDown className="ml-2 h-4 w-4" />
+                                    </Button>
+                                </TableHead>
+                                <TableHead>Code</TableHead>
                                 <TableHead>Address</TableHead>
                                 <TableHead>Telephone</TableHead>
                                 <TableHead>Warehouse</TableHead>
@@ -299,37 +327,145 @@ export default function BranchesPage() {
                         </TableHeader>
                         <TableBody>
                             {pageLoading ? (
-                                <TableRow><TableCell colSpan={8} className="text-center py-8">Loading branches...</TableCell></TableRow>
+                                <TableRow>
+                                    <TableCell colSpan={9} className="text-center py-8">  {/* Changed from 8 to 9 */}
+                                        Loading branches...
+                                    </TableCell>
+                                </TableRow>
                             ) : branches.length === 0 ? (
-                                <TableRow><TableCell colSpan={8} className="text-center py-8">{searchTerm ? "No branches match your search." : "No branches found."}</TableCell></TableRow>
+                                <TableRow>
+                                    <TableCell colSpan={9} className="text-center py-8">  {/* Changed from 8 to 9 */}
+                                        {searchTerm ? "No branches match your search." : "No branches found."}
+                                    </TableCell>
+                                </TableRow>
                             ) : (
                                 branches.map((branch, index) => (
                                     <TableRow key={branch.id}>
                                         <TableCell className="font-medium">{startIndex + index + 1}</TableCell>
-                                        <TableCell>{editingId === branch.id ? <Input name="name" value={editData.name} onChange={(e) => handleInputChange(e, setEditData)} /> : <div className="flex items-center gap-2"><Package2 className="h-4 w-4 text-muted-foreground" />{branch.name}</div>}</TableCell>
-                                        <TableCell>{editingId === branch.id ? <Input name="address" value={editData.address} onChange={(e) => handleInputChange(e, setEditData)} /> : <div className="flex items-center gap-2 text-muted-foreground"><MapPin className="h-4 w-4" />{branch.address}</div>}</TableCell>
-                                        <TableCell>{editingId === branch.id ? <Input name="phone_number" value={editData.phone_number} onChange={(e) => handleInputChange(e, setEditData)} /> : <div className="flex items-center gap-2 text-muted-foreground"><Phone className="h-4 w-4" />{branch.phone_number}</div>}</TableCell>
-                                        <TableCell>{editingId === branch.id ? <Select defaultValue={editData.warehouse.toString()} onValueChange={(v) => handleSelectChange(v, setEditData)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{warehouses.map(w => <SelectItem key={w.id} value={w.id.toString()}>{w.warehouse_name}</SelectItem>)}</SelectContent></Select> : branch.warehouse_name}</TableCell>
-                                        <TableCell>{editingId === branch.id ? <Checkbox checked={editData.is_active} onCheckedChange={(c) => handleCheckboxChange(c, setEditData)} /> : <Badge variant={branch.is_active ? "default" : "secondary"}>{branch.is_active ? "Active" : "Inactive"}</Badge>}</TableCell>
-                                        <TableCell><div className="flex items-center gap-2 text-muted-foreground"><Calendar className="h-4 w-4" />{formatDate(branch.branch_updated_at)}</div></TableCell>
+                                        <TableCell>
+                                            {editingId === branch.id ? (
+                                                <Input name="name" value={editData.name} onChange={(e) => handleInputChange(e, setEditData)} />
+                                            ) : (
+                                                <div className="flex items-center gap-2">
+                                                    <Package2 className="h-4 w-4 text-muted-foreground" />
+                                                    {branch.name}
+                                                </div>
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="font-mono text-muted-foreground">
+                                            {editingId === branch.id ? (
+                                                <Input name="code" value={editData.code} onChange={(e) => handleInputChange(e, setEditData)} />
+                                            ) : (
+                                                branch.code
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            {editingId === branch.id ? (
+                                                <Input name="address" value={editData.address} onChange={(e) => handleInputChange(e, setEditData)} />
+                                            ) : (
+                                                <div className="flex items-center gap-2 text-muted-foreground">
+                                                    <MapPin className="h-4 w-4" />
+                                                    {branch.address}
+                                                </div>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            {editingId === branch.id ? (
+                                                <Input name="phone_number" value={editData.phone_number} onChange={(e) => handleInputChange(e, setEditData)} />
+                                            ) : (
+                                                <div className="flex items-center gap-2 text-muted-foreground">
+                                                    <Phone className="h-4 w-4" />
+                                                    {branch.phone_number}
+                                                </div>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            {editingId === branch.id ? (
+                                                <Select defaultValue={editData.warehouse.toString()} onValueChange={(v) => handleSelectChange(v, setEditData)}>
+                                                    <SelectTrigger>
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {warehouses.map(w => (
+                                                            <SelectItem key={w.id} value={w.id.toString()}>
+                                                                {w.warehouse_name}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            ) : (
+                                                branch.warehouse_name
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            {editingId === branch.id ? (
+                                                <Checkbox checked={editData.is_active} onCheckedChange={(c) => handleCheckboxChange(c, setEditData)} />
+                                            ) : (
+                                                <Badge variant={branch.is_active ? "default" : "secondary"}>
+                                                    {branch.is_active ? "Active" : "Inactive"}
+                                                </Badge>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="flex items-center gap-2 text-muted-foreground">
+                                                <Calendar className="h-4 w-4" />
+                                                {formatDate(branch.branch_updated_at)}
+                                            </div>
+                                        </TableCell>
                                         <TableCell className="text-right">
                                             {editingId === branch.id ? (
                                                 <div className="flex justify-end gap-2">
-                                                    <Button variant="ghost" size="icon" onClick={() => handleUpdate(branch.id)} disabled={isSubmitting}><Check className="h-4 w-4 text-green-500" /></Button>
-                                                    <Button variant="ghost" size="icon" onClick={() => setEditingId(null)} disabled={isSubmitting}><X className="h-4 w-4 text-red-500" /></Button>
+                                                    <Button variant="ghost" size="icon" onClick={() => handleUpdate(branch.id)} disabled={isSubmitting}>
+                                                        <Check className="h-4 w-4 text-green-500" />
+                                                    </Button>
+                                                    <Button variant="ghost" size="icon" onClick={() => setEditingId(null)} disabled={isSubmitting}>
+                                                        <X className="h-4 w-4 text-red-500" />
+                                                    </Button>
                                                 </div>
                                             ) : (
                                                 <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0" disabled={isSubmitting}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <Button variant="ghost" className="h-8 w-8 p-0" disabled={isSubmitting}>
+                                                            <MoreHorizontal className="h-4 w-4" />
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
-                                                        {can('change') && <DropdownMenuItem onClick={() => startEditing(branch)}><Edit className="mr-2 h-4 w-4" /><span>Edit</span></DropdownMenuItem>}
-                                                        {can('delete') && <AlertDialog>
-                                                            <AlertDialogTrigger asChild><DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" /><span>Delete</span></DropdownMenuItem></AlertDialogTrigger>
-                                                            <AlertDialogContent>
-                                                                <AlertDialogHeader><AlertDialogTitle>Delete {branch.name}?</AlertDialogTitle><AlertDialogDescription>This action cannot be undone and will permanently delete the branch.</AlertDialogDescription></AlertDialogHeader>
-                                                                <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDelete(branch.id)} className="bg-red-600 hover:bg-red-700">Delete</AlertDialogAction></AlertDialogFooter>
-                                                            </AlertDialogContent>
-                                                        </AlertDialog>}
+                                                        {can('change') && (
+                                                            <DropdownMenuItem onClick={() => startEditing(branch)}>
+                                                                <Edit className="mr-2 h-4 w-4" />
+                                                                <span>Edit</span>
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                        {can('delete') && (
+                                                            <AlertDialog>
+                                                                <AlertDialogTrigger asChild>
+                                                                    <DropdownMenuItem
+                                                                        className="text-red-600 focus:text-red-600"
+                                                                        onSelect={(e) => e.preventDefault()}
+                                                                    >
+                                                                        <Trash2 className="mr-2 h-4 w-4" />
+                                                                        <span>Delete</span>
+                                                                    </DropdownMenuItem>
+                                                                </AlertDialogTrigger>
+                                                                <AlertDialogContent>
+                                                                    <AlertDialogHeader>
+                                                                        <AlertDialogTitle>Delete {branch.name}?</AlertDialogTitle>
+                                                                        <AlertDialogDescription>
+                                                                            This action cannot be undone and will permanently delete the branch.
+                                                                        </AlertDialogDescription>
+                                                                    </AlertDialogHeader>
+                                                                    <AlertDialogFooter>
+                                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                        <AlertDialogAction
+                                                                            onClick={() => handleDelete(branch.id)}
+                                                                            className="bg-red-600 hover:bg-red-700"
+                                                                        >
+                                                                            Delete
+                                                                        </AlertDialogAction>
+                                                                    </AlertDialogFooter>
+                                                                </AlertDialogContent>
+                                                            </AlertDialog>
+                                                        )}
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
                                             )}

@@ -7,13 +7,30 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MoreHorizontal, Edit, Trash2, Plus, Check, X, ArrowUpDown, Store, ClockArrowDown, ClockArrowUp, ClockAlert } from "lucide-react";
+import {
+    Edit,
+    Trash2,
+    Plus,
+    Check,
+    X,
+    ArrowUpDown,
+    Store,
+    ClockArrowDown,
+    ClockArrowUp,
+    ClockAlert,
+    ArrowLeft,
+    Search,
+    XCircle,
+    ChevronLeft,
+    ChevronRight,
+    ChevronsLeft,
+    ChevronsRight
+} from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, } from "@/components/ui/pagination";
 import { getBranchAttendanceSettings, createBranchAttendanceSetting, updateBranchAttendanceSetting, deleteBranchAttendanceSetting } from "./actions/branchtimetableactions";
 import { BranchAttendanceSetting, CreateBranchAttendanceSettingRequest, UpdateBranchAttendanceSettingRequest, paginatedBranchAttendanceSettingSchema } from "./types/branchtimetableTypes";
 import { useDebounce } from "use-debounce";
@@ -21,6 +38,8 @@ import { getAllBranches } from '@/app/(protected)/Settings/branch/actions/Branch
 import { Branch } from '@/app/(protected)/Settings/branch/types/branchtypes';
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
+import { useDebouncedCallback } from "use-debounce";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -31,58 +50,6 @@ type FormDataState = {
     off_days: string;
     is_active: boolean;
 };
-
-// Reusable Loading Skeleton component
-function LoadingSkeleton() {
-  return (
-    <div className="rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-12">SL#</TableHead>
-            <TableHead>Branch Name</TableHead>
-            <TableHead>Clock In</TableHead>
-            <TableHead>Clock Out</TableHead>
-            <TableHead>Off Days</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Last Updated</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {Array.from({ length: 5 }).map((_, index) => (
-            <TableRow key={index}>
-              <TableCell>
-                <div className="h-4 w-6 bg-muted rounded animate-pulse"></div>
-              </TableCell>
-              <TableCell>
-                <div className="h-4 w-32 bg-muted rounded animate-pulse"></div>
-              </TableCell>
-              <TableCell>
-                <div className="h-4 w-20 bg-muted rounded animate-pulse"></div>
-              </TableCell>
-              <TableCell>
-                <div className="h-4 w-20 bg-muted rounded animate-pulse"></div>
-              </TableCell>
-              <TableCell>
-                <div className="h-4 w-24 bg-muted rounded animate-pulse"></div>
-              </TableCell>
-              <TableCell>
-                <div className="h-6 w-16 bg-muted rounded animate-pulse"></div>
-              </TableCell>
-              <TableCell>
-                <div className="h-4 w-32 bg-muted rounded animate-pulse"></div>
-              </TableCell>
-              <TableCell className="text-right">
-                <div className="h-8 w-8 bg-muted rounded animate-pulse ml-auto"></div>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  );
-}
 
 export default function BranchTimeTableList({ searchParams }: {
     searchParams: { [key: string]: string | undefined };
@@ -116,7 +83,6 @@ export default function BranchTimeTableList({ searchParams }: {
     const [currentPage, setCurrentPage] = useState(page);
     const [totalPages, setTotalPages] = useState(1);
     const [totalCount, setTotalCount] = useState(0);
-    const [ordering, setOrdering] = useState<string>('');
     const [searchTerm, setSearchTerm] = useState(search);
     const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
@@ -130,11 +96,11 @@ export default function BranchTimeTableList({ searchParams }: {
         }
     }, []);
 
-    const fetchSettings = useCallback(async (page: number, order: string, search: string) => {
+    const fetchSettings = useCallback(async (page: number, search: string) => {
         setLoading(true);
         try {
-            const responseData = await getBranchAttendanceSettings(page, ITEMS_PER_PAGE, order, search);
-            
+            const responseData = await getBranchAttendanceSettings(page, ITEMS_PER_PAGE, '', search);
+
             const parsedData = paginatedBranchAttendanceSettingSchema.parse(responseData);
 
             setSettings(parsedData.results);
@@ -161,8 +127,8 @@ export default function BranchTimeTableList({ searchParams }: {
     }, [fetchBranches]);
 
     useEffect(() => {
-        fetchSettings(currentPage, ordering, debouncedSearchTerm);
-    }, [currentPage, ordering, debouncedSearchTerm, fetchSettings]);
+        fetchSettings(currentPage, debouncedSearchTerm);
+    }, [currentPage, debouncedSearchTerm, fetchSettings]);
 
     const handleFormInputChange = (
         e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
@@ -199,7 +165,7 @@ export default function BranchTimeTableList({ searchParams }: {
             await createBranchAttendanceSetting(createData);
             setShowForm(false);
             toast.success("Branch attendance setting created successfully!");
-            fetchSettings(currentPage, ordering, debouncedSearchTerm);
+            fetchSettings(currentPage, debouncedSearchTerm);
             setCreateFormData({
                 branch: null,
                 clock_in_time: "09:00",
@@ -236,7 +202,7 @@ export default function BranchTimeTableList({ searchParams }: {
             await updateBranchAttendanceSetting(id, updateData);
             setEditingId(null);
             toast.success("Branch attendance setting updated successfully!");
-            fetchSettings(currentPage, ordering, debouncedSearchTerm);
+            fetchSettings(currentPage, debouncedSearchTerm);
         } catch (error: any) {
             console.error("Update error:", error);
             toast.error(`Failed to update setting: ${error.message || 'Unknown error'}`);
@@ -253,7 +219,7 @@ export default function BranchTimeTableList({ searchParams }: {
             if (settings.length === 1 && currentPage > 1) {
                 setCurrentPage(currentPage - 1);
             } else {
-                fetchSettings(currentPage, ordering, debouncedSearchTerm);
+                fetchSettings(currentPage, debouncedSearchTerm);
             }
         } catch (error: any) {
             console.error("Delete error:", error);
@@ -301,431 +267,486 @@ export default function BranchTimeTableList({ searchParams }: {
         });
     };
 
-    const toggleSortOrder = () => {
-        const sortField = 'branch__name';
-        let newOrdering = ordering === sortField ? `-${sortField}` : sortField;
-        setOrdering(newOrdering);
+    const resetFilters = () => {
+        setSearchTerm('');
         setCurrentPage(1);
     };
 
-if (loading) {
-  return (
-    <div className="min-h-screen bg-background p-4 md:p-8">
-      <div className="max-w-7xl mx-auto">
-        <h1 className="text-3xl font-bold mb-8 text-foreground">
-          Branch Attendance Settings Management
-        </h1>
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
-            <h2 className="text-xl font-semibold text-foreground">
-              Attendance Settings
-            </h2>
-            <Button size="sm" disabled>
-              <Plus className="mr-2 h-4 w-4" /> Add New Setting
-            </Button>
-          </div>
-          <LoadingSkeleton />
-        </div>
-      </div>
-    </div>
-  );
-}
+    const debouncedSearch = useDebouncedCallback((value: string) => {
+        setSearchTerm(value);
+        setCurrentPage(1);
+    }, 500);
 
-    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-    const hasData = settings && settings.length > 0;
-    const showPagination = totalPages > 1;
-
-    return (
-        <div className="min-h-screen bg-background p-4 md:p-8">
-            <Toaster />
-            <div className="max-w-7xl mx-auto">
-                <h1 className="text-3xl font-bold mb-8 text-foreground">
-                    Branch Attendance Settings Management
-                </h1>
-
-                <div className="space-y-4">
-                    <div className="flex justify-between items-center">
-                        <h2 className="text-xl font-semibold text-foreground">
-                            Attendance Settings
-                        </h2>
-                        <Button size="sm" onClick={handleAddClick} disabled={isSubmitting}>
-                            <Plus className="mr-2 h-4 w-4" /> Add New Setting
+    if (loading && !settings.length) {
+        return (
+            <div className="container mx-auto py-8">
+                <div className="border rounded-lg">
+                    <div className="border-b p-4">
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href="/HR/dashboard"><ArrowLeft className="mr-2 h-4 w-4" /> Go Back</Link>
                         </Button>
                     </div>
-
-                    {showForm && (
-                        <Card className="bg-card text-card-foreground">
-                            <CardHeader>
-                                <CardTitle>Add New Attendance Setting</CardTitle>
-                            </CardHeader>
-                            <form onSubmit={handleCreateSubmit}>
-                                <CardContent className="space-y-4">
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        <div className="space-y-2">
-                                            <Label htmlFor="create-branch">Branch *</Label>
-                                            <select
-                                                id="create-branch"
-                                                name="branch"
-                                                value={createFormData.branch ?? ''}
-                                                onChange={(e) => handleFormInputChange(e, setCreateFormData)}
-                                                required
-                                                disabled={isSubmitting}
-                                                className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                                            >
-                                                <option value="" disabled>Select a branch</option>
-                                                {branches.map(branch => (
-                                                    <option key={branch.id} value={branch.id}>
-                                                        {branch.name}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="create-clock_in_time">Clock In Time *</Label>
-                                            <Input
-                                                id="create-clock_in_time"
-                                                type="time"
-                                                name="clock_in_time"
-                                                value={createFormData.clock_in_time}
-                                                onChange={(e) => handleFormInputChange(e, setCreateFormData)}
-                                                required
-                                                disabled={isSubmitting}
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="create-clock_out_time">Clock Out Time *</Label>
-                                            <Input
-                                                id="create-clock_out_time"
-                                                type="time"
-                                                name="clock_out_time"
-                                                value={createFormData.clock_out_time}
-                                                onChange={(e) => handleFormInputChange(e, setCreateFormData)}
-                                                required
-                                                disabled={isSubmitting}
-                                            />
-                                        </div>
-                                    </div>
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        <div className="space-y-2 col-span-1 md:col-span-2">
-                                            <Label htmlFor="create-off_days">Off Days</Label>
-                                            <Input
-                                                id="create-off_days"
-                                                name="off_days"
-                                                value={createFormData.off_days}
-                                                onChange={(e) => handleFormInputChange(e, setCreateFormData)}
-                                                placeholder="e.g., Saturday, Sunday"
-                                                disabled={isSubmitting}
-                                            />
-                                        </div>
-                                        <div className="space-y-2 flex items-center pt-5">
-                                            <Checkbox
-                                                id="create-is_active"
-                                                checked={createFormData.is_active}
-                                                onCheckedChange={(checked) =>
-                                                    setCreateFormData((prev) => ({
-                                                        ...prev,
-                                                        is_active: !!checked,
-                                                    }))
-                                                }
-                                                disabled={isSubmitting}
-                                            />
-                                            <Label htmlFor="create-is_active" className="ml-2">Active</Label>
-                                        </div>
-                                    </div>
-                                </CardContent>
-                                <CardFooter className="flex justify-end gap-2">
-                                    <Button variant="outline" onClick={handleCancelAdd} disabled={isSubmitting}>
-                                        Cancel
-                                    </Button>
-                                    <Button type="submit" disabled={isSubmitting}>
-                                        {isSubmitting ? "Saving..." : "Save"}
-                                    </Button>
-                                </CardFooter>
-                            </form>
-                        </Card>
-                    )}
-
-                    <div className="rounded-md border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="w-12">SL#</TableHead>
-                                    <TableHead>
-                                        <Button variant="ghost" onClick={toggleSortOrder} className="p-0 h-auto hover:bg-transparent">
-                                            <span className="flex items-center text-foreground font-semibold">
-                                                Branch Name
-                                                <ArrowUpDown className="ml-2 h-4 w-4" />
-                                            </span>
-                                        </Button>
-                                    </TableHead>
-                                    <TableHead>
-                                        <div className="flex items-center text-foreground font-semibold">
-                                            <ClockArrowDown className="h-4 w-4 mr-2" /> Clock In
-                                        </div>
-                                    </TableHead>
-                                    <TableHead>
-                                        <div className="flex items-center text-foreground font-semibold">
-                                            <ClockArrowUp className="h-4 w-4 mr-2" /> Clock Out
-                                        </div>
-                                    </TableHead>
-                                    <TableHead>
-                                        <div className="text-foreground font-semibold">Off Days</div>
-                                    </TableHead>
-                                    <TableHead>
-                                        <div className="text-foreground font-semibold">Status</div>
-                                    </TableHead>
-                                    <TableHead>
-                                        <div className="text-foreground font-semibold">Last Updated</div>
-                                    </TableHead>
-                                    <TableHead className="text-right">
-                                        <div className="text-foreground font-semibold">Actions</div>
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {!hasData ? (
-                                    <TableRow>
-                                        <TableCell colSpan={8} className="text-center py-8">
-                                            {searchTerm ? "No settings match your search." : "No attendance settings found."}
-                                        </TableCell>
-                                    </TableRow>
-                                ) : (
-                                    settings.map((setting, index) => (
-                                        <TableRow key={setting.id}>
-                                            <TableCell className="font-medium text-center">{startIndex + index + 1}</TableCell>
-                                            <TableCell>
-                                                {editingId === setting.id ? (
-                                                    <div className="space-y-2">
-                                                        <select
-                                                            id={`edit-branch-${setting.id}`}
-                                                            name="branch"
-                                                            value={editFormData.branch ?? ''}
-                                                            onChange={(e) => handleFormInputChange(e, setEditFormData)}
-                                                            required
-                                                            disabled={isSubmitting}
-                                                            className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                                                        >
-                                                            <option value="" disabled>Select a branch</option>
-                                                            {branches.map(branch => (
-                                                                <option key={branch.id} value={branch.id}>
-                                                                    {branch.name}
-                                                                </option>
-                                                            ))}
-                                                        </select>
-                                                    </div>
-                                                ) : (
-                                                    <div className="flex items-center gap-2">
-                                                        <Store className="h-4 w-4" />
-                                                        <span>{setting.branch_name}</span>
-                                                    </div>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                {editingId === setting.id ? (
-                                                    <Input
-                                                        id={`edit-clock_in_time-${setting.id}`}
-                                                        type="time"
-                                                        name="clock_in_time"
-                                                        value={editFormData.clock_in_time}
-                                                        onChange={(e) => handleFormInputChange(e, setEditFormData)}
-                                                        required
-                                                        disabled={isSubmitting}
-                                                        className="w-auto"
-                                                    />
-                                                ) : (
-                                                    <div className="flex items-center gap-2">
-                                                        <ClockArrowDown className="h-4 w-4" />
-                                                        <span>{setting.clock_in_time.substring(0, 5)}</span>
-                                                    </div>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                {editingId === setting.id ? (
-                                                    <Input
-                                                        id={`edit-clock_out_time-${setting.id}`}
-                                                        type="time"
-                                                        name="clock_out_time"
-                                                        value={editFormData.clock_out_time}
-                                                        onChange={(e) => handleFormInputChange(e, setEditFormData)}
-                                                        required
-                                                        disabled={isSubmitting}
-                                                        className="w-auto"
-                                                    />
-                                                ) : (
-                                                    <div className="flex items-center gap-2">
-                                                        <ClockArrowUp className="h-4 w-4" />
-                                                        <span>{setting.clock_out_time.substring(0, 5)}</span>
-                                                    </div>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                {editingId === setting.id ? (
-                                                    <Input
-                                                        id={`edit-off_days-${setting.id}`}
-                                                        name="off_days"
-                                                        value={editFormData.off_days}
-                                                        onChange={(e) => handleFormInputChange(e, setEditFormData)}
-                                                        placeholder="e.g., Saturday, Sunday"
-                                                        disabled={isSubmitting}
-                                                        className="w-auto"
-                                                    />
-                                                ) : (
-                                                    <span>{setting.off_days || "N/A"}</span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                {editingId === setting.id ? (
-                                                    <Checkbox
-                                                        id={`edit-is_active-${setting.id}`}
-                                                        checked={editFormData.is_active}
-                                                        onCheckedChange={(checked) =>
-                                                            setEditFormData((prev) => ({
-                                                                ...prev,
-                                                                is_active: !!checked,
-                                                            }))
-                                                        }
-                                                        disabled={isSubmitting}
-                                                    />
-                                                ) : (
-                                                    // --- Using Badge component for Status ---
-                                                    <Badge
-                                                        variant={setting.is_active ? "default" : "secondary"}
-                                                    >
-                                                        {setting.is_active ? 'Active' : 'Inactive'}
-                                                    </Badge>
-                                                    // ----------------------------------------
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <ClockAlert className="h-4 w-4" />
-                                                    <span>{formatDate(setting.updated_at)}</span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {editingId === setting.id ? (
-                                                    <div className="flex justify-end gap-2">
-                                                        <Button variant="ghost" size="sm" onClick={() => handleUpdateSubmit(setting.id)} disabled={isSubmitting}>
-                                                            <Check className="h-4 w-4 stroke-green-500" />
-                                                        </Button>
-                                                        <Button variant="ghost" size="sm" onClick={cancelEditing} disabled={isSubmitting}>
-                                                            <X className="h-4 w-4 stroke-red-500" />
-                                                        </Button>
-                                                    </div>
-                                                ) : (
-                                                    <div className="flex justify-end">
-                                                        <DropdownMenu>
-                                                            <DropdownMenuTrigger asChild>
-                                                                <Button variant="ghost" className="h-8 w-8 p-0" disabled={isSubmitting}>
-                                                                    <span className="sr-only">Open menu</span>
-                                                                    <MoreHorizontal className="h-4 w-4" />
-                                                                </Button>
-                                                            </DropdownMenuTrigger>
-                                                            <DropdownMenuContent align="end">
-                                                                <DropdownMenuItem onClick={() => startEditing(setting)}>
-                                                                    <Edit className="mr-2 h-4 w-4" />
-                                                                    <span>Edit</span>
-                                                                </DropdownMenuItem>
-                                                                <AlertDialog>
-                                                                    <AlertDialogTrigger asChild>
-                                                                        <DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}>
-                                                                            <Trash2 className="mr-2 h-4 w-4" />
-                                                                            <span>Delete</span>
-                                                                        </DropdownMenuItem>
-                                                                    </AlertDialogTrigger>
-                                                                    <AlertDialogContent>
-                                                                        <AlertDialogHeader>
-                                                                            <AlertDialogTitle>Delete attendance setting for {setting.branch_name}?</AlertDialogTitle>
-                                                                            <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
-                                                                        </AlertDialogHeader>
-                                                                        <AlertDialogFooter>
-                                                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                                            <AlertDialogAction onClick={() => handleDelete(setting.id)} className="bg-red-600 hover:bg-red-700">
-                                                                                Delete
-                                                                            </AlertDialogAction>
-                                                                        </AlertDialogFooter>
-                                                                    </AlertDialogContent>
-                                                                </AlertDialog>
-                                                            </DropdownMenuContent>
-                                                        </DropdownMenu>
-                                                    </div>
-                                                )}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))
-                                )}
-                            </TableBody>
-                        </Table>
+                    <div className="flex justify-center items-center h-64">
+                        <div className="flex flex-col items-center gap-2">
+                            <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+                            <p>Loading branch timetable...</p>
+                        </div>
                     </div>
                 </div>
-
-                {showPagination && (
-                    <CardFooter className="flex items-center justify-between border-t py-4">
-                        <div className="text-xs text-muted-foreground">
-                            Showing{" "}
-                            <strong>
-                                {totalCount > 0 ? (currentPage - 1) * ITEMS_PER_PAGE + 1 : 0}-{Math.min(currentPage * ITEMS_PER_PAGE, totalCount)}
-                            </strong>{" "}
-                            of <strong>{totalCount}</strong> settings
-                        </div>
-                        <Pagination>
-                            <PaginationContent>
-                                <PaginationItem>
-                                    <PaginationPrevious
-                                        href="#"
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            if (currentPage > 1) setCurrentPage(currentPage - 1);
-                                        }}
-                                        aria-disabled={currentPage === 1}
-                                        className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
-                                    />
-                                </PaginationItem>
-                                {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                                    let pageNum = i + 1;
-                                    // Basic pagination logic to show a few pages around the current one
-                                    if (totalPages > 5) {
-                                        if (currentPage <= 3) {
-                                            pageNum = i + 1;
-                                        } else if (currentPage > totalPages - 2) {
-                                            pageNum = totalPages - 4 + i;
-                                        } else {
-                                            pageNum = currentPage - 2 + i;
-                                        }
-                                    }
-                                    if (pageNum < 1 || pageNum > totalPages) return null;
-
-                                    return (
-                                        <PaginationItem key={pageNum}>
-                                            <PaginationLink
-                                                href="#"
-                                                isActive={currentPage === pageNum}
-                                                onClick={(e) => {
-                                                    e.preventDefault();
-                                                    setCurrentPage(pageNum);
-                                                }}
-                                            >
-                                                {pageNum}
-                                            </PaginationLink>
-                                        </PaginationItem>
-                                    );
-                                })}
-                                <PaginationItem>
-                                    <PaginationNext
-                                        href="#"
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            if (currentPage < totalPages) setCurrentPage(currentPage + 1);
-                                        }}
-                                        aria-disabled={currentPage === totalPages}
-                                        className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
-                                    />
-                                </PaginationItem>
-                            </PaginationContent>
-                        </Pagination>
-                    </CardFooter>
-                )}
             </div>
+        );
+    }
+
+    return (
+        <div className="container mx-auto py-8 space-y-6">
+            <Toaster />
+
+            {/* Header */}
+            <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href="/HR/dashboard"><ArrowLeft className="mr-2 h-4 w-4" /> Go Back</Link>
+                    </Button>
+                    <div>
+                        <h1 className="text-2xl font-bold">Branch Timetable</h1>
+                        <p className="text-muted-foreground">Manage branch attendance schedules</p>
+                    </div>
+                </div>
+                <Button onClick={handleAddClick} disabled={isSubmitting}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add New Setting
+                </Button>
+            </div>
+
+            {/* CREATE FORM MODAL/DRAWER */}
+            {showForm && (
+                <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <Card className="w-full max-w-md">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <Plus className="h-5 w-5" />
+                                Add New Branch Timetable
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <form onSubmit={handleCreateSubmit} className="space-y-4">
+                                {/* Branch Select */}
+                                <div className="space-y-2">
+                                    <Label htmlFor="create-branch">Branch *</Label>
+                                    <select
+                                        id="create-branch"
+                                        name="branch"
+                                        value={createFormData.branch || ""}
+                                        onChange={(e) => handleFormInputChange(e, setCreateFormData)}
+                                        className="w-full p-2 border rounded-md"
+                                        required
+                                    >
+                                        <option value="">Select a branch</option>
+                                        {branches.map((branch) => (
+                                            <option key={branch.id} value={branch.id}>
+                                                {branch.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                {/* Clock In Time */}
+                                <div className="space-y-2">
+                                    <Label htmlFor="create-clock-in">Clock In Time *</Label>
+                                    <Input
+                                        id="create-clock-in"
+                                        name="clock_in_time"
+                                        type="time"
+                                        value={createFormData.clock_in_time}
+                                        onChange={(e) => handleFormInputChange(e, setCreateFormData)}
+                                        required
+                                    />
+                                </div>
+
+                                {/* Clock Out Time */}
+                                <div className="space-y-2">
+                                    <Label htmlFor="create-clock-out">Clock Out Time *</Label>
+                                    <Input
+                                        id="create-clock-out"
+                                        name="clock_out_time"
+                                        type="time"
+                                        value={createFormData.clock_out_time}
+                                        onChange={(e) => handleFormInputChange(e, setCreateFormData)}
+                                        required
+                                    />
+                                </div>
+
+                                {/* Off Days */}
+                                <div className="space-y-2">
+                                    <Label htmlFor="create-off-days">Off Days (comma separated)</Label>
+                                    <Input
+                                        id="create-off-days"
+                                        name="off_days"
+                                        placeholder="e.g., Saturday, Sunday"
+                                        value={createFormData.off_days}
+                                        onChange={(e) => handleFormInputChange(e, setCreateFormData)}
+                                    />
+                                    <p className="text-xs text-muted-foreground">
+                                        Enter days like: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday
+                                    </p>
+                                </div>
+
+                                {/* Active Status */}
+                                <div className="flex items-center space-x-2">
+                                    <Checkbox
+                                        id="create-is-active"
+                                        name="is_active"
+                                        checked={createFormData.is_active}
+                                        onCheckedChange={(checked) =>
+                                            setCreateFormData(prev => ({ ...prev, is_active: checked === true }))
+                                        }
+                                    />
+                                    <Label htmlFor="create-is-active">Active</Label>
+                                </div>
+                            </form>
+                        </CardContent>
+                        <CardFooter className="flex justify-end gap-2">
+                            <Button variant="outline" onClick={handleCancelAdd} disabled={isSubmitting}>
+                                <X className="mr-2 h-4 w-4" />
+                                Cancel
+                            </Button>
+                            <Button onClick={handleCreateSubmit} disabled={isSubmitting}>
+                                {isSubmitting ? (
+                                    <>
+                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent mr-2"></div>
+                                        Creating...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Check className="mr-2 h-4 w-4" />
+                                        Create
+                                    </>
+                                )}
+                            </Button>
+                        </CardFooter>
+                    </Card>
+                </div>
+            )}
+
+            {/* EDIT FORM IN TABLE ROW */}
+            {editingId !== null && settings.map((setting) => (
+                setting.id === editingId ? (
+                    <TableRow key={`edit-${setting.id}`} className="bg-muted/50">
+                        <TableCell colSpan={8}>
+                            <Card className="border-primary">
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2">
+                                        <Edit className="h-5 w-5" />
+                                        Edit Timetable for {setting.branch_name}
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <form onSubmit={(e) => {
+                                        e.preventDefault();
+                                        handleUpdateSubmit(setting.id);
+                                    }} className="space-y-4">
+                                        {/* Branch (Read-only when editing) */}
+                                        <div className="space-y-2">
+                                            <Label>Branch</Label>
+                                            <div className="flex items-center gap-2 p-2 border rounded-md bg-muted">
+                                                <Store className="h-4 w-4" />
+                                                <span>{setting.branch_name}</span>
+                                            </div>
+                                            <input type="hidden" name="branch" value={editFormData.branch || ""} />
+                                        </div>
+
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            {/* Clock In Time */}
+                                            <div className="space-y-2">
+                                                <Label htmlFor={`edit-clock-in-${setting.id}`}>Clock In Time *</Label>
+                                                <Input
+                                                    id={`edit-clock-in-${setting.id}`}
+                                                    name="clock_in_time"
+                                                    type="time"
+                                                    value={editFormData.clock_in_time}
+                                                    onChange={(e) => handleFormInputChange(e, setEditFormData)}
+                                                    required
+                                                />
+                                            </div>
+
+                                            {/* Clock Out Time */}
+                                            <div className="space-y-2">
+                                                <Label htmlFor={`edit-clock-out-${setting.id}`}>Clock Out Time *</Label>
+                                                <Input
+                                                    id={`edit-clock-out-${setting.id}`}
+                                                    name="clock_out_time"
+                                                    type="time"
+                                                    value={editFormData.clock_out_time}
+                                                    onChange={(e) => handleFormInputChange(e, setEditFormData)}
+                                                    required
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {/* Off Days */}
+                                        <div className="space-y-2">
+                                            <Label htmlFor={`edit-off-days-${setting.id}`}>Off Days</Label>
+                                            <Input
+                                                id={`edit-off-days-${setting.id}`}
+                                                name="off_days"
+                                                placeholder="e.g., Saturday, Sunday"
+                                                value={editFormData.off_days}
+                                                onChange={(e) => handleFormInputChange(e, setEditFormData)}
+                                            />
+                                        </div>
+
+                                        {/* Active Status */}
+                                        <div className="flex items-center space-x-2">
+                                            <Checkbox
+                                                id={`edit-is-active-${setting.id}`}
+                                                name="is_active"
+                                                checked={editFormData.is_active}
+                                                onCheckedChange={(checked) =>
+                                                    setEditFormData(prev => ({ ...prev, is_active: checked === true }))
+                                                }
+                                            />
+                                            <Label htmlFor={`edit-is-active-${setting.id}`}>Active</Label>
+                                        </div>
+                                    </form>
+                                </CardContent>
+                                <CardFooter className="flex justify-end gap-2">
+                                    <Button variant="outline" onClick={cancelEditing} disabled={isSubmitting}>
+                                        <X className="mr-2 h-4 w-4" />
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        onClick={() => handleUpdateSubmit(setting.id)}
+                                        disabled={isSubmitting}
+                                    >
+                                        {isSubmitting ? (
+                                            <>
+                                                <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent mr-2"></div>
+                                                Updating...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Check className="mr-2 h-4 w-4" />
+                                                Update
+                                            </>
+                                        )}
+                                    </Button>
+                                </CardFooter>
+                            </Card>
+                        </TableCell>
+                    </TableRow>
+                ) : null
+            ))}
+
+            {/* Filters */}
+            <div className="border rounded-lg p-4">
+                <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
+                    <div className="relative">
+                        <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            placeholder="Search by branch name..."
+                            className="pl-10"
+                            value={searchTerm}
+                            onChange={(e) => debouncedSearch(e.target.value)}
+                        />
+                    </div>
+
+                    {/* Empty columns to match the 5-column layout */}
+                    <div></div>
+                    <div></div>
+                    <div></div>
+                    <div></div>
+                </div>
+
+                <div className="flex justify-end">
+                    <Button variant="outline" onClick={resetFilters} className="flex items-center gap-2">
+                        <XCircle className="h-4 w-4" />
+                        Reset Filters
+                    </Button>
+                </div>
+            </div>
+
+            {/* Table */}
+            <div className="border rounded-lg">
+                <div className="relative">
+                    {loading && (
+                        <div className="absolute inset-0 bg-background/50 flex items-center justify-center z-10">
+                            <div className="flex flex-col items-center gap-2">
+                                <div className="h-6 w-6 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+                                <p className="text-sm">Updating timetable...</p>
+                            </div>
+                        </div>
+                    )}
+
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>SL#</TableHead>
+                                <TableHead>Branch Name</TableHead>
+                                <TableHead>Clock In</TableHead>
+                                <TableHead>Clock Out</TableHead>
+                                <TableHead>Off Days</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead>Last Updated</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {settings.length > 0 ? (
+                                settings.map((setting, index) => (
+                                    <TableRow key={setting.id}>
+                                        <TableCell className="font-medium">
+                                            {(currentPage - 1) * ITEMS_PER_PAGE + index + 1}
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="flex items-center gap-2">
+                                                <Store className="h-4 w-4" />
+                                                <span>{setting.branch_name}</span>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="flex items-center gap-2">
+                                                <ClockArrowDown className="h-4 w-4" />
+                                                <span>{setting.clock_in_time.substring(0, 5)}</span>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="flex items-center gap-2">
+                                                <ClockArrowUp className="h-4 w-4" />
+                                                <span>{setting.clock_out_time.substring(0, 5)}</span>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>{setting.off_days || "N/A"}</TableCell>
+                                        <TableCell>
+                                            <Badge variant={setting.is_active ? "default" : "secondary"}>
+                                                {setting.is_active ? 'Active' : 'Inactive'}
+                                            </Badge>
+                                        </TableCell>
+                                        <TableCell>{formatDate(setting.updated_at)}</TableCell>
+                                        <TableCell className="text-right">
+                                            <div className="flex justify-end gap-2">
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() => startEditing(setting)}
+                                                    disabled={isSubmitting}
+                                                >
+                                                    <Edit className="h-4 w-4" />
+                                                </Button>
+                                                <AlertDialog>
+                                                    <AlertDialogTrigger asChild>
+                                                        <Button variant="ghost" size="sm" disabled={isSubmitting}>
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    </AlertDialogTrigger>
+                                                    <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                            <AlertDialogTitle>Delete attendance setting?</AlertDialogTitle>
+                                                            <AlertDialogDescription>
+                                                                This will delete the timetable for {setting.branch_name}.
+                                                            </AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                            <AlertDialogAction
+                                                                onClick={() => handleDelete(setting.id)}
+                                                                className="bg-red-600 hover:bg-red-700"
+                                                            >
+                                                                Delete
+                                                            </AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                                        No timetable settings found matching your filters
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </div>
+            </div>
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+                <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+                    <div className="text-sm text-muted-foreground">
+                        Showing {totalCount > 0 ? (currentPage - 1) * ITEMS_PER_PAGE + 1 : 0} to {Math.min(currentPage * ITEMS_PER_PAGE, totalCount)} of {totalCount} settings
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(1)}
+                            disabled={currentPage === 1 || loading}
+                            className="h-8 w-8 p-0"
+                        >
+                            <ChevronsLeft className="h-4 w-4" />
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(currentPage - 1)}
+                            disabled={currentPage === 1 || loading}
+                            className="h-8 w-8 p-0"
+                        >
+                            <ChevronLeft className="h-4 w-4" />
+                        </Button>
+
+                        {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                            let pageNum = i + 1;
+                            if (totalPages > 5) {
+                                if (currentPage <= 3) {
+                                    pageNum = i + 1;
+                                } else if (currentPage > totalPages - 2) {
+                                    pageNum = totalPages - 4 + i;
+                                } else {
+                                    pageNum = currentPage - 2 + i;
+                                }
+                            }
+                            if (pageNum < 1 || pageNum > totalPages) return null;
+
+                            return (
+                                <Button
+                                    key={pageNum}
+                                    variant={currentPage === pageNum ? "default" : "outline"}
+                                    size="sm"
+                                    onClick={() => setCurrentPage(pageNum)}
+                                    disabled={loading}
+                                    className="h-8 w-8 p-0"
+                                >
+                                    {pageNum}
+                                </Button>
+                            );
+                        })}
+
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(currentPage + 1)}
+                            disabled={currentPage === totalPages || loading}
+                            className="h-8 w-8 p-0"
+                        >
+                            <ChevronRight className="h-4 w-4" />
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(totalPages)}
+                            disabled={currentPage === totalPages || loading}
+                            className="h-8 w-8 p-0"
+                        >
+                            <ChevronsRight className="h-4 w-4" />
+                        </Button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

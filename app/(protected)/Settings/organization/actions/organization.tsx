@@ -140,7 +140,7 @@ export const getOrganizationPreferences = async (): Promise<any[]> => {
 };
 
 // Set an active organization for the current user
-export const setActiveOrganization = async (organizationId: number): Promise<void> => {
+export const setActiveOrganization = async (organizationId: number, p0: boolean): Promise<void> => {
     await apiFetch(`${PREF_ENDPOINT}set-active/`, {
         method: 'POST',
         body: JSON.stringify({

@@ -4,7 +4,7 @@ import React from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { LayoutDashboard, Repeat2, CreditCard, BookCopy, BarChart3 } from "lucide-react";
+import { LayoutDashboard, Repeat2, CreditCard, BookCopy, BarChart3, ArrowLeft } from "lucide-react";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -12,6 +12,8 @@ import BreadCrumb from "@/components/BreadCrumb";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { CustomCoinsIcon } from "@/components/icons/CustomCoinsIcon";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
 
 interface NavItem {
   name: string;
@@ -77,6 +79,14 @@ const Transactions: React.FC<TransactionsProps> = ({ isLoading = false }) => {
         </header>
         <div className="min-h-screen p-8">
           <div className="max-w-7xl mx-auto">
+            <div className="flex items-center justify-between">
+                <Button variant="outline" size="sm" asChild className="mb-4">
+                    {/* NOTE: This implementation uses a static Link to navigate back to /Sale */}
+                    <Link href="/daily-reports">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
+                    </Link>
+                </Button>
+            </div>
             <Card className="w-full bg-background text-foreground">
               <CardHeader>
                 <CardTitle className="text-2xl flex items-center gap-2">

@@ -3,10 +3,13 @@
 'use server';
 
 import { API_BASE_URL } from '@/config/defaults';
-import { getValidAccessToken } from '@/lib/auth';
-import { AccountBalanceData, CashInHandData, RecentTransfer, UserData } from '../types/DashboardTypes';
+import { getValidAccessToken, getUser } from '@/lib/auth'; // Import getUser from your lib
+import { User } from '@/types/user'; // Use your global User type
+import { AccountBalanceData, CashInHandData, RecentTransfer } from '../types/DashboardTypes';
 
-// ... (your apiFetch and handleApiError helpers remain the same) ...
+/**
+ * Generic API Error Handler
+ */
 async function handleApiError(response: Response): Promise<never> {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
     try {
@@ -16,6 +19,10 @@ async function handleApiError(response: Response): Promise<never> {
     throw new Error(errorMessage);
 }
 
+/**
+ * Server-side Fetch Helper
+ * Handles authentication headers and token refreshing automatically.
+ */
 async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
     const accessToken = await getValidAccessToken();
     if (!accessToken) throw new Error("Authentication failed: No access token.");
@@ -26,22 +33,24 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
     if (!(options.body instanceof FormData)) {
         headers.set('Content-Type', 'application/json');
     }
-    const cleanEndpoint = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
-    const url = `${API_BASE_URL}${cleanEndpoint}`;
+
+    // Ensure endpoint starts with a slash for the URL constructor logic
+    const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+    const url = `${API_BASE_URL}${path.slice(1)}`; // Removes double slash if API_BASE_URL ends with one
 
     const response = await fetch(url, {
         ...options,
         headers,
-        cache: 'no-store',
+        cache: 'no-store', // Server Actions should usually skip cache
     });
 
     if (!response.ok) await handleApiError(response);
     return response;
 }
-// --- END OF HELPERS ---
 
-
-// --- FIXED FUNCTION ---
+/**
+ * Fetches balances from multiple accounting endpoints
+ */
 export async function fetchAccountBalances(): Promise<AccountBalanceData> {
   const endpoints = [
     'transactions/central-cash/',
@@ -59,25 +68,20 @@ export async function fetchAccountBalances(): Promise<AccountBalanceData> {
 
     const [centralCash, bankAccounts, mfsAccounts, cashAccounts, pettyCash] = data;
 
-    // --- FIX START ---
-    // 1. Define a simple type for the account objects
     interface AccountWithBalance {
-      balance?: string | number; // API might send balance as string
+      balance?: string | number;
     }
 
-    // Helper to safely sum balances
     const sumBalances = (response: any): number => {
       const accounts: AccountWithBalance[] = Array.isArray(response.results) 
         ? response.results 
         : (Array.isArray(response) ? response : []);
       
-      // 2. Add types to the reduce function's parameters
       return accounts.reduce(
         (acc: number, account: AccountWithBalance) => acc + parseFloat(String(account.balance || '0')),
         0
       );
     };
-    // --- FIX END ---
 
     const centralCashTotal = sumBalances(centralCash);
     const bankTotal = sumBalances(bankAccounts);
@@ -93,19 +97,13 @@ export async function fetchAccountBalances(): Promise<AccountBalanceData> {
     };
   } catch (error) {
     console.error('Failed to fetch account balances:', error);
-    return {
-      centralCash: 0,
-      bankAccounts: 0,
-      mfsAccounts: 0,
-      branchCash: 0,
-      total: 0,
-    };
+    return { centralCash: 0, bankAccounts: 0, mfsAccounts: 0, branchCash: 0, total: 0 };
   }
 }
-// --- END OF FIXED FUNCTION ---
 
-
-// --- OTHER FUNCTIONS (UNCHANGED) ---
+/**
+ * Fetches the 5 most recent transfers
+ */
 export async function fetchRecentTransfers(): Promise<RecentTransfer[]> {
   try {
     const response = await apiFetch('transactions/account-transfers/?ordering=-date&limit=5');
@@ -117,15 +115,15 @@ export async function fetchRecentTransfers(): Promise<RecentTransfer[]> {
   }
 }
 
+/**
+ * Fetches Cash in Hand report for a specific date
+ */
 export async function fetchCashInHandReport(date: string): Promise<CashInHandData[]> {
   try {
     const response = await apiFetch(`transactions/reports/cash-in-hand/${date}/`);
     const data = await response.json();
     
-    if (!Array.isArray(data)) {
-        console.error("Cash in Hand API did not return an array:", data);
-        return [];
-    }
+    if (!Array.isArray(data)) return [];
 
     return data.map((item: any) => ({
       ...item,
@@ -140,13 +138,10 @@ export async function fetchCashInHandReport(date: string): Promise<CashInHandDat
   }
 }
 
-export async function fetchCurrentUser(): Promise<UserData | null> {
-  try {
-    const response = await apiFetch('auth/me/');
-    const data = await response.json();
-    return data as UserData;
-  } catch (error) {
-    console.error('Failed to fetch current user:', error);
-    return null;
-  }
+/**
+ * Fetches the current user profile from the server session
+ */
+export async function fetchCurrentUser(): Promise<User | null> {
+  // Directly use the utility from lib/auth.ts to avoid duplicating logic
+  return await getUser();
 }

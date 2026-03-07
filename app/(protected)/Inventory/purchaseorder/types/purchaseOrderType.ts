@@ -31,10 +31,15 @@ export interface MinimalWarehouse {
 // Purchase Order Detail (Line Item)
 export interface PurchaseOrderDetail {
     id: number;
-    product: Product; // Full Product interface from product-catalogs
+    order: number;
+    product: {
+        id: number;
+        product_sku: string | null;
+        product_name: string;
+    }; // Minimal product from API
     quantity: number;
-    unit_cost: string; // Decimal field from Django
-    total_price: string; // Decimal field from Django
+    unit_cost: string;
+    total_price: string;
     due_amount: string;
     discount: string;
     tax: string;
@@ -45,6 +50,7 @@ export interface PurchaseOrderDetail {
     is_returned: boolean;
     return_date: string | null;
     created_by: MinimalUser;
+
 }
 
 // Purchase Order (Main PO Header)
@@ -53,17 +59,14 @@ export interface PurchaseOrder {
     order_number: string;
     supplier: MinimalSupplier;
     warehouse: MinimalWarehouse;
-    order_date: string; // Date string (YYYY-MM-DD)
-    created_at: string; // DateTime string
-    updated_at: string; // DateTime string
+    order_date: string;
+    created_at: string;
+    updated_at: string;
     status: 'draft' | 'ordered' | 'completed' | 'cancelled';
-    estimated_delivery_date: string | null; // Date string (YYYY-MM-DD)
+    estimated_delivery_date: string | null;
     created_by: MinimalUser;
-    
-    // Properties from backend model
-    total_value: string; // Calculated property on backend
-    
-    details: PurchaseOrderDetail[]; // Nested items for hydrated view
+    total_value: string;
+    details?: PurchaseOrderDetail[]; // Optional in API response
 }
 
 // Hydrated Purchase Order for Print (similar to HydratedInvoice)
@@ -112,4 +115,21 @@ export interface UpdatePurchaseOrderPayload {
         tax?: string;
         vat?: string;
     }[];
+}
+
+
+// For printing, we need to convert API types to your frontend types
+export interface HydratedPurchaseOrder extends PurchaseOrder {
+    details: PurchaseOrderDetail[];
+}
+
+// Helper function to convert API detail to full detail
+export function convertApiDetailToFullDetail(
+    apiDetail: PurchaseOrderDetail, 
+    fullProduct: Product
+): PurchaseOrderDetail {
+    return {
+        ...apiDetail,
+        product: fullProduct // Replace minimal product with full product
+    };
 }

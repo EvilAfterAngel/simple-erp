@@ -16,7 +16,10 @@ import {
 import { format, subDays, isAfter, parseISO, differenceInDays } from 'date-fns';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Textarea } from '@/components/ui/textarea';
+
+// Import permission components
+import { useAuth } from '@/context/AuthContext';
+import { Can } from '@/components/Can';
 
 // Import utility functions
 import { formatCurrency, formatDate } from '@/lib/utils/utils';
@@ -33,8 +36,6 @@ import { getAllWarehouses } from '../../../Settings/warehouse/actions/Warehousea
 import { getAllProducts } from '../../../Inventory/product-catalogs/actions/products';
 import { generateLiveReport, getAgedInventory, getInventoryByCategory, getLowStockDetailed, getPurchaseOrderDetailed, getStockMovementSummary, getSupplierPerformance } from '../actions/actions';
 
-// Import the report actions
-
 // ===================================================================
 // 1. DETAILED PURCHASE ORDER LISTING
 // ===================================================================
@@ -42,16 +43,15 @@ const PurchaseOrderList = ({ data }: { data: any[] }) => (
   <Card>
     <CardHeader className="flex flex-row items-center justify-between">
       <div>
-        <CardTitle className="flex items-center">
-          <FileText className="h-5 w-5 mr-2" />
-          Detailed Purchase Orders
-        </CardTitle>
-        <CardDescription>All purchase orders with line items and status</CardDescription>
+        <CardTitle>Detailed Purchase Orders</CardTitle>
       </div>
-      <Button variant="outline" size="sm">
-        <Download className="h-4 w-4 mr-2" />
-        Export
-      </Button>
+      {/* Export button with permission check - using action prop */}
+      <Can action="export">
+        <Button variant="outline" size="sm">
+          <Download className="h-4 w-4 mr-2" />
+          Export
+        </Button>
+      </Can>
     </CardHeader>
     <CardContent>
       <Table>
@@ -105,12 +105,20 @@ const PurchaseOrderList = ({ data }: { data: any[] }) => (
 // ===================================================================
 const InventoryByCategory = ({ data }: { data: any[] }) => (
   <Card>
-    <CardHeader>
-      <CardTitle className="flex items-center">
-        <Package2 className="h-5 w-5 mr-2" />
-        Inventory by Category
-      </CardTitle>
-      <CardDescription>Stock levels organized by product categories</CardDescription>
+    <CardHeader className="flex flex-row items-center justify-between">
+      <div>
+        <CardTitle className="flex items-center">
+          <Package2 className="h-5 w-5 mr-2" />
+          Inventory by Category
+        </CardTitle>
+        <CardDescription>Stock levels organized by product categories</CardDescription>
+      </div>
+      <Can action="export">
+        <Button variant="outline" size="sm">
+          <Download className="h-4 w-4 mr-2" />
+          Export
+        </Button>
+      </Can>
     </CardHeader>
     <CardContent>
       <div className="space-y-4">
@@ -158,61 +166,69 @@ const InventoryByCategory = ({ data }: { data: any[] }) => (
 // ===================================================================
 const SupplierPerformance = ({ data }: { data: any[] }) => (
   <Card>
-    <CardHeader>
-      <CardTitle className="flex items-center">
-        <Truck className="h-5 w-5 mr-2" />
-        Supplier Performance
-      </CardTitle>
-      <CardDescription>Analysis of supplier delivery, quality, and pricing</CardDescription>
+    <CardHeader className="flex flex-row items-center justify-between">
+      <div>
+        <CardTitle className="flex items-center">
+          <Truck className="h-5 w-5 mr-2" />
+          Supplier Performance
+        </CardTitle>
+        <CardDescription>Analysis of supplier delivery, quality, and pricing</CardDescription>
+      </div>
+      <Can action="export">
+        <Button variant="outline" size="sm">
+          <Download className="h-4 w-4 mr-2" />
+          Export
+        </Button>
+      </Can>
     </CardHeader>
     <CardContent>
       <Table>
-  <TableHeader className="bg-secondary/50">
-    <TableRow>
-      <TableHead>Supplier</TableHead>
-      <TableHead>Total Orders</TableHead>
-      <TableHead>Completion Rate</TableHead>
-      <TableHead className="text-right">Total Spent</TableHead>
-      <TableHead className="text-right">Total Units</TableHead>
-      <TableHead className="text-right">Current Due</TableHead>
-      <TableHead>Performance</TableHead>
-    </TableRow>
-  </TableHeader>
-  <TableBody>
-    {data.map((supplier) => (
-      <TableRow key={supplier.id}>
-        <TableCell className="font-medium">{supplier.name}</TableCell>
-        <TableCell>{supplier.total_orders}</TableCell>
-        <TableCell>
-          <div className="flex items-center">
-            <div className="w-24 bg-secondary/50 rounded-full h-2 mr-2">
-              <div 
-                className="bg-green-500 h-2 rounded-full"
-                style={{ width: `${supplier.completion_rate}%` }}
-              />
-            </div>
-            <span>{supplier.completion_rate}%</span>
-          </div>
-        </TableCell>
-        <TableCell className="text-right font-semibold">{formatCurrency(supplier.total_spent)}</TableCell>
-        <TableCell className="text-right">{supplier.total_units.toLocaleString()}</TableCell>
-        <TableCell className="text-right">
-          <Badge variant={supplier.current_due > 0 ? "destructive" : "outline"}>
-            {formatCurrency(supplier.current_due)}
-          </Badge>
-        </TableCell>
-        <TableCell>
-          <Badge variant={
-            supplier.performance_status === 'Good' ? 'default' :
-            supplier.performance_status === 'Average' ? 'secondary' : 'destructive'
-          }>
-            {supplier.performance_status}
-          </Badge>
-        </TableCell>
-      </TableRow>
-    ))}
-  </TableBody>
-</Table>
+        <TableHeader className="bg-secondary/50">
+          <TableRow>
+            <TableHead>Supplier</TableHead>
+            <TableHead>Total Orders</TableHead>
+            <TableHead>Completion Rate</TableHead>
+            <TableHead className="text-right">Total Spent</TableHead>
+            <TableHead className="text-right">Total Units</TableHead>
+            <TableHead className="text-right">Current Due</TableHead>
+            <TableHead>Performance</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.map((supplier) => (
+            <TableRow key={supplier.id}>
+              <TableCell className="font-medium">{supplier.name}</TableCell>
+              <TableCell>{supplier.total_orders}</TableCell>
+              <TableCell>
+                <div className="flex items-center">
+                  <div className="w-24 bg-secondary/50 rounded-full h-2 mr-2">
+                    <div 
+                      className="bg-green-500 h-2 rounded-full"
+                      style={{ width: `${supplier.completion_rate}%` }}
+                    />
+                  </div>
+                  <span>{supplier.completion_rate}%</span>
+                </div>
+              </TableCell>
+              <TableCell className="text-right font-semibold">{formatCurrency(supplier.total_spent)}</TableCell>
+              <TableCell className="text-right">{supplier.total_units.toLocaleString()}</TableCell>
+              <TableCell className="text-right">
+                <Badge variant={supplier.current_due > 0 ? "destructive" : "outline"}>
+                  {formatCurrency(supplier.current_due)}
+                </Badge>
+              </TableCell>
+              <TableCell>
+                <Badge variant={
+                  supplier.performance_status === 'Good' ? 'default' :
+                  supplier.performance_status === 'Average' ? 'secondary' : 'destructive'
+                }>
+                  {supplier.performance_status}
+                </Badge>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </CardContent>
   </Card>
 );
@@ -222,12 +238,20 @@ const SupplierPerformance = ({ data }: { data: any[] }) => (
 // ===================================================================
 const StockMovementSummary = ({ data }: { data: any[] }) => (
   <Card>
-    <CardHeader>
-      <CardTitle className="flex items-center">
-        <RotateCcw className="h-5 w-5 mr-2" />
-        Stock Movement Summary
-      </CardTitle>
-      <CardDescription>Inflow and outflow of all products</CardDescription>
+    <CardHeader className="flex flex-row items-center justify-between">
+      <div>
+        <CardTitle className="flex items-center">
+          <RotateCcw className="h-5 w-5 mr-2" />
+          Stock Movement Summary
+        </CardTitle>
+        <CardDescription>Inflow and outflow of all products</CardDescription>
+      </div>
+      <Can action="export">
+        <Button variant="outline" size="sm">
+          <Download className="h-4 w-4 mr-2" />
+          Export
+        </Button>
+      </Can>
     </CardHeader>
     <CardContent>
       <Table>
@@ -280,12 +304,20 @@ const StockMovementSummary = ({ data }: { data: any[] }) => (
 // ===================================================================
 const LowStockAlerts = ({ data }: { data: any[] }) => (
   <Card>
-    <CardHeader>
-      <CardTitle className="flex items-center text-red-600">
-        <AlertTriangle className="h-5 w-5 mr-2" />
-        Low Stock Alerts
-      </CardTitle>
-      <CardDescription>Products below reorder level</CardDescription>
+    <CardHeader className="flex flex-row items-center justify-between">
+      <div>
+        <CardTitle className="flex items-center text-red-600">
+          <AlertTriangle className="h-5 w-5 mr-2" />
+          Low Stock Alerts
+        </CardTitle>
+        <CardDescription>Products below reorder level</CardDescription>
+      </div>
+      <Can action="export">
+        <Button variant="outline" size="sm">
+          <Download className="h-4 w-4 mr-2" />
+          Export
+        </Button>
+      </Can>
     </CardHeader>
     <CardContent>
       <div className="space-y-3">
@@ -308,11 +340,11 @@ const LowStockAlerts = ({ data }: { data: any[] }) => (
                   <span>Days of Supply: {item.days_of_supply} days</span>
                 </div>
                 <div className="w-full bg-secondary/50 rounded-full h-2">
-  <div 
-    className="bg-destructive h-2 rounded-full"
-    style={{ width: `${Math.min(percentage, 100)}%` }}
-  />
-</div>
+                  <div 
+                    className="bg-destructive h-2 rounded-full"
+                    style={{ width: `${Math.min(percentage, 100)}%` }}
+                  />
+                </div>
                 <div className="text-sm">
                   <p className="font-medium">Suggested Action: {item.suggested_action}</p>
                   <p className="text-muted-foreground">Last Purchase: {formatDate(item.last_purchase_date)}</p>
@@ -331,12 +363,20 @@ const LowStockAlerts = ({ data }: { data: any[] }) => (
 // ===================================================================
 const AgedInventoryReport = ({ data }: { data: any[] }) => (
   <Card>
-    <CardHeader>
-      <CardTitle className="flex items-center">
-        <Calendar className="h-5 w-5 mr-2" />
-        Aged Inventory Analysis
-      </CardTitle>
-      <CardDescription>Inventory aging by last movement date</CardDescription>
+    <CardHeader className="flex flex-row items-center justify-between">
+      <div>
+        <CardTitle className="flex items-center">
+          <Calendar className="h-5 w-5 mr-2" />
+          Aged Inventory Analysis
+        </CardTitle>
+        <CardDescription>Inventory aging by last movement date</CardDescription>
+      </div>
+      <Can action="export">
+        <Button variant="outline" size="sm">
+          <Download className="h-4 w-4 mr-2" />
+          Export
+        </Button>
+      </Can>
     </CardHeader>
     <CardContent>
       <Table>
@@ -394,9 +434,27 @@ const AgedInventoryReport = ({ data }: { data: any[] }) => (
 );
 
 // ===================================================================
+// Type guard functions
+// ===================================================================
+function isPurchaseOrderReport(report: any): report is any[] {
+  return Array.isArray(report) && report.length > 0 && 'order_number' in report[0];
+}
+
+// ===================================================================
 // MAIN PAGE COMPONENT
 // ===================================================================
 export default function DetailedPurchaseInventoryReportsPage() {
+  const { hasAnyGroup, loading: authLoading } = useAuth();
+  
+  // Permission checks using group-based approach
+  const canViewReports = hasAnyGroup(['User', 'Manager', 'Admin']);
+  const canViewPurchaseOrders = hasAnyGroup(['User', 'Manager', 'Admin']); // All groups can view
+  const canViewInventoryCategory = hasAnyGroup(['User', 'Manager', 'Admin']);
+  const canViewSupplierPerformance = hasAnyGroup(['User', 'Manager', 'Admin']);
+  const canViewStockMovement = hasAnyGroup(['User', 'Manager', 'Admin']);
+  const canViewLowStock = hasAnyGroup(['User', 'Manager', 'Admin']);
+  const canViewAgedInventory = hasAnyGroup(['User', 'Manager', 'Admin']);
+  
   // State for report data
   const [purchaseOrders, setPurchaseOrders] = useState<any[]>([]);
   const [inventoryByCategory, setInventoryByCategory] = useState<any[]>([]);
@@ -428,7 +486,45 @@ export default function DetailedPurchaseInventoryReportsPage() {
   const [selectedSupplier, setSelectedSupplier] = useState<string>('all');
   const [selectedBranch, setSelectedBranch] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<string>('purchase-orders');
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    // Set default tab based on permissions
+    if (canViewPurchaseOrders) return 'purchase-orders';
+    if (canViewInventoryCategory) return 'inventory-category';
+    if (canViewSupplierPerformance) return 'supplier-performance';
+    if (canViewStockMovement) return 'stock-movement';
+    if (canViewLowStock) return 'low-stock';
+    if (canViewAgedInventory) return 'aged-inventory';
+    return 'purchase-orders';
+  });
+
+  // Handle authentication loading state
+  if (authLoading) {
+    return (
+      <div className="container mx-auto py-6 space-y-6">
+        <div className="text-center py-12">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+          <p className="mt-2 text-foreground/80">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Handle access denied
+  if (!canViewReports) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[60vh]">
+        <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+        <h1 className="text-xl font-bold">Access Denied</h1>
+        <p className="text-muted-foreground">You do not have permission to view Purchase & Inventory reports.</p>
+        <Button variant="outline" className="mt-4" asChild>
+          <Link href="/Accounts/reports">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Reports
+          </Link>
+        </Button>
+      </div>
+    );
+  }
 
   // Fetch all dropdown data
   useEffect(() => {
@@ -476,61 +572,94 @@ export default function DetailedPurchaseInventoryReportsPage() {
         params.supplier_id = parseInt(selectedSupplier);
       }
 
-      switch (activeTab) {
-        case 'purchase-orders':
-          const poResult = await getPurchaseOrderDetailed(params);
-          if ('error' in poResult) {
-            setError(poResult.error);
-          } else {
-            setPurchaseOrders(Array.isArray(poResult) ? poResult : []);
-          }
-          break;
-          
-        case 'inventory-category':
-          const categoryResult = await getInventoryByCategory();
-          if ('error' in categoryResult) {
-            setError(categoryResult.error);
-          } else {
-            setInventoryByCategory(Array.isArray(categoryResult) ? categoryResult : []);
-          }
-          break;
-          
-        case 'supplier-performance':
-          const supplierResult = await getSupplierPerformance({ start_date: startDate, end_date: endDate });
-          if ('error' in supplierResult) {
-            setError(supplierResult.error);
-          } else {
-            setSupplierPerformance(Array.isArray(supplierResult) ? supplierResult : []);
-          }
-          break;
-          
-        case 'stock-movement':
-          const movementResult = await getStockMovementSummary(params);
-          if ('error' in movementResult) {
-            setError(movementResult.error);
-          } else {
-            setStockMovements(Array.isArray(movementResult) ? movementResult : []);
-          }
-          break;
-          
-        case 'low-stock':
-          const lowStockResult = await getLowStockDetailed();
-          if ('error' in lowStockResult) {
-            setError(lowStockResult.error);
-          } else {
-            setLowStockItems(Array.isArray(lowStockResult) ? lowStockResult : []);
-          }
-          break;
-          
-        case 'aged-inventory':
-          const agedResult = await getAgedInventory();
-          if ('error' in agedResult) {
-            setError(agedResult.error);
-          } else {
-            setAgedInventory(Array.isArray(agedResult) ? agedResult : []);
-          }
-          break;
+      // Only fetch data for tabs the user has permission to view
+      const promises = [];
+
+      if (canViewPurchaseOrders && activeTab === 'purchase-orders') {
+        promises.push(
+          getPurchaseOrderDetailed(params)
+            .then(result => ({ type: 'purchase-orders' as const, result }))
+            .catch(error => ({ type: 'purchase-orders' as const, result: { error: error.message } }))
+        );
       }
+      
+      if (canViewInventoryCategory && activeTab === 'inventory-category') {
+        promises.push(
+          getInventoryByCategory()
+            .then(result => ({ type: 'inventory-category' as const, result }))
+            .catch(error => ({ type: 'inventory-category' as const, result: { error: error.message } }))
+        );
+      }
+      
+      if (canViewSupplierPerformance && activeTab === 'supplier-performance') {
+        promises.push(
+          getSupplierPerformance({ start_date: startDate, end_date: endDate })
+            .then(result => ({ type: 'supplier-performance' as const, result }))
+            .catch(error => ({ type: 'supplier-performance' as const, result: { error: error.message } }))
+        );
+      }
+      
+      if (canViewStockMovement && activeTab === 'stock-movement') {
+        promises.push(
+          getStockMovementSummary(params)
+            .then(result => ({ type: 'stock-movement' as const, result }))
+            .catch(error => ({ type: 'stock-movement' as const, result: { error: error.message } }))
+        );
+      }
+      
+      if (canViewLowStock && activeTab === 'low-stock') {
+        promises.push(
+          getLowStockDetailed()
+            .then(result => ({ type: 'low-stock' as const, result }))
+            .catch(error => ({ type: 'low-stock' as const, result: { error: error.message } }))
+        );
+      }
+      
+      if (canViewAgedInventory && activeTab === 'aged-inventory') {
+        promises.push(
+          getAgedInventory()
+            .then(result => ({ type: 'aged-inventory' as const, result }))
+            .catch(error => ({ type: 'aged-inventory' as const, result: { error: error.message } }))
+        );
+      }
+
+      const results = await Promise.all(promises);
+
+      // Reset states
+      setPurchaseOrders([]);
+      setInventoryByCategory([]);
+      setSupplierPerformance([]);
+      setStockMovements([]);
+      setLowStockItems([]);
+      setAgedInventory([]);
+
+      // Process results
+      results.forEach(({ type, result }) => {
+        if (result && !('error' in result)) {
+          switch (type) {
+            case 'purchase-orders':
+              setPurchaseOrders(Array.isArray(result) ? result : []);
+              break;
+            case 'inventory-category':
+              setInventoryByCategory(Array.isArray(result) ? result : []);
+              break;
+            case 'supplier-performance':
+              setSupplierPerformance(Array.isArray(result) ? result : []);
+              break;
+            case 'stock-movement':
+              setStockMovements(Array.isArray(result) ? result : []);
+              break;
+            case 'low-stock':
+              setLowStockItems(Array.isArray(result) ? result : []);
+              break;
+            case 'aged-inventory':
+              setAgedInventory(Array.isArray(result) ? result : []);
+              break;
+          }
+        } else if (result && 'error' in result) {
+          console.warn(`Skipping ${type} due to error:`, result.error);
+        }
+      });
 
       // Calculate quick stats
       if (activeTab === 'purchase-orders' && purchaseOrders.length > 0) {
@@ -568,25 +697,12 @@ export default function DetailedPurchaseInventoryReportsPage() {
     }
   }, [activeTab, startDate, endDate, selectedWarehouse, selectedSupplier, isLoadingData]);
 
-  // Get the current data for the active tab
-  const getCurrentData = () => {
-    switch (activeTab) {
-      case 'purchase-orders': return purchaseOrders;
-      case 'inventory-category': return inventoryByCategory;
-      case 'supplier-performance': return supplierPerformance;
-      case 'stock-movement': return stockMovements;
-      case 'low-stock': return lowStockItems;
-      case 'aged-inventory': return agedInventory;
-      default: return [];
-    }
-  };
-
   if (isLoadingData) {
     return (
       <div className="container mx-auto py-6 space-y-6">
         <div className="text-center py-12">
           <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
-<p className="mt-2 text-foreground/80">Loading reports...</p>
+          <p className="mt-2 text-foreground/80">Loading reports...</p>
         </div>
       </div>
     );
@@ -604,7 +720,7 @@ export default function DetailedPurchaseInventoryReportsPage() {
           </p>
         </div>
         <Button variant="outline" size="sm" asChild>
-          <Link href="/Reports">
+          <Link href="/Accounts/reports">
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Reports
           </Link>
@@ -693,143 +809,167 @@ export default function DetailedPurchaseInventoryReportsPage() {
         </CardContent>
       </Card>
 
-      {/* Main Tabs */}
+      {/* Main Tabs - Only show tabs user has permission for */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="grid grid-cols-6 mb-4">
-          <TabsTrigger value="purchase-orders">Purchase Orders</TabsTrigger>
-          <TabsTrigger value="inventory-category">Inventory by Category</TabsTrigger>
-          <TabsTrigger value="supplier-performance">Supplier Performance</TabsTrigger>
-          <TabsTrigger value="stock-movement">Stock Movement</TabsTrigger>
-          <TabsTrigger value="low-stock">Low Stock</TabsTrigger>
-          <TabsTrigger value="aged-inventory">Aged Inventory</TabsTrigger>
+          {canViewPurchaseOrders && (
+            <TabsTrigger value="purchase-orders">Purchase Orders</TabsTrigger>
+          )}
+          {canViewInventoryCategory && (
+            <TabsTrigger value="inventory-category">Inventory by Category</TabsTrigger>
+          )}
+          {canViewSupplierPerformance && (
+            <TabsTrigger value="supplier-performance">Supplier Performance</TabsTrigger>
+          )}
+          {canViewStockMovement && (
+            <TabsTrigger value="stock-movement">Stock Movement</TabsTrigger>
+          )}
+          {canViewLowStock && (
+            <TabsTrigger value="low-stock">Low Stock</TabsTrigger>
+          )}
+          {canViewAgedInventory && (
+            <TabsTrigger value="aged-inventory">Aged Inventory</TabsTrigger>
+          )}
         </TabsList>
 
         {/* Tab Content */}
-        <TabsContent value="purchase-orders">
-          {isLoading ? (
-            <div className="text-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
-              <p className="mt-2 text-muted-foreground">Loading purchase orders...</p>
-            </div>
-          ) : error ? (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : purchaseOrders.length === 0 ? (
-            <Alert>
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>No purchase orders found for the selected filters.</AlertDescription>
-            </Alert>
-          ) : (
-            <PurchaseOrderList data={purchaseOrders} />
-          )}
-        </TabsContent>
+        {canViewPurchaseOrders && (
+          <TabsContent value="purchase-orders">
+            {isLoading ? (
+              <div className="text-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+                <p className="mt-2 text-muted-foreground">Loading purchase orders...</p>
+              </div>
+            ) : error ? (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : purchaseOrders.length === 0 ? (
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>No purchase orders found for the selected filters.</AlertDescription>
+              </Alert>
+            ) : (
+              <PurchaseOrderList data={purchaseOrders} />
+            )}
+          </TabsContent>
+        )}
         
-        <TabsContent value="inventory-category">
-          {isLoading ? (
-            <div className="text-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
-              <p className="mt-2 text-muted-foreground">Loading inventory categories...</p>
-            </div>
-          ) : error ? (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : inventoryByCategory.length === 0 ? (
-            <Alert>
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>No inventory categories found.</AlertDescription>
-            </Alert>
-          ) : (
-            <InventoryByCategory data={inventoryByCategory} />
-          )}
-        </TabsContent>
+        {canViewInventoryCategory && (
+          <TabsContent value="inventory-category">
+            {isLoading ? (
+              <div className="text-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+                <p className="mt-2 text-muted-foreground">Loading inventory categories...</p>
+              </div>
+            ) : error ? (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : inventoryByCategory.length === 0 ? (
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>No inventory categories found.</AlertDescription>
+              </Alert>
+            ) : (
+              <InventoryByCategory data={inventoryByCategory} />
+            )}
+          </TabsContent>
+        )}
         
-        <TabsContent value="supplier-performance">
-          {isLoading ? (
-            <div className="text-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
-              <p className="mt-2 text-muted-foreground">Loading supplier performance...</p>
-            </div>
-          ) : error ? (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : supplierPerformance.length === 0 ? (
-            <Alert>
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>No supplier performance data found.</AlertDescription>
-            </Alert>
-          ) : (
-            <SupplierPerformance data={supplierPerformance} />
-          )}
-        </TabsContent>
+        {canViewSupplierPerformance && (
+          <TabsContent value="supplier-performance">
+            {isLoading ? (
+              <div className="text-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+                <p className="mt-2 text-muted-foreground">Loading supplier performance...</p>
+              </div>
+            ) : error ? (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : supplierPerformance.length === 0 ? (
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>No supplier performance data found.</AlertDescription>
+              </Alert>
+            ) : (
+              <SupplierPerformance data={supplierPerformance} />
+            )}
+          </TabsContent>
+        )}
         
-        <TabsContent value="stock-movement">
-          {isLoading ? (
-            <div className="text-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
-              <p className="mt-2 text-muted-foreground">Loading stock movements...</p>
-            </div>
-          ) : error ? (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : stockMovements.length === 0 ? (
-            <Alert>
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>No stock movement data found.</AlertDescription>
-            </Alert>
-          ) : (
-            <StockMovementSummary data={stockMovements} />
-          )}
-        </TabsContent>
+        {canViewStockMovement && (
+          <TabsContent value="stock-movement">
+            {isLoading ? (
+              <div className="text-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+                <p className="mt-2 text-muted-foreground">Loading stock movements...</p>
+              </div>
+            ) : error ? (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : stockMovements.length === 0 ? (
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>No stock movement data found.</AlertDescription>
+              </Alert>
+            ) : (
+              <StockMovementSummary data={stockMovements} />
+            )}
+          </TabsContent>
+        )}
         
-        <TabsContent value="low-stock">
-          {isLoading ? (
-            <div className="text-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
-              <p className="mt-2 text-muted-foreground">Loading low stock items...</p>
-            </div>
-          ) : error ? (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : lowStockItems.length === 0 ? (
-            <Alert>
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>No low stock items found.</AlertDescription>
-            </Alert>
-          ) : (
-            <LowStockAlerts data={lowStockItems} />
-          )}
-        </TabsContent>
+        {canViewLowStock && (
+          <TabsContent value="low-stock">
+            {isLoading ? (
+              <div className="text-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+                <p className="mt-2 text-muted-foreground">Loading low stock items...</p>
+              </div>
+            ) : error ? (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : lowStockItems.length === 0 ? (
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>No low stock items found.</AlertDescription>
+              </Alert>
+            ) : (
+              <LowStockAlerts data={lowStockItems} />
+            )}
+          </TabsContent>
+        )}
         
-        <TabsContent value="aged-inventory">
-          {isLoading ? (
-            <div className="text-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
-              <p className="mt-2 text-muted-foreground">Loading aged inventory...</p>
-            </div>
-          ) : error ? (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : agedInventory.length === 0 ? (
-            <Alert>
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>No aged inventory data found.</AlertDescription>
-            </Alert>
-          ) : (
-            <AgedInventoryReport data={agedInventory} />
-          )}
-        </TabsContent>
+        {canViewAgedInventory && (
+          <TabsContent value="aged-inventory">
+            {isLoading ? (
+              <div className="text-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+                <p className="mt-2 text-muted-foreground">Loading aged inventory...</p>
+              </div>
+            ) : error ? (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : agedInventory.length === 0 ? (
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>No aged inventory data found.</AlertDescription>
+              </Alert>
+            ) : (
+              <AgedInventoryReport data={agedInventory} />
+            )}
+          </TabsContent>
+        )}
       </Tabs>
 
       {/* Quick Stats Summary */}

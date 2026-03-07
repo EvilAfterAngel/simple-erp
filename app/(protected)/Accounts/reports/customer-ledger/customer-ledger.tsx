@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, User, Calendar, Coins, AlertCircle, ArrowLeft, TrendingUp, TrendingDown, Search, Phone, MapPin, Mail, X } from 'lucide-react';
+import { Loader2, User, Calendar, Coins, AlertCircle, ArrowLeft, TrendingUp, TrendingDown, Search, Phone, MapPin, Mail, X, Download } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { formatCurrency, formatDate } from '@/lib/utils/utils';
@@ -19,6 +19,10 @@ import { getCustomerById, getCustomers } from '../../../Sale/customers/actions/c
 import { Customer } from '../../../Sale/customers/types/CustomerTypes';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
+
+// Import permission components
+import { useAuth } from '@/context/AuthContext';
+import { Can } from '@/components/Can';
 
 export interface LedgerDetailEntry {
   timestamp: string;
@@ -314,8 +318,19 @@ const TransactionsTable = ({ transactions }: { transactions: CustomerLedgerTrans
   return (
         <Card>
             <CardHeader>
-                <CardTitle>Transaction Details</CardTitle>
-                <CardDescription>All transactions for the selected customer</CardDescription>
+                <div className="flex items-center justify-between">
+                    <div>
+                        <CardTitle>Transaction Details</CardTitle>
+                        <CardDescription>All transactions for the selected customer</CardDescription>
+                    </div>
+                    {/* Export button with permission check */}
+                    <Can perform="export_customerledger">
+                        <Button variant="outline" size="sm">
+                            <Download className="h-4 w-4 mr-2" />
+                            Export
+                        </Button>
+                    </Can>
+                </div>
             </CardHeader>
             <CardContent>
                 <Table>
@@ -413,6 +428,13 @@ const BalanceTrend = ({ transactions }: { transactions: CustomerLedgerTransactio
 
 
 export default function CustomerLedgerPage() {
+  // Add auth hook
+  const { can, loading: authLoading } = useAuth();
+  
+  // Permission checks
+  const canViewReport = can('view_customerledger');
+  const canExportReport = can('export_customerledger');
+  
   // State for report data
   const [ledgerReport, setLedgerReport] = useState<CustomerLedgerReport | null>(null);
   const [detailedCustomerInfo, setDetailedCustomerInfo] = useState<Customer | null>(null);
@@ -430,11 +452,39 @@ export default function CustomerLedgerPage() {
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
   const [selectedCustomerData, setSelectedCustomerData] = useState<Customer | null>(null);
   
-  // Search states (NEW)
+  // Search states
   const [customerSearchTerm, setCustomerSearchTerm] = useState('');
   const [customerSearchResults, setCustomerSearchResults] = useState<Customer[]>([]);
   const [isCustomerSearching, setIsCustomerSearching] = useState(false);
 
+  // Handle auth loading state
+  if (authLoading) {
+    return (
+      <div className="container mx-auto py-6 space-y-6">
+        <div className="text-center py-12">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+          <p className="mt-2 text-foreground/80">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Handle access denied
+  if (!canViewReport) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[60vh]">
+        <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+        <h1 className="text-xl font-bold">Access Denied</h1>
+        <p className="text-muted-foreground">You do not have permission to view Customer Ledger reports.</p>
+        <Button variant="outline" className="mt-4" asChild>
+          <Link href="/Accounts/reports">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Reports
+          </Link>
+        </Button>
+      </div>
+    );
+  }
 
   // 1. Customer Search Logic with Debounce
   useEffect(() => {
@@ -445,7 +495,6 @@ export default function CustomerLedgerPage() {
       }
       setIsCustomerSearching(true);
       try {
-        // Assuming getCustomers returns { results: Customer[] }
         const response = await getCustomers({ search: customerSearchTerm, page_size: 10 });
         setCustomerSearchResults(response.results);
       } catch (err) {
@@ -463,8 +512,7 @@ export default function CustomerLedgerPage() {
     return () => clearTimeout(debounceTimer);
   }, [customerSearchTerm]);
 
-
-  // 2. Fetch detailed customer information (helper)
+  // 2. Fetch detailed customer information
   const fetchCustomerDetails = useCallback(async (customerId: number) => {
     try {
       const customerDetails = await getCustomerById(customerId);
@@ -491,7 +539,6 @@ export default function CustomerLedgerPage() {
     try {
       const customerId = selectedCustomerId;
       
-      // Fetch detailed customer information in parallel with ledger report
       const [ledgerResult, customerDetails] = await Promise.allSettled([
         getCustomerLedger(customerId),
         fetchCustomerDetails(customerId)
@@ -512,7 +559,6 @@ export default function CustomerLedgerPage() {
       const customerInfo = customerDetails.status === 'fulfilled' ? customerDetails.value : null;
       setDetailedCustomerInfo(customerInfo);
       
-      // Transform the API data for UI with detailed customer info
       const transformed = transformLedgerDetails(apiData, customerInfo || undefined);
       setTransformedData(transformed);
 
@@ -531,12 +577,10 @@ export default function CustomerLedgerPage() {
     }
   }, [selectedCustomerId, handleGenerateReport]);
 
-
-  // 5. Handle Customer Selection from Search Results
+  // 5. Handle Customer Selection
   const handleCustomerSelect = (customer: Customer) => {
     setSelectedCustomerId(customer.id);
     setSelectedCustomerData(customer);
-    // Set the input box value to the selected customer's name
     setCustomerSearchTerm(customer.customer_name); 
     setCustomerSearchResults([]);
   };
@@ -547,15 +591,23 @@ export default function CustomerLedgerPage() {
     setSelectedCustomerData(null);
     setCustomerSearchTerm('');
     setCustomerSearchResults([]);
+    setTransformedData(null);
   };
 
+  // 7. Handle Export (if needed)
+  const handleExport = () => {
+    if (canExportReport && transformedData) {
+      toast.success('Exporting customer ledger...');
+      // Add your export logic here
+    }
+  };
 
   return (
     <div className="container mx-auto py-6 space-y-6">
       {/* Go Back Button */}
       <div className="flex items-center justify-between">
         <Button variant="outline" size="sm" asChild className="mb-4">
-          <Link href="/Reports">
+          <Link href="/Accounts/reports">
             <span className="flex items-center">
               <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
             </span>
@@ -570,7 +622,7 @@ export default function CustomerLedgerPage() {
         </p>
       </div>
 
-      {/* Filter Controls (UPDATED FOR SEARCH) */}
+      {/* Filter Controls */}
       <Card>
         <CardHeader>
           <CardTitle>Select Customer</CardTitle>
@@ -585,18 +637,15 @@ export default function CustomerLedgerPage() {
                 value={customerSearchTerm} 
                 onChange={(e) => {
                   setCustomerSearchTerm(e.target.value);
-                  // Clear selection if the user starts typing again
                   if (selectedCustomerId) {
-                    setSelectedCustomerId(null);
-                    setSelectedCustomerData(null);
+                    handleClearSelection();
                   }
                 }}
                 autoComplete="off" 
                 className="pl-10 pr-12" 
-                readOnly={!!selectedCustomerId} // Prevent typing if already selected
+                readOnly={!!selectedCustomerId}
               />
               
-              {/* Display selection badge and clear button */}
               {selectedCustomerData && selectedCustomerId !== null && (
                  <Badge 
                     variant="secondary" 
@@ -607,7 +656,6 @@ export default function CustomerLedgerPage() {
                   </Badge>
               )}
               
-              {/* Dropdown for search results */}
               {customerSearchTerm && !selectedCustomerId && (
                 <div className="absolute z-20 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto top-full mt-1">
                   {isCustomerSearching ? (

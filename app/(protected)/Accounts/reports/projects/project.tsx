@@ -1,47 +1,37 @@
-//app\(protected)\Reports\projects\project.tsx
+// app/(protected)/Reports/projects/project.tsx
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, AlertCircle, ArrowLeft, RefreshCw, BarChart3, FileText, Banknote, ListFilter, Users, Building, GitPullRequest, Search } from 'lucide-react';
-import { format, parseISO } from 'date-fns';
+import { Loader2, ArrowLeft, RefreshCw, Building, Download } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { formatCurrency, formatDate } from '@/lib/utils/utils';
 import { toast } from 'sonner';
 
+// Import permission components
+import { useAuth } from '@/context/AuthContext';
+import { Can } from '@/components/Can';
+
 import { 
     getProjectDetails,
     getProjectTransactions,
-    getBudgetRequisitions,
-    getProjectFinancialSummary,
+    getAllProjectsForReport,
 } from "@/app/(protected)/Accounts/reports/actions/actions";
 import { 
-    ApiError, 
     ProjectDetailsReport,
     ProjectTransaction,
-    BudgetRequisition,
-    ProjectFinancialSummary,
     RequisitionSummary,
-    RequisitionDetails,
-    RequisitionJustification
+    RequisitionDetails
 } from '@/app/(protected)/Accounts/reports/types/Types';
 
-// Placeholder for fetching projects (replace with actual action)
-const MOCK_PROJECTS = [
-    { id: 1, name: "ERP System Overhaul" },
-    { id: 2, name: "New Branch Construction" },
-    { id: 3, name: "Marketing Campaign Q3" },
-];
-
 // ===================================================================
-// Helper Components (moved outside ProjectDetails component)
+// Helper Components
 // ===================================================================
 const InfoItem = ({ label, value }: { label: string, value: React.ReactNode }) => (
     <div>
@@ -66,12 +56,20 @@ const ProjectDetails = ({ report }: { report: ProjectDetailsReport }) => {
     return (
         <div className="space-y-6">
             <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Building className="h-5 w-5 text-primary" />
-                        Project Overview: {report.name}
-                    </CardTitle>
-                    <CardDescription>{report.description}</CardDescription>
+                <CardHeader className="flex flex-row items-center justify-between">
+                    <div>
+                        <CardTitle className="flex items-center gap-2">
+                            <Building className="h-5 w-5 text-primary" />
+                            Project Overview: {report.name}
+                        </CardTitle>
+                        <CardDescription>{report.description}</CardDescription>
+                    </div>
+                    <Can perform="export_project_report">
+                        <Button variant="outline" size="sm">
+                            <Download className="h-4 w-4 mr-2" />
+                            Export
+                        </Button>
+                    </Can>
                 </CardHeader>
                 <CardContent>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -129,9 +127,17 @@ const ProjectDetails = ({ report }: { report: ProjectDetailsReport }) => {
 const ProjectTransactions = ({ transactions }: { transactions: ProjectTransaction[] }) => {
     return (
         <Card>
-            <CardHeader>
-                <CardTitle>Financial Transactions</CardTitle>
-                <CardDescription>Detailed log of all income and expense transactions for the project.</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                    <CardTitle>Financial Transactions</CardTitle>
+                    <CardDescription>Detailed log of all income and expense transactions for the project.</CardDescription>
+                </div>
+                <Can perform="export_project_transactions">
+                    <Button variant="outline" size="sm">
+                        <Download className="h-4 w-4 mr-2" />
+                        Export
+                    </Button>
+                </Can>
             </CardHeader>
             <CardContent>
                 <Table>
@@ -178,9 +184,17 @@ const ProjectTransactions = ({ transactions }: { transactions: ProjectTransactio
 const BudgetRequisitions = ({ requisitions }: { requisitions: RequisitionDetails[] }) => {
     return (
         <Card>
-            <CardHeader>
-                <CardTitle>Budget Requisitions</CardTitle>
-                <CardDescription>All fund requests associated with the project.</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                    <CardTitle>Budget Requisitions</CardTitle>
+                    <CardDescription>All fund requests associated with the project.</CardDescription>
+                </div>
+                <Can perform="export_project_requisitions">
+                    <Button variant="outline" size="sm">
+                        <Download className="h-4 w-4 mr-2" />
+                        Export
+                    </Button>
+                </Can>
             </CardHeader>
             <CardContent>
                 <Table>
@@ -223,6 +237,14 @@ const BudgetRequisitions = ({ requisitions }: { requisitions: RequisitionDetails
 // MAIN PAGE COMPONENT
 // ===================================================================
 export default function ProjectReportsPage() {
+    const { can, loading: authLoading } = useAuth();
+    
+    // Permission checks using Django codenames
+    const canViewProjectReports = can('view_project_reports');
+    const canViewProjectDetails = can('view_project_details');
+    const canViewProjectTransactions = can('view_project_transactions');
+    const canViewProjectRequisitions = can('view_project_requisitions');
+    
     // Report data states
     const [projectDetails, setProjectDetails] = useState<ProjectDetailsReport | null>(null);
     const [projectTransactions, setProjectTransactions] = useState<ProjectTransaction[]>([]);
@@ -237,22 +259,63 @@ export default function ProjectReportsPage() {
     const [error, setError] = useState<string | null>(null);
 
     // Filter states
-    const [activeTab, setActiveTab] = useState<string>('details');
+    const [activeTab, setActiveTab] = useState<string>(() => {
+        // Set default tab based on permissions
+        if (canViewProjectDetails) return 'details';
+        if (canViewProjectTransactions) return 'transactions';
+        if (canViewProjectRequisitions) return 'requisitions';
+        return 'details';
+    });
     const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+
+    // Handle authentication loading state
+    if (authLoading) {
+        return (
+            <div className="container mx-auto py-6 space-y-6">
+                <div className="text-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+                    <p className="mt-2 text-foreground/80">Loading...</p>
+                </div>
+            </div>
+        );
+    }
+
+    // Handle access denied
+    if (!canViewProjectReports) {
+        return (
+            <div className="flex flex-col items-center justify-center h-[60vh]">
+                <Building className="h-12 w-12 text-destructive mb-4" />
+                <h1 className="text-xl font-bold">Access Denied</h1>
+                <p className="text-muted-foreground">You do not have permission to view Project reports.</p>
+                <Button variant="outline" className="mt-4" asChild>
+                    <Link href="/Accounts/reports">
+                        <ArrowLeft className="h-4 w-4 mr-2" />
+                        Back to Reports
+                    </Link>
+                </Button>
+            </div>
+        );
+    }
 
     // Fetch filter data (Projects)
     useEffect(() => {
         const fetchFilterData = async () => {
             setIsLoadingFilters(true);
             try {
-                // TODO: Replace MOCK_PROJECTS with a real API call like `getAllProjects()`
-                // const projectsData = await getAllProjects();
-                setProjects(MOCK_PROJECTS);
-                if (MOCK_PROJECTS.length > 0) {
-                    setSelectedProjectId(String(MOCK_PROJECTS[0].id));
+                const projectsResult = await getAllProjectsForReport();
+
+                if ('error' in projectsResult) {
+                    throw new Error(projectsResult.details || projectsResult.error);
+                }
+
+                setProjects(projectsResult);
+
+                if (projectsResult.length > 0) {
+                    setSelectedProjectId(String(projectsResult[0].id));
                 }
             } catch (err) {
                 setError('Failed to load project list.');
+                toast.error('Failed to load project list.');
             } finally {
                 setIsLoadingFilters(false);
             }
@@ -273,28 +336,53 @@ export default function ProjectReportsPage() {
         const projectId = parseInt(selectedProjectId);
         
         try {
-            const [detailsResult, transactionsResult] = await Promise.all([
-                getProjectDetails(projectId),
-                getProjectTransactions({ project_id: projectId }),
-                // Fixed: Removed the non-existent third item from Promise.all
-            ]);
+            const promises = [];
 
-            // Handle Project Details
-            if ('error' in detailsResult) throw new Error("Failed to fetch project details.");
-            const detailsData = detailsResult as ProjectDetailsReport[];
-            setProjectDetails(detailsData.length > 0 ? detailsData[0] : null);
-            setBudgetRequisitions(detailsData.length > 0 ? detailsData[0].requisitions_details : []);
-            
-            // Handle Transactions
-            if ('error' in transactionsResult) throw new Error("Failed to fetch transactions.");
-            setProjectTransactions(transactionsResult as ProjectTransaction[]);
+            // Only fetch data user has permission to view
+            if (canViewProjectDetails) {
+                promises.push(
+                    getProjectDetails(projectId)
+                        .then(result => ({ type: 'details' as const, result }))
+                        .catch(error => ({ type: 'details' as const, result: { error: error.message } }))
+                );
+            }
+
+            if (canViewProjectTransactions) {
+                promises.push(
+                    getProjectTransactions({ project_id: projectId })
+                        .then(result => ({ type: 'transactions' as const, result }))
+                        .catch(error => ({ type: 'transactions' as const, result: { error: error.message } }))
+                );
+            }
+
+            const results = await Promise.all(promises);
+
+            // Reset states
+            setProjectDetails(null);
+            setProjectTransactions([]);
+            setBudgetRequisitions([]);
+
+            // Process results
+            results.forEach(({ type, result }) => {
+                if (!('error' in result)) {
+                    if (type === 'details') {
+                        const detailsData = result as ProjectDetailsReport[];
+                        setProjectDetails(detailsData.length > 0 ? detailsData[0] : null);
+                        setBudgetRequisitions(detailsData.length > 0 ? detailsData[0].requisitions_details : []);
+                    } else if (type === 'transactions') {
+                        setProjectTransactions(result as ProjectTransaction[]);
+                    }
+                } else {
+                    console.warn(`Error fetching ${type}:`, result.error);
+                }
+            });
 
         } catch (err) {
             setError(err instanceof Error ? err.message : "An unknown error occurred.");
         } finally {
             setIsLoading(false);
         }
-    }, [selectedProjectId]);
+    }, [selectedProjectId, canViewProjectDetails, canViewProjectTransactions]);
     
     // Auto-generate report on project change
     useEffect(() => {
@@ -324,7 +412,7 @@ export default function ProjectReportsPage() {
                     </p>
                 </div>
                 <Button variant="outline" size="sm" asChild>
-                    <Link href="/Reports">
+                    <Link href="/Accounts/reports">
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Back to Reports
                     </Link>
@@ -364,12 +452,18 @@ export default function ProjectReportsPage() {
                 </CardContent>
             </Card>
 
-            {/* Main Tabs */}
+            {/* Main Tabs - Only show tabs user has permission for */}
             <Tabs value={activeTab} onValueChange={setActiveTab}>
                 <TabsList className="grid grid-cols-3 mb-4">
-                    <TabsTrigger value="details">Project Details</TabsTrigger>
-                    <TabsTrigger value="transactions">Transactions</TabsTrigger>
-                    <TabsTrigger value="requisitions">Budget Requisitions</TabsTrigger>
+                    {canViewProjectDetails && (
+                        <TabsTrigger value="details">Project Details</TabsTrigger>
+                    )}
+                    {canViewProjectTransactions && (
+                        <TabsTrigger value="transactions">Transactions</TabsTrigger>
+                    )}
+                    {canViewProjectRequisitions && (
+                        <TabsTrigger value="requisitions">Budget Requisitions</TabsTrigger>
+                    )}
                 </TabsList>
 
                 {isLoading && (
@@ -387,17 +481,23 @@ export default function ProjectReportsPage() {
 
                 {!isLoading && !error && (
                     <>
-                        <TabsContent value="details">
-                            {projectDetails ? <ProjectDetails report={projectDetails} /> : <Alert>No details found.</Alert>}
-                        </TabsContent>
+                        {canViewProjectDetails && (
+                            <TabsContent value="details">
+                                {projectDetails ? <ProjectDetails report={projectDetails} /> : <Alert>No details found.</Alert>}
+                            </TabsContent>
+                        )}
 
-                        <TabsContent value="transactions">
-                            {projectTransactions.length > 0 ? <ProjectTransactions transactions={projectTransactions} /> : <Alert>No transactions found.</Alert>}
-                        </TabsContent>
+                        {canViewProjectTransactions && (
+                            <TabsContent value="transactions">
+                                {projectTransactions.length > 0 ? <ProjectTransactions transactions={projectTransactions} /> : <Alert>No transactions found.</Alert>}
+                            </TabsContent>
+                        )}
 
-                        <TabsContent value="requisitions">
-                            {budgetRequisitions.length > 0 ? <BudgetRequisitions requisitions={budgetRequisitions} /> : <Alert>No requisitions found.</Alert>}
-                        </TabsContent>
+                        {canViewProjectRequisitions && (
+                            <TabsContent value="requisitions">
+                                {budgetRequisitions.length > 0 ? <BudgetRequisitions requisitions={budgetRequisitions} /> : <Alert>No requisitions found.</Alert>}
+                            </TabsContent>
+                        )}
                     </>
                 )}
             </Tabs>

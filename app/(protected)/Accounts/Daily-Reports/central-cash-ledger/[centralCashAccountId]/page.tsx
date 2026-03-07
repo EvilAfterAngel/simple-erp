@@ -75,9 +75,9 @@ export default function LedgerListPage({ params }: PageProps) {
                 <div className="container mx-auto py-6 px-4">
                     <div className="flex items-center mb-4">
                         <Button variant="outline" size="sm" asChild className="mb-4">
-                            <Link href="/Accounts/daily-reports">
+                            <Link href="/Accounts/daily-reports/central-cash-ledger">
                                 <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back to Reports
+                                Go Back
                             </Link>
                         </Button>
                         <h1 className="text-2xl font-bold ml-4">Central Cash Ledger</h1>

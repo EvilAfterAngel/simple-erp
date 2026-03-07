@@ -6,7 +6,8 @@ export const VALID_ACCOUNT_TYPES = [
   "Petty Cash",     // PettyCashAccount  
   "Central Cash",   // CentralCash
   "Bank Transfer",  // BankAccount
-  "Mobile Payment"  // MFSAccount
+  "Mobile Payment",  // MFSAccount
+  "Project Fund" // Project Fund
 ] as const;
 // REMOVE "Card" and "Cheque" - these are payment types, not transfer accounts
 
@@ -31,7 +32,7 @@ export interface AvailableAccount {
   balance: string;
   account_type: ValidAccountType;  // This should only use transfer account types
   account_type_display?: string;
-  account_name?: string;
+  account_name: string;
   provider_name?: string;
   account_number?: string;
   branch_name?: string;
@@ -199,7 +200,8 @@ export type AccountTransferAccount =
   | { account_type: 'Petty Cash' }
   | { account_type: 'Central Cash'; account_name: string }
   | { account_type: 'Bank Transfer'; account_name: string; account_number?: string }
-  | { account_type: 'Mobile Payment'; account_number: string; provider_name: string };
+  | { account_type: 'Mobile Payment'; account_number: string; provider_name: string }
+  | { account_type: 'Project Fund'; account_name: string };
 
 /** Payload for creating an Account Transfer */
 export interface CreateAccountTransferPayload {

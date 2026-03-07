@@ -5,13 +5,29 @@ import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/payment-transaction-types';
 
-
-const ensureTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
+/**
+ * CORE UTILS
+ */
+const formatUrl = (endpoint: string) => {
+    const clean = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
+    return `${API_BASE_URL}${clean}${clean.endsWith('/') ? '' : '/'}`;
+};
 
 async function handleApiError(response: Response): Promise<never> {
-  const errorMessage = `API Error: ${response.status} ${response.statusText}`;
-  // You can add more detailed error parsing here if needed
-  throw new Error(errorMessage);
+    let errorMessage = `Error: ${response.status}`;
+    try {
+        const errorData = await response.json();
+        if (typeof errorData === 'object' && errorData !== null) {
+            errorMessage = Object.entries(errorData)
+                .map(([key, val]) => `${key}: ${Array.isArray(val) ? val.join(', ') : val}`)
+                .join(' | ');
+        } else {
+            errorMessage = errorData?.detail || response.statusText;
+        }
+    } catch {
+        errorMessage = response.statusText;
+    }
+    throw new Error(errorMessage);
 }
 
 async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
@@ -22,26 +38,28 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
   headers.set('Authorization', `Bearer ${accessToken}`);
   headers.set('Content-Type', 'application/json');
 
-  const cleanEndpoint = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
-  const url = `${API_BASE_URL}${cleanEndpoint}`;
+  const response = await fetch(formatUrl(endpoint), { 
+    ...options, 
+    headers, 
+    cache: 'no-store' 
+  });
 
-  const response = await fetch(url, { ...options, headers, cache: 'no-store' });
-
-  if (!response.ok) return handleApiError(response);
+  if (!response.ok) await handleApiError(response);
   return response;
 }
 
-const transactionEndpoint = 'transactions/transactions/';
+const ENDPOINT = 'transactions/transactions/';
 
-export const getTransactions = async (
-  params?: URLSearchParams,
-): Promise<T.PaginatedTransactions> => {
-  const response = await apiFetch(`${transactionEndpoint}?${params?.toString() || ''}`);
-  return response.json() as Promise<T.PaginatedTransactions>;
+/**
+ * EXPORTED ACTIONS
+ */
+
+export const getTransactions = async (params?: URLSearchParams): Promise<T.PaginatedTransactions> => {
+  const response = await apiFetch(`${ENDPOINT}?${params?.toString() || ''}`);
+  return await response.json();
 };
 
 export const getTransaction = async (id: number): Promise<T.Transaction> => {
-  const formattedEndpoint = ensureTrailingSlash(transactionEndpoint);
-  const response = await apiFetch(`${formattedEndpoint}${id}/`);
-  return response.json() as Promise<T.Transaction>;
+  const response = await apiFetch(`${ENDPOINT}${id}/`);
+  return await response.json();
 };

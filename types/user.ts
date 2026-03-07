@@ -12,13 +12,13 @@ export interface Permission {
 export interface Group {
   id: number;
   name: string;
-  permissions?: any[]; // Keep this flexible for now
+  permissions: Permission[];
 }
 
 export interface User {
   basic_salary?: string;
   id: number;
-  full_name?: string;
+  full_name: string;
   image?: string | File | null;
   avatar?: string | null;
   email: string;
@@ -28,10 +28,7 @@ export interface User {
   is_staff?: boolean;
   groups: Group[];
   branch?: Branch | null;
-  department: {
-    id: number;
-    department_name: string;
-  } | null;
+  department?: { department_name: string };
   last_login?: Date | null;
   emp_id?: string;
   date_of_birth?: string;
@@ -55,7 +52,7 @@ export interface User {
   originalDepartmentId?: number;
   password?: string;
   is_superuser: boolean;
-  allowedRoutes?: string[];
+  allowedRoutes: string[];
 }
 
 export interface ChangePasswordData {
@@ -71,7 +68,7 @@ export interface UserProfile extends User {
 export interface UserProfileResponse {
   is_manager: string;
   is_staff: string;
-  groups: string;
+  groups: Group[];
   full_name: string;
   profile: {
     image?: string;

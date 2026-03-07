@@ -20,7 +20,10 @@ async function handleApiError(response: Response): Promise<never> {
 
 async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promise<Response> {
     const accessToken = await getValidAccessToken();
-    if (!accessToken) throw new Error("Authentication failed: No access token.");
+    if (!accessToken) {
+        console.error("Authentication failed: No access token.");
+        throw new Error("Authentication failed: No access token.");
+    }
 
     const headers = new Headers(options.headers || {});
     headers.set('Authorization', `Bearer ${accessToken}`);
@@ -36,13 +39,26 @@ async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promi
 
     if (!response.ok) {
         let errorMessage = `API Error: ${response.status} ${response.statusText}`;
+        let errorData: any = null;
+
         try {
-            const errorData = await response.json();
+            errorData = await response.json();
             errorMessage = errorData?.detail || errorData?.message || JSON.stringify(errorData);
+
         } catch (e: unknown) {
-            console.error('Failed to parse error response:', e);
+            console.error('Failed to parse error response as JSON. Raw error:', e);
+            try {
+                const rawText = await response.clone().text();
+                console.error('Raw non-JSON response:', rawText);
+                errorMessage = `Server responded with non-JSON error (HTTP ${response.status}). Raw: ${rawText.substring(0, 200)}...`;
+            } catch (textReadError) {
+                console.error('Failed to read raw response text:', textReadError);
+                errorMessage = `Server responded with non-JSON error (HTTP ${response.status}). No raw text available.`;
+            }
         }
-        console.error("API Error:", { url, status: response.status, errorMessage });
+        
+        console.error("API Error:", { url, status: response.status, errorMessage, fullErrorData: errorData });
+        
         throw new Error(errorMessage);
     }
     return response;
@@ -61,15 +77,15 @@ export const UserIdPrintProfile = async (userId: number): Promise<UserIDPrintPro
     }
 };
 
-const ORG_Pref_Active = 'organization/organizations/preferences/get-active/';
+const ORG_Pref_Active = 'organization/organizations/get-default-public/';
 export const UserIdPrintActiveOrganization = async (): Promise<PrintOrganization> => {
     const response = await apiFetch(ORG_Pref_Active);
-    if (!response.ok) await handleApiError(response);
-    const data = await response.json();
-    if (!data || !data.organization) {
+    if (!response.ok) await handleApiError(response);    
+    const data: PrintOrganization = await response.json();
+    if (!data || Object.keys(data).length === 0) {
         throw new Error('Active organization data is missing or malformed.');
     }
-    return data.organization;
+    return data; 
 };
 
 export const UserQrCodePrint = async (userId: number): Promise<string> => {

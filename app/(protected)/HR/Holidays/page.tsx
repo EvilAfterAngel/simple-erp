@@ -37,7 +37,6 @@ function Page() {
   const router = useRouter();
   const searchParams = useSearchParams();
   
-  // Get initial tab from URL
   const getInitialTab = (): TabType => {
     const tabParam = searchParams.get('tab') as TabType;
     return tabParam && TAB_CONFIG[tabParam] ? tabParam : 'leave-request';
@@ -45,7 +44,6 @@ function Page() {
 
   const [activeTab, setActiveTab] = useState<TabType>(getInitialTab());
 
-  // Update URL when tab changes
   useEffect(() => {
     const params = new URLSearchParams(searchParams);
     
@@ -58,7 +56,6 @@ function Page() {
     const newUrl = params.toString() ? `?${params.toString()}` : window.location.pathname;
     window.history.replaceState(null, '', newUrl);
     
-    // Update document title
     document.title = `${TAB_CONFIG[activeTab].label} | HR Management`;
   }, [activeTab, searchParams]);
 
@@ -75,14 +72,10 @@ function Page() {
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 h-4" />
             <BreadCrumb />
-            {/* Optional: Show active tab in breadcrumb */}
-            <span className="text-muted-foreground">
-              / {TAB_CONFIG[activeTab].label}
-            </span>
           </div>
         </header>
-        <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-          <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 md:min-h-min">
+        <div className="flex flex-1 flex-col gap-4 pt-0">
+          <div className="flex-1">
             <TabSwitcher 
               activeTab={activeTab} 
               setActiveTab={handleTabChange} 
@@ -105,23 +98,26 @@ function TabSwitcher({ activeTab, setActiveTab }: TabSwitcherProps) {
   const ActiveComponent = TAB_CONFIG[activeTab].component;
 
   return (
-    <div className="w-full max-w-7xl mx-auto mt-8 bg-background text-foreground">
-      <div className="px-6">
-        <div className="flex space-x-2 justify-start">
-          {(Object.entries(TAB_CONFIG) as [TabType, typeof TAB_CONFIG[TabType]][]).map(([tabKey, tab]) => (
-            <TabButton
-              key={tabKey}
-              isActive={activeTab === tabKey}
-              onClick={() => setActiveTab(tabKey)}
-              title={tab.label}
-              icon={tab.icon}
-            />
-          ))}
+    <div className="w-full">
+      {/* Simple tab navigation at the top */}
+      <div className="bg-background border-b">
+        <div className="container mx-auto px-6 py-4">
+          <div className="flex space-x-2">
+            {(Object.entries(TAB_CONFIG) as [TabType, typeof TAB_CONFIG[TabType]][]).map(([tabKey, tab]) => (
+              <TabButton
+                key={tabKey}
+                isActive={activeTab === tabKey}
+                onClick={() => setActiveTab(tabKey)}
+                title={tab.label}
+                icon={tab.icon}
+              />
+            ))}
+          </div>
         </div>
       </div>
-      <div className="px-6 mt-6">
-        <ActiveComponent />
-      </div>
+      
+      {/* Component will handle its own container and design */}
+      <ActiveComponent />
     </div>
   );
 }
@@ -138,8 +134,8 @@ function TabButton({ isActive, onClick, title, icon }: TabButtonProps) {
     <Button
       variant={isActive ? "default" : "ghost"}
       onClick={onClick}
-      className={`flex items-center space-x-2 rounded-full px-4 py-2 hover:scale-105 transition-transform ${
-        isActive ? 'shadow-lg scale-105' : ''
+      className={`flex items-center space-x-2 rounded-full px-4 py-2 ${
+        isActive ? 'shadow-lg' : ''
       }`}
     >
       {icon}

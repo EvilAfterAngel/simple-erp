@@ -25,18 +25,19 @@ export interface PurchasePaymentForGFK {
 }
 
 export interface GenericObjectDetails {
-  id: number;
+  id: string | number;
   type: string;
   str: string;
+  // GenericObjectDetails doesn't have branch property
 }
 
 export interface TransactionForAudit {
-  id: number;
-  branch: number;
+  id: string;
+  branch: { id: number; name: string };
   user: number | null;
   date: string;
   amount: string;
-  transaction_type: 'sale' | 'refund' | 'supplier_payment' | 'expense' | 'income';
+  transaction_type: 'sale' | 'refund' | 'supplier_payment' | 'expense' | 'income' | 'bank_charge' | 'bank_credit' | 'delivery_income';
   payment_type: number;
   supplier: number | null;
   bank_account: number | null;
@@ -59,13 +60,26 @@ export interface TransactionForAudit {
 
 export interface AccountTransferForAudit {
   id: number;
-  branch: string;
+  branch: string; // This is a branch name (string)
   user: string;
   date: string;
   amount: string;
   from_account: string;
   to_account: string;
   notes: string | null;
+}
+
+// Type guards for runtime type checking
+export function isTransactionForAudit(obj: any): obj is TransactionForAudit {
+  return obj && typeof obj === 'object' && 'transaction_type' in obj;
+}
+
+export function isAccountTransferForAudit(obj: any): obj is AccountTransferForAudit {
+  return obj && typeof obj === 'object' && 'from_account' in obj && 'to_account' in obj;
+}
+
+export function isGenericObjectDetails(obj: any): obj is GenericObjectDetails {
+  return obj && typeof obj === 'object' && 'type' in obj && 'str' in obj && !('branch' in obj);
 }
 
 export type AuditedObjectDetails =
@@ -78,7 +92,7 @@ export interface AccountAudit {
   id: number;
   user: string | null;
   content_type_model: string;
-  object_id: number;
+  object_id: string;
   action: 'created' | 'updated' | 'status_changed' | 'deleted';
   timestamp: string;
   changes: Record<string, any> | null;

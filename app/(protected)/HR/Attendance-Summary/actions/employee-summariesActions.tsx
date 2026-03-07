@@ -42,7 +42,9 @@ export async function apiFetch(urlOrEndpoint: string, options: RequestInit = {})
     return response;
 }
 
-const EMPLOYEE_SUMMARIES_ENDPOINT = 'attendance/employee-summaries/';
+// Correct endpoints based on your Django URLs
+const ATTENDANCE_ENDPOINT = 'attendance/';
+const EMPLOYEES_ENDPOINT = 'employees/';
 
 export interface EmployeeSummaryFilters {
   start_date?: string;
@@ -62,7 +64,6 @@ export interface AttendanceRecord {
   check_in?: string;
   check_out?: string;
 }
-
 
 export interface PaginatedEmployeeSummaryResponse {
   count: number;
@@ -84,7 +85,8 @@ export const getEmployeeSummaries = async (
     if (filters.branch) queryParams.append('branch', filters.branch);
     if (filters.search) queryParams.append('search', filters.search);
 
-    const url = `${EMPLOYEE_SUMMARIES_ENDPOINT}?${queryParams.toString()}`;
+    // FIXED: Use the correct endpoint - matches your Django URL
+    const url = `attendance/attendance-summaries/?${queryParams.toString()}`;  // CHANGED!
     const response = await apiFetch(url, { method: 'GET' });
 
     const data: PaginatedEmployeeSummaryResponse = await response.json();
@@ -98,13 +100,6 @@ export const getEmployeeSummaries = async (
 export const getEmployeeSummariesCsvExportUrl = async (
     filters: Omit<EmployeeSummaryFilters, 'page' | 'page_size'> = {}
 ): Promise<string> => {
-    // NOTE: We don't need the access token in the URL if the browser's request
-    // to this URL can be authenticated via cookies (e.g., httpOnly session cookie).
-    // If you rely solely on Bearer tokens, the token must be sent in the header,
-    // which is not possible with a simple link click. A common workaround is a temporary
-    // token in the URL, but a better approach is a server-side proxy or fetching the blob via JS.
-    // For simplicity, we'll construct the URL. The client-side will need to handle the fetch.
-    
     const queryParams = new URLSearchParams();
     if (filters.start_date) queryParams.append('start_date', filters.start_date);
     if (filters.end_date) queryParams.append('end_date', filters.end_date);
@@ -112,9 +107,9 @@ export const getEmployeeSummariesCsvExportUrl = async (
     if (filters.search) queryParams.append('search', filters.search);
 
     const queryString = queryParams.toString();
-    const endpoint = `${EMPLOYEE_SUMMARIES_ENDPOINT}export-csv/`;
+    // FIXED: This uses AttendanceViewSet.export_csv - correct endpoint
+    const endpoint = `attendance/employee-summaries/export-csv/`;  // THIS IS CORRECT!
     
-    // Returns the relative URL; the client can construct the full URL and fetch it.
     return `${API_BASE_URL}${endpoint}?${queryString}`;
 };
 
@@ -129,7 +124,8 @@ export const getEmployeeAttendanceLog = async (
     if (endDate) queryParams.append('end_date', endDate);
     
     const queryString = queryParams.toString();
-    const url = `attendance/manager/employee-attendance/${employeeId}/${queryString ? `?${queryString}` : ''}`;
+    // FIXED: This uses EmployeeViewSet.employee_attendance action
+    const url = `attendance/employees/${employeeId}/attendance${queryString ? `?${queryString}` : ''}`;  // ADDED 'attendance/' prefix
     
     const response = await apiFetch(url);
     const data: EmployeeAttendanceDetail = await response.json();
@@ -140,21 +136,33 @@ export const getEmployeeAttendanceLog = async (
   }
 };
 
-export const getEmployeeLogCsvExportUrl = async (
-  employeeId: string,
-  startDate?: string,
-  endDate?: string
-): Promise<string> => {
-    const queryParams = new URLSearchParams();
-    if (startDate) queryParams.append('start_date', startDate);
-    if (endDate) queryParams.append('end_date', endDate);
-    
-    const queryString = queryParams.toString();
-    const endpoint = `attendance/manager/employee-attendance/${employeeId}/export-csv/`;
-    
-    return `${API_BASE_URL}${endpoint}?${queryString}`;
+export const revalidateEmployeeSummaries = async (): Promise<void> => {
+  revalidatePath('/HR/Attendance-Summary');
 };
 
-export const revalidateEmployeeSummaries = async (): Promise<void> => {
-  revalidatePath('/HR-Department/Attendance-Summary');
+export const getEmployeeSummaryById = async (
+  employeeId: string,
+  filters?: {
+    start_date?: string;
+    end_date?: string;
+  }
+): Promise<EmployeeSummary> => {
+  try {
+    const queryParams = new URLSearchParams();
+    
+    if (filters?.start_date) queryParams.append('start_date', filters.start_date);
+    if (filters?.end_date) queryParams.append('end_date', filters.end_date);
+    
+    const queryString = queryParams.toString();
+    // This matches the retrieve endpoint you just created
+    const url = `attendance/attendance-summaries/${employeeId}/${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await apiFetch(url, { method: 'GET' });
+
+    const data: EmployeeSummary = await response.json();
+    return data;
+  } catch (error) {
+    console.error(`Error fetching employee summary for ID ${employeeId}:`, error);
+    throw error;
+  }
 };

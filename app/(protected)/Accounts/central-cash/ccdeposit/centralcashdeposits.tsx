@@ -10,6 +10,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, Pagi
 import { CentralCashDeposit } from '../types/cctypes';
 import { getCentralCashDeposits } from '../actions/ccactions';
 import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
+import { Can } from '@/components/Can';
 
 
 export default function DepositsList() {
@@ -100,20 +101,19 @@ export default function DepositsList() {
               <Coins className="h-6 w-6" />
               <span>Central Cash Deposits</span>
             </CardTitle>
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-              <DialogTrigger asChild>
-                <Button>
-                  <PlusCircle className="mr-2 h-4 w-4" />
-                  Create Deposit
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                  <DialogTitle>Create New Deposit</DialogTitle>
-                </DialogHeader>
-                <DepositForm onFormSuccess={() => setIsDialogOpen(false)} />
-              </DialogContent>
-            </Dialog>
+            <Can perform="add_centralcashdeposit">
+              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button><PlusCircle className="mr-2 h-4 w-4" /> Create Deposit</Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[425px]">
+                  <DialogHeader>
+                    <DialogTitle>Create New Deposit</DialogTitle>
+                  </DialogHeader>
+                  <DepositForm onFormSuccess={() => setIsDialogOpen(false)} />
+                </DialogContent>
+              </Dialog>
+            </Can>
           </div>
         </CardHeader>
         <CardContent>

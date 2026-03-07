@@ -1,8 +1,8 @@
+// app/(protected)/HR/types/dashboardTypes.ts
 import { z } from 'zod';
 
 // ============================================================================
 // 1. CORE DATA MODELS
-// Schemas representing fundamental entities in the system.
 // ============================================================================
 
 export const branchSchema = z.object({
@@ -22,18 +22,23 @@ export const employeeSchema = z.object({
 });
 
 // ============================================================================
-// 2. ATTENDANCE-RELATED MODELS
-// Detailed schemas for tracking employee attendance.
+// 2. ATTENDANCE-RELATED MODELS - UPDATED DATETIME VALIDATION
 // ============================================================================
 
+// More flexible datetime validation that accepts timezone offsets
+const flexibleDateTimeSchema = z.string().refine(
+  (val) => !isNaN(Date.parse(val)), 
+  { message: "Invalid datetime string" }
+);
+
 export const clockInOutTimeSchema = z.object({
-  clock_in: z.string().datetime({ message: "Invalid clock_in ISO date string" }),
-  clock_out: z.string().datetime({ message: "Invalid clock_out ISO date string" }).nullable(),
+  clock_in: flexibleDateTimeSchema,
+  clock_out: flexibleDateTimeSchema.nullable(),
 });
 
 export const breakTimeSchema = z.object({
-  break_start: z.string().datetime({ message: "Invalid break_start ISO date string" }).optional(),
-  break_end: z.string().datetime({ message: "Invalid break_end ISO date string" }).nullable().optional(),
+  break_start: flexibleDateTimeSchema.optional(),
+  break_end: flexibleDateTimeSchema.nullable().optional(),
 });
 
 export const attendanceSchema = z.object({
@@ -44,22 +49,23 @@ export const attendanceSchema = z.object({
   clock_in_out_times: z.array(clockInOutTimeSchema),
   break_start_end_times: z.array(breakTimeSchema),
   status: z.string(),
-  timestamp: z.string().datetime({ message: "Invalid timestamp ISO date string" }),
-  last_modified: z.string().datetime({ message: "Invalid last_modified ISO date string" }),
+  timestamp: flexibleDateTimeSchema,  // UPDATED: from .datetime()
+  last_modified: flexibleDateTimeSchema,  // UPDATED: from .datetime()
   total_hours: z.number(),
   overtime_hours: z.number(),
 });
 
 // ============================================================================
-// 3. DASHBOARD-SPECIFIC SCHEMAS
-// Schemas tailored for the main HR dashboard view.
+// 3. DASHBOARD-SPECIFIC SCHEMAS - UPDATED FIELD NAMES
 // ============================================================================
 
 export const hrDashboardStatsSchema = z.object({
   total_employees: z.number(),
-  present_today: z.number(),
-  absent_today: z.number(),
-  late_today: z.number(),
+  present_on_end_date: z.number(),
+  absent_on_end_date: z.number(),
+  late_on_end_date: z.number(),
+  total_hours_in_range: z.number(),
+  overtime_hours_in_range: z.number(),
 });
 
 export const recentAttendanceRecordSchema = z.object({
@@ -71,7 +77,7 @@ export const recentAttendanceRecordSchema = z.object({
   clock_in_time_display: z.string().nullable(),
   clock_out_time_display: z.string().nullable(),
   total_hours: z.number(),
-  timestamp: z.string().datetime({ message: "Invalid timestamp ISO date string" }),
+  timestamp: flexibleDateTimeSchema,  // UPDATED: from .datetime()
 });
 
 export const monthlyHoursDataSchema = z.object({
@@ -82,7 +88,6 @@ export const monthlyHoursDataSchema = z.object({
 
 // ============================================================================
 // 4. EMPLOYEE PAGE SCHEMAS
-// Schemas for employee list views or individual detail pages.
 // ============================================================================
 
 export const employeeMonthlySummarySchema = z.object({
@@ -111,7 +116,6 @@ export const employeeAttendanceDetailsSchema = z.object({
 
 // ============================================================================
 // 5. API RESPONSE & UTILITY SCHEMAS
-// Schemas defining the structure of API responses and utility types.
 // ============================================================================
 
 // API Response Schemas
@@ -139,8 +143,7 @@ export const apiErrorResponseSchema = z.object({
 });
 
 // ============================================================================
-// 6. EXPORTED TYPESCRIPT TYPES
-// TypeScript types inferred from the Zod schemas for use in the application.
+// 6. EXPORTED TYPESCRIPT TYPES - UPDATED
 // ============================================================================
 
 // Core Models
@@ -148,7 +151,7 @@ export type Branch = z.infer<typeof branchSchema>;
 export type Employee = z.infer<typeof employeeSchema>;
 export type Attendance = z.infer<typeof attendanceSchema>;
 
-// Dashboard-Specific Types
+// Dashboard-Specific Types - UPDATED FIELD NAMES
 export type HRDashboardStats = z.infer<typeof hrDashboardStatsSchema>;
 export type RecentAttendanceRecord = z.infer<typeof recentAttendanceRecordSchema>;
 export type MonthlyHoursData = z.infer<typeof monthlyHoursDataSchema>;
@@ -160,4 +163,3 @@ export type EmployeeAttendanceDetails = z.infer<typeof employeeAttendanceDetails
 // Utility Types
 export type AttendanceQueryParams = z.infer<typeof attendanceQueryParamsSchema>;
 export type ApiErrorResponse = z.infer<typeof apiErrorResponseSchema>;
-

@@ -1,10 +1,6 @@
 // app/attendance/EmployeeSchedule/types/EmployeeScheduleTypes.ts
 import { z } from 'zod';
 
-// =================================================================================
-// GENERIC HELPERS
-// =================================================================================
-
 function createPaginatedResponseSchema<T extends z.ZodTypeAny>(itemSchema: T) {
     return z.object({
         count: z.number(),
@@ -14,14 +10,6 @@ function createPaginatedResponseSchema<T extends z.ZodTypeAny>(itemSchema: T) {
     });
 }
 
-// =================================================================================
-// EMPLOYEE TYPES
-// Corresponds to the /attendance/employees endpoint
-// =================================================================================
-
-/**
- * Represents a single employee object as received from the EmployeeViewSet.
- */
 export interface Employee {
     last_name: string;
     first_name: string;
@@ -31,35 +19,19 @@ export interface Employee {
     branch_name: string;
 }
 
-/**
- * Zod schema for validating an Employee object from the API.
- * This is the schema your `getEmployeeById` action was looking for.
- */
-// FIX: Renamed from 'employeeApiSchema' to 'employeeSchema' for consistency
-// with the actions.ts file.
+
 export const employeeSchema = z.object({
     id: z.number(),
     email: z.string().email(),
     full_name: z.string(),
+    first_name: z.string(),
+    last_name: z.string(),
     branch_name: z.string(),
 });
 
-/**
- * Zod schema for validating a paginated response containing Employee objects.
- */
-// FIX: Updated this to use the renamed 'employeeSchema'
 export const paginatedEmployeeSchema = createPaginatedResponseSchema(employeeSchema);
 
-/**
- * Represents a paginated response for employees.
- */
 export type PaginatedEmployeeResponse = z.infer<typeof paginatedEmployeeSchema>;
-
-
-// =================================================================================
-// EMPLOYEE SCHEDULE TYPES
-// Corresponds to the employee-schedules endpoints
-// =================================================================================
 
 export const DAY_OF_WEEK_CHOICES = [
     { value: 0, label: "Monday" },
@@ -85,7 +57,6 @@ export const employeeScheduleApiSchema = z.object({
     end_time: z.string().regex(/^\d{2}:\d{2}:\d{2}$/, "Invalid time format. Use HH:MM:SS."),
     effective_start_date: z.string().nullable(),
     effective_end_date: z.string().nullable(),
-    // Updated to handle various datetime formats
     created_at: z.string(),
     updated_at: z.string(),
 });
@@ -137,10 +108,6 @@ export const updateEmployeeScheduleRequestSchema = createEmployeeScheduleRequest
     });
 
 export type UpdateEmployeeScheduleRequest = z.infer<typeof updateEmployeeScheduleRequestSchema>;
-
-// =================================================================================
-// GENERAL API TYPES
-// =================================================================================
 
 export interface EmployeeScheduleListFilter {
     employee?: number;

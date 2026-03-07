@@ -5,11 +5,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, AlertCircle, ArrowLeft, RefreshCw, PackageX, Layers, Calendar } from 'lucide-react';
+import { Loader2, AlertCircle, ArrowLeft, RefreshCw, PackageX, Layers, Calendar, Download } from 'lucide-react';
 import { format, subDays, isAfter, parseISO } from 'date-fns';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import Link from 'next/link';
 import { formatCurrency, formatDate } from '@/lib/utils/utils';
+import { toast } from 'sonner';
+
+// Import permission components
+import { useAuth } from '@/context/AuthContext';
+import { Can } from '@/components/Can';
 
 import { getDamagedProducts } from "@/app/(protected)/Accounts/reports/actions/actions";
 import { getAllWarehouses } from '@/app/(protected)/Settings/warehouse/actions/Warehouseactions';
@@ -19,16 +24,29 @@ import { ApiError, DamagedProductSummary } from '@/app/(protected)/Accounts/repo
 // ===================================================================
 // Damaged Products Summary Display Component
 // ===================================================================
-const DamagedProductsSummaryComponent = ({ report }: { report: DamagedProductSummary }) => (
+const DamagedProductsSummaryComponent = ({ report, onExport }: { 
+  report: DamagedProductSummary,
+  onExport?: () => void 
+}) => (
     <Card>
-        <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-                <PackageX className="h-5 w-5 text-destructive" />
-                Damaged Products Summary
-            </CardTitle>
-            <CardDescription>
-                Summary of inventory recorded as damaged between {report.start_date} and {report.end_date}.
-            </CardDescription>
+        <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+                <CardTitle className="flex items-center gap-2">
+                    <PackageX className="h-5 w-5 text-destructive" />
+                    Damaged Products Summary
+                </CardTitle>
+                <CardDescription>
+                    Summary of inventory recorded as damaged between {report.start_date} and {report.end_date}.
+                </CardDescription>
+            </div>
+            
+            {/* Export button with permission check */}
+            <Can perform="export_damagedproducts">
+                <Button variant="outline" size="sm" onClick={onExport}>
+                    <Download className="h-4 w-4 mr-2" />
+                    Export
+                </Button>
+            </Can>
         </CardHeader>
         <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -66,11 +84,16 @@ const DamagedProductsSummaryComponent = ({ report }: { report: DamagedProductSum
     </Card>
 );
 
-
 // ===================================================================
 // MAIN PAGE COMPONENT
 // ===================================================================
 export default function DamagedProductsPage() {
+    const { can, loading: authLoading } = useAuth();
+    
+    // Permission checks using Django codenames
+    const canViewReport = can('view_damagedproducts');
+    const canExportReport = can('export_damagedproducts');
+    
     // State for report data
     const [reportData, setReportData] = useState<DamagedProductSummary | null>(null);
 
@@ -85,6 +108,35 @@ export default function DamagedProductsPage() {
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [selectedWarehouse, setSelectedWarehouse] = useState<string>('all');
+
+    // Handle authentication loading state
+    if (authLoading) {
+        return (
+            <div className="container mx-auto py-6 space-y-6">
+                <div className="text-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+                    <p className="mt-2 text-foreground/80">Loading...</p>
+                </div>
+            </div>
+        );
+    }
+
+    // Handle access denied
+    if (!canViewReport) {
+        return (
+            <div className="flex flex-col items-center justify-center h-[60vh]">
+                <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+                <h1 className="text-xl font-bold">Access Denied</h1>
+                <p className="text-muted-foreground">You do not have permission to view Damaged Products reports.</p>
+                <Button variant="outline" className="mt-4" asChild>
+                    <Link href="/Accounts/reports">
+                        <ArrowLeft className="h-4 w-4 mr-2" />
+                        Back to Reports
+                    </Link>
+                </Button>
+            </div>
+        );
+    }
     
     // Fetch warehouses for the filter dropdown
     useEffect(() => {
@@ -144,12 +196,21 @@ export default function DamagedProductsPage() {
         }
     }, [startDate, endDate, selectedWarehouse]);
 
+    const handleExport = () => {
+        if (canExportReport && reportData) {
+            // Add your export logic here
+            toast.success('Exporting damaged products report...');
+            // You might want to call an API endpoint that returns CSV/Excel
+            // or generate a downloadable file client-side
+        }
+    };
+
     // Automatically generate the report on initial load
     useEffect(() => {
-        if (!isLoadingFilters) {
+        if (!isLoadingFilters && canViewReport) {
             handleGenerateReport();
         }
-    }, [handleGenerateReport, isLoadingFilters]);
+    }, [handleGenerateReport, isLoadingFilters, canViewReport]);
     
     if (isLoadingFilters) {
         return (
@@ -172,7 +233,7 @@ export default function DamagedProductsPage() {
                     </p>
                 </div>
                 <Button variant="outline" size="sm" asChild>
-                    <Link href="/Reports">
+                    <Link href="/Accounts/reports">
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Back to Reports
                     </Link>
@@ -256,7 +317,10 @@ export default function DamagedProductsPage() {
             )}
             
             {!isLoading && !error && reportData && (
-                <DamagedProductsSummaryComponent report={reportData} />
+                <DamagedProductsSummaryComponent 
+                    report={reportData} 
+                    onExport={canExportReport ? handleExport : undefined}
+                />
             )}
 
             {!isLoading && !error && !reportData && (

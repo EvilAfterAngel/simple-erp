@@ -1,4 +1,4 @@
-// app/reports/actions/actions.ts - UPDATED
+// app/reports/actions/actions.ts
 'use server';
 
 import { API_BASE_URL } from '@/config/defaults';
@@ -449,19 +449,31 @@ export const getBranchPerformance = async (params: {
 // === DASHBOARD SPECIFIC ACTION (UPDATED) =========================
 // =================================================================
 
+// Helper to wrap individual report calls so one failure doesn't stop the whole Dashboard
+async function safeReportFetch<T>(reportName: string, promise: Promise<T | T.ApiError>): Promise<T | any> {
+  try {
+    const result = await promise;
+    if (result && typeof result === 'object' && 'error' in result) {
+      console.error(`❌ Report [${reportName}] failed on backend:`, (result as T.ApiError).error);
+      return null; // Return null so the rest of the dashboard lives
+    }
+    return result;
+  } catch (error) {
+    console.error(`🔥 Report [${reportName}] crashed completely:`, error);
+    return null;
+  }
+}
+
 export async function getDashboardSummary(date?: string): Promise<T.DashboardSummary | T.ApiError> {
   try {
     const DASHBOARD_EMPLOYEE_ID = 1; 
     const today = new Date();
     const targetDate = date || today.toISOString().split('T')[0];
-    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1)
-      .toISOString().split('T')[0];
-    const firstDayPrevMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1)
-      .toISOString().split('T')[0];
-    const sameDayPrevMonth = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate())
-      .toISOString().split('T')[0];
+    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0];
+    const firstDayPrevMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1).toISOString().split('T')[0];
+    const sameDayPrevMonth = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate()).toISOString().split('T')[0];
     
-    // Fetch all reports in parallel
+    // We fetch everything, but we don't let a single failure kill the promise
     const [
       salesSummary,
       inventoryValuation,
@@ -478,55 +490,31 @@ export async function getDashboardSummary(date?: string): Promise<T.DashboardSum
       lowStockCountResult,
       projectDetailsResult
     ] = await Promise.all([
-      getSalesSummary({ start_date: targetDate, end_date: targetDate }),
-      getInventoryValuation(),
-      getProductPerformance({ start_date: targetDate, end_date: targetDate }),
-      getCashFlowSummary({ start_date: targetDate, end_date: targetDate }),
-      getBudgetRequisitions({ status: 'PENDING' }),
-      getAccountsReceivableSummary(),
-      getAccountsPayableSummary(),
-      getPayrollSummary(1),
-      getAttendanceSummary({ start_date: targetDate, end_date: targetDate }),
-      getSalesSummary({ start_date: firstDayOfMonth, end_date: targetDate }),
-      getSalesSummary({ start_date: firstDayPrevMonth, end_date: sameDayPrevMonth }),
-      getEmployeeTaxSummary(DASHBOARD_EMPLOYEE_ID), 
-      getLowStockCount(),
-      getProjectDetails()
+      safeReportFetch('salesSummary', getSalesSummary({ start_date: targetDate, end_date: targetDate })),
+      safeReportFetch('inventoryValuation', getInventoryValuation()),
+      safeReportFetch('productPerformance', getProductPerformance({ start_date: targetDate, end_date: targetDate })),
+      safeReportFetch('cashFlow', getCashFlowSummary({ start_date: targetDate, end_date: targetDate })),
+      safeReportFetch('budgetRequisitions', getBudgetRequisitions({ status: 'PENDING' })),
+      safeReportFetch('accountsReceivable', getAccountsReceivableSummary()),
+      safeReportFetch('accountsPayable', getAccountsPayableSummary()),
+      safeReportFetch('payroll', getPayrollSummary(1)),
+      safeReportFetch('attendance', getAttendanceSummary({ start_date: targetDate, end_date: targetDate })),
+      safeReportFetch('mtdSales', getSalesSummary({ start_date: firstDayOfMonth, end_date: targetDate })),
+      safeReportFetch('prevMtdSales', getSalesSummary({ start_date: firstDayPrevMonth, end_date: sameDayPrevMonth })),
+      safeReportFetch('employeeTax', getEmployeeTaxSummary(DASHBOARD_EMPLOYEE_ID)), 
+      safeReportFetch('lowStock', getLowStockCount()),
+      safeReportFetch('projectDetails', getProjectDetails())
     ]);
 
-    // Type guard for API errors
-    const isApiError = (result: any): result is T.ApiError => {
-      return result && typeof result === 'object' && 'error' in result;
-    };
+    // Fallback values so the UI doesn't break when a report returns null
+    const validSalesSummary = salesSummary || { total_sales: 0, net_sales: 0, gross_profit: 0 };
+    const validMtdSales = mtdSalesResult || { net_sales: 0, gross_profit: 0 };
+    const validPrevMtdSales = prevMtdSalesResult || { net_sales: 0 };
+    const validAR = accountsReceivable || { net_accounts_receivable: 0 };
+    const validAP = accountsPayable || { net_accounts_payable: 0 };
+    const validAttendance = attendanceResult || { absent_days: 0 };
 
-    const criticalResults = [salesSummary, inventoryValuation, productPerformance, cashFlow, 
-                    budgetRequisitions, accountsReceivable, accountsPayable, 
-                    mtdSalesResult, prevMtdSalesResult, attendanceResult, employeeTaxResult, projectDetailsResult];
-    
-    for (const result of criticalResults) {
-      if (isApiError(result)) return result;
-    }
-
-    // Type cast safely (now we know they're not errors)
-    const validSalesSummary = salesSummary as T.SalesSummaryReport;
-    const validMtdSales = mtdSalesResult as T.SalesSummaryReport;
-    const validPrevMtdSales = prevMtdSalesResult as T.SalesSummaryReport;
-    const validAR = accountsReceivable as T.AccountsReceivableSummary;
-    const validAP = accountsPayable as T.AccountsPayableSummary;
-    const validAttendance = attendanceResult as T.AttendanceSummaryReport;
-    const validEmployeeTax = employeeTaxResult as T.MonthlyTaxableIncome;
-    const lowStockCount = isApiError(lowStockCountResult) ? 0 : lowStockCountResult.low_stock_item_count;
-    const validProductPerformance = productPerformance as T.ProductPerformanceReport;
-    const validCashFlow = cashFlow as T.CashFlowReport;
-    const validInventoryValuation = inventoryValuation as T.InventoryValuationReport;
-    const validProjectDetails = projectDetailsResult as T.ProjectDetailsReport[];
-    
-    // Handle optional payroll (can fail if no data)
-    const validPayrollSummary = isApiError(latestPayrollResult) 
-      ? null 
-      : latestPayrollResult as T.PayrollSummaryReport;
-
-    // Calculate MTD comparison
+    // Calculate MTD comparison safely
     const previousMTDSales = validPrevMtdSales.net_sales || 0;
     const currentMTDSales = validMtdSales.net_sales || 0;
     const growth = previousMTDSales > 0 
@@ -535,34 +523,31 @@ export async function getDashboardSummary(date?: string): Promise<T.DashboardSum
 
     return {
       salesSummary: validSalesSummary,
-      inventoryValuation: validInventoryValuation,
-      productPerformance: validProductPerformance,
-      cashFlow: validCashFlow,
-      
+      inventoryValuation: inventoryValuation || { total_value: 0, item_count: 0 },
+      productPerformance: productPerformance || { top_selling_products: [] },
+      cashFlow: cashFlow || { net_cash_flow: 0 },
       accountsReceivable: validAR,
       accountsPayable: validAP,
-      
       pendingRequisitions: Array.isArray(budgetRequisitions) ? budgetRequisitions.length : 0,
-      lowStockItems: lowStockCount,
-      
+      lowStockItems: lowStockCountResult?.low_stock_item_count || 0,
       mtdComparison: {
         currentMTD: currentMTDSales,
         previousMTD: previousMTDSales,
         growth
       },
-      
-      netAccountsReceivable: validAR.net_accounts_receivable,
-      netAccountsPayable: validAP.net_accounts_payable,
-      latestPayrollSummary: validPayrollSummary,
-      absentEmployeesToday: validAttendance.absent_days,
-      mtdGrossProfit: validMtdSales.gross_profit,
-      latestEmployeeTax: validEmployeeTax, 
-      projectDetails: validProjectDetails
+      netAccountsReceivable: validAR.net_accounts_receivable || 0,
+      netAccountsPayable: validAP.net_accounts_payable || 0,
+      latestPayrollSummary: latestPayrollResult || null,
+      absentEmployeesToday: validAttendance.absent_days || 0,
+      mtdGrossProfit: validMtdSales.gross_profit || 0,
+      latestEmployeeTax: employeeTaxResult || {}, 
+      projectDetails: Array.isArray(projectDetailsResult) ? projectDetailsResult : []
     };
   } catch (error) {
+    console.error("Critical Dashboard Logic Failure:", error);
     return { 
-      error: 'Failed to load dashboard data', 
-      details: error instanceof Error ? error.message : 'Unknown error' 
+      error: 'Dashboard calculation error', 
+      details: error instanceof Error ? error.message : 'Unknown' 
     } as T.ApiError;
   }
 }
@@ -779,3 +764,26 @@ export const revalidateReports = async () => {
   revalidatePath('/accounts/reports/dashboard');
   revalidatePath('/dashboard');
 };
+
+export async function getAllProjectsForReport(): Promise<{id: number; name: string}[] | T.ApiError> {
+  try {
+    // Call the existing endpoint from your 'projects' app
+    const response = await apiFetch('projects/projects/'); 
+    const data = await response.json();
+    
+    // The API returns a paginated response, e.g., { count: 5, next: null, results: [...] }
+    // We only want the 'results' array.
+    const projects: T.ProjectDetailsReport[] = data.results || [];
+    
+    // The dropdown only needs the ID and name, so we map the data to a simpler format.
+    return projects.map(p => ({ id: p.id, name: p.name }));
+    
+  } catch (error) {
+    console.error('Error fetching all projects for report:', error);
+    // Return the standard ApiError object on failure
+    return { 
+      error: 'Failed to fetch project list.',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    } as T.ApiError;
+  }
+}

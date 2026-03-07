@@ -1,4 +1,4 @@
-// app/HR-Department/Attendance-Summary/[id]/page.tsx
+// app/HR/Attendance-Summary/[id]/page.tsx
 
 import { getEmployeeAttendanceLog } from '../actions/employee-summariesActions';
 import { AttendanceLogClient } from './AttendanceLogClient';
@@ -25,7 +25,7 @@ export default async function EmployeeAttendanceDetailPage({ params, searchParam
          <Breadcrumb className="mb-4">
             <BreadcrumbList>
                 <BreadcrumbItem>
-                    <BreadcrumbLink href="/HR-Department/Attendance-Summary">Employee Summaries</BreadcrumbLink>
+                    <BreadcrumbLink href="/HR/Attendance-Summary">Employee Summaries</BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>

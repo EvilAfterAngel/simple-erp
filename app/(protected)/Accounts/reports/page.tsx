@@ -352,7 +352,7 @@ export default async function Page() {
             <ul className="divide-y divide-gray-200">
               {data.projectDetails.filter(p => p.status === 'IN_PROGRESS').slice(0, 3).map(project => (
                 <li key={project.id} className="py-2">
-                  <Link href={`/projects/${project.id}`} className="text-blue-600 hover:underline text-sm">
+                  <Link href={`/project-management/${project.id}`} className="text-blue-600 hover:underline text-sm">
                     {project.name}
                   </Link>
                 </li>

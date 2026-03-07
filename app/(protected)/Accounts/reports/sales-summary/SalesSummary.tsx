@@ -19,6 +19,7 @@ import { getAllBranches } from '@/app/(protected)/Settings/branch/actions/Branch
 import type { Branch } from '@/app/(protected)/Settings/branch/types/branchtypes';
 import { ProductPerformanceReport, SalesSummaryReport, ApiError } from '@/app/(protected)/Accounts/reports/types/Types';
 import Link from 'next/link';
+import { useAuth } from '@/context/AuthContext';
 
 // ===================================================================
 // Sales Summary Component
@@ -122,9 +123,20 @@ const ProductPerformance = ({ report }: { report: ProductPerformanceReport }) =>
 // MAIN PAGE COMPONENT
 // ===================================================================
 export default function SaleReportsPage() {
-    // State for report data
+    const { can, loading: authLoading } = useAuth();
     const [summaryReport, setSummaryReport] = useState<SalesSummaryReport | null>(null);
     const [productReport, setProductReport] = useState<ProductPerformanceReport | null>(null);
+    const canViewReport = can('view_salereport'); 
+    if (authLoading) return <Loader2 className="animate-spin" />;
+    if (!canViewReport) {
+        return (
+            <div className="flex flex-col items-center justify-center h-[60vh]">
+                <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+                <h1 className="text-xl font-bold">Access Denied</h1>
+                <p>You do not have permission to view Sales Reports.</p>
+            </div>
+        );
+    }
     
     // State for UI and filters
     const [branches, setBranches] = useState<Branch[]>([]);
@@ -235,7 +247,7 @@ export default function SaleReportsPage() {
             {/* START: Go Back Button */}
             <div className="flex items-center justify-between">
                 <Button variant="outline" size="sm" asChild className="mb-4">
-                    <Link href="/Reports"> {/* Target route: /Report/dashboard */}
+                    <Link href="/Accounts/reports"> {/* Target route: /Report/dashboard */}
                         <span className="flex items-center">
                             <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
                         </span>

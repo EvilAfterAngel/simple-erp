@@ -578,7 +578,7 @@ export default function SupplierLedgerPage() {
       {/* Go Back Button */}
       <div className="flex items-center justify-between">
         <Button variant="outline" size="sm" asChild className="mb-4">
-          <Link href="/Reports">
+          <Link href="/Accounts/reports">
             <span className="flex items-center">
               <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
             </span>

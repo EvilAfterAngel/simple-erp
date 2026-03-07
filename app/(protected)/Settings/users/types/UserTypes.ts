@@ -12,20 +12,48 @@ export interface PaginatedResponse<T> {
 export const userBranchSchema = z.object({
     id: z.number(),
     name: z.string(),
+    address: z.string(),
+    phone_number: z.string().nullable(),
+    warehouse: z.number(),
+    warehouse_name: z.string(),
+    is_active: z.boolean(),
+    created_by: z.number().nullable(),
+    created_by_email: z.string().nullable(),
+    branch_created_at: z.string(),
+    branch_updated_at: z.string(),
 });
 export type UserBranch = z.infer<typeof userBranchSchema>;
 
 export const userDepartmentSchema = z.object({
     id: z.number(),
     department_name: z.string(),
+    created_by: z.number().nullable(),
+    department_created_at: z.string(),
+    department_updated_at: z.string(),
+    created_by_email: z.string().nullable(),
+    is_active: z.boolean(),
+    is_core_department: z.boolean(),
+    warnings: z.string(),
 });
 export type UserDepartment = z.infer<typeof userDepartmentSchema>;
+
+export const groupPermissionSchema = z.object({
+    id: z.number(),
+    name: z.string(),
+    codename: z.string(),
+});
 
 export const groupSchema = z.object({
     id: z.number(),
     name: z.string(),
+    permissions: z.array(groupPermissionSchema),
 });
 export interface Group extends z.infer<typeof groupSchema> {}
+
+export const userProfileSchema = z.object({
+    image: z.string().nullable().optional(),
+});
+export type UserProfile = z.infer<typeof userProfileSchema>;
 
 export const userApiSchema = z.object({
     id: z.number(),
@@ -34,8 +62,18 @@ export const userApiSchema = z.object({
     last_name: z.string(),
     emp_id: z.string(),
     full_name: z.string().optional(),
+    basic_salary: z.coerce.number(), // Use z.coerce.number() if it might be a string "0.00"
+    is_active: z.boolean(),
+    is_staff: z.boolean(),
+    is_superuser: z.boolean(),
+    created_at: z.string(),
+    updated_at: z.string(),
+    uid: z.string().uuid().optional(),
+    last_login: z.coerce.date().nullable().optional(),
+
     branch: z.union([userBranchSchema, z.number()]).nullable(),
     department: z.union([userDepartmentSchema, z.number()]).nullable(),
+
     date_of_birth: z.string().nullable(),
     gender: z.string().nullable(),
     phone_number: z.string().nullable(),
@@ -52,15 +90,8 @@ export const userApiSchema = z.object({
     national_id_number: z.string().nullable(),
     father_name: z.string().nullable(),
     mother_name: z.string().nullable(),
-    basic_salary: z.coerce.number(),
-    is_active: z.boolean(),
-    is_staff: z.boolean(),
-    is_superuser: z.boolean(),
-    groups: z.array(z.union([groupSchema, z.number()])),
-    last_login: z.string().nullable().optional(),
-    
-    created_at: z.string(),
-    updated_at: z.string(),
+    groups: z.union([z.array(groupSchema), z.array(z.number())]),
+    profile: userProfileSchema.optional().nullable(),
 });
 
 export type User = z.infer<typeof userApiSchema>;
@@ -144,5 +175,14 @@ export const extractDepartmentId = (department: User['department']): number | un
 };
 
 export const extractGroupIds = (groups: User['groups']): number[] => {
-  return groups.map(group => typeof group === 'number' ? group : group.id);
+  if (!groups || groups.length === 0) return [];
+  
+  // Handle both array of numbers and array of objects
+  return groups.map(group => {
+    if (typeof group === 'number') {
+      return group;
+    } else {
+      return group.id; // group is an object with id property
+    }
+  });
 };

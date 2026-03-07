@@ -1,308 +1,167 @@
-// app/transactions/bank-accounts/actions/bankaccountActions.ts
 'use server';
 
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import { Bank, BankAccount , PaginatedResponse, MFSAccount, CashAccount, PettyCashAccount, PaymentType, CentralCash, Transaction } from '../types/bankaccountTypes';
-import { bankSchema,bankAccountSchema,bankAccountCreateSchema,bankAccountUpdateSchema,mfsAccountSchema,cashAccountSchema,paymentTypeSchema, centralCashSchema, centralCashUpdateSchema, bankAdjustmentSchema} from './schemas';
-import type { BankPayload,BankAccountPayload,BankAccountCreatePayload,BankAccountUpdatePayload,MFSAccountPayload,CashAccountPayload,PettyCashAccountPayload,PaymentTypePayload, BankAdjustmentPayload, CentralCashPayload, CentralCashUpdatePayload} from './schemas';
+import { 
+    Bank, BankAccount, PaginatedResponse, MFSAccount, CashAccount, 
+    PettyCashAccount, PaymentType, CentralCash, Transaction 
+} from '../types/bankaccountTypes';
+import { 
+    bankAccountCreateSchema, bankAccountUpdateSchema, 
+    mfsAccountSchema, paymentTypeSchema, centralCashSchema, 
+    centralCashUpdateSchema, bankAdjustmentSchema 
+} from './schemas';
+import type { 
+    BankAccountPayload, BankAccountCreatePayload, BankAccountUpdatePayload, 
+    MFSAccountPayload, PaymentTypePayload, 
+    BankAdjustmentPayload, CentralCashPayload, CentralCashUpdatePayload 
+} from './schemas';
 
-const ensureTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
+/**
+ * CORE UTILS
+ */
+const formatUrl = (endpoint: string) => {
+    const clean = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
+    return `${API_BASE_URL}${clean}${clean.endsWith('/') ? '' : '/'}`;
+};
 
 async function handleApiError(response: Response): Promise<never> {
-    let errorMessage = `API Error: ${response.status} ${response.statusText}`;
+    let errorMessage = `Error: ${response.status}`;
     try {
         const errorData = await response.json();
-        if (response.status === 400 && typeof errorData === 'object' && errorData !== null) {
+        if (typeof errorData === 'object' && errorData !== null) {
             errorMessage = Object.entries(errorData)
-                .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`)
-                .join('; ');
+                .map(([key, val]) => `${key}: ${Array.isArray(val) ? val.join(', ') : val}`)
+                .join(' | ');
         } else {
-            errorMessage = errorData?.detail || JSON.stringify(errorData);
+            errorMessage = errorData?.detail || response.statusText;
         }
-    } catch (e) {}
-    console.error("API Error details:", errorMessage);
+    } catch {
+        errorMessage = response.statusText;
+    }
     throw new Error(errorMessage);
 }
 
 async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
     const accessToken = await getValidAccessToken();
-    if (!accessToken) throw new Error("Authentication failed: No access token.");
+    if (!accessToken) throw new Error("Session expired. Please log in again.");
 
-    const headers = new Headers(options.headers || {});
+    const headers = new Headers(options.headers);
     headers.set('Authorization', `Bearer ${accessToken}`);
-
     if (!(options.body instanceof FormData)) {
         headers.set('Content-Type', 'application/json');
     }
-    const cleanEndpoint = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
-    const url = `${API_BASE_URL}${cleanEndpoint}`;
 
-    const response = await fetch(url, {
+    const response = await fetch(formatUrl(endpoint), {
         ...options,
         headers,
         cache: 'no-store',
     });
 
     if (!response.ok) await handleApiError(response);
-    if (response.status === 204) return response;
     return response;
 }
 
-async function fetchPaginatedData<T>(endpoint: string, params?: URLSearchParams): Promise<PaginatedResponse<T>> {
-    const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
-    return response.json();
+/**
+ * GENERIC CRUD HELPERS (INTERNAL)
+ */
+async function fetchPaginated<T>(endpoint: string, params?: URLSearchParams): Promise<PaginatedResponse<T>> {
+    const url = params ? `${endpoint}?${params.toString()}` : endpoint;
+    const res = await apiFetch(url);
+    return await res.json();
 }
 
-async function fetchAllData<T>(endpoint:string, params?: URLSearchParams): Promise<T[]> {
-    const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
-    const data = await response.json();
-    if (data && 'results' in data) return data.results as T[];
-    return data as T[];
+async function fetchAll<T>(endpoint: string): Promise<T[]> {
+    const res = await apiFetch(endpoint);
+    const data = await res.json();
+    return data.results || data;
 }
 
-async function fetchItemById<T>(endpoint: string, id: number): Promise<T> {
-    const formattedEndpoint = ensureTrailingSlash(endpoint);
-    const response = await apiFetch(`${formattedEndpoint}${id}/`);
-    return response.json();
-}
-
-async function createItem<Payload, Response>(endpoint: string, data: Payload, schema: z.ZodType<Payload>, path: string): Promise<Response> {
-    const validatedData = schema.parse(data);
-    const response = await apiFetch(endpoint, { method: 'POST', body: JSON.stringify(validatedData) });
+async function createItem<P, R>(endpoint: string, data: P, schema: z.ZodType<P>, path: string): Promise<R> {
+    const validated = schema.parse(data);
+    const res = await apiFetch(endpoint, { method: 'POST', body: JSON.stringify(validated) });
     revalidatePath(path);
-    return response.json();
+    return await res.json();
 }
 
-async function updateItem<Payload, Response>(endpoint: string, id: number, data: Payload, schema: z.ZodType<Payload>, path: string): Promise<Response> {
-    const validatedData = schema.parse(data);
-    const formattedEndpoint = ensureTrailingSlash(endpoint);
-    const response = await apiFetch(`${formattedEndpoint}${id}/`, { method: 'PATCH', body: JSON.stringify(validatedData) });
+async function updateItem<P, R>(endpoint: string, id: number, data: P, schema: z.ZodType<P>, path: string): Promise<R> {
+    const validated = schema.parse(data);
+    const res = await apiFetch(`${endpoint}${id}/`, { method: 'PATCH', body: JSON.stringify(validated) });
     revalidatePath(path);
-    revalidatePath(`${path}/${id}`);
-    return response.json();
+    return await res.json();
 }
 
 async function deleteItem(endpoint: string, id: number, path: string): Promise<void> {
-    const formattedEndpoint = ensureTrailingSlash(endpoint);
-    await apiFetch(`${formattedEndpoint}${id}/`, { method: 'DELETE' });
+    await apiFetch(`${endpoint}${id}/`, { method: 'DELETE' });
     revalidatePath(path);
 }
 
-const BANK_ENDPOINT = 'transactions/banks/';
-const BANK_REVALIDATION_PATH = '/transactions/banks';
-
-// Bank
-export const getBanks = async (params?: URLSearchParams): Promise<PaginatedResponse<Bank>> => {
-    return fetchPaginatedData<Bank>(BANK_ENDPOINT, params);
+/**
+ * EXPORTED ACTIONS
+ */
+const ENDPOINTS = {
+    BANKS: 'transactions/banks/',
+    BANK_ACCOUNTS: 'transactions/bank-accounts/',
+    MFS: 'transactions/mfs-accounts/',
+    CASH: 'transactions/cash-accounts/',
+    PETTY_CASH: 'transactions/petty-cash-accounts/',
+    PAYMENT_TYPES: 'transactions/payment-types/',
+    CENTRAL_CASH: 'transactions/central-cash/',
+    ADJUSTMENT: 'transactions/bank-adjustments/'
 };
 
-export const getAllBanks = async (): Promise<Bank[]> => {
-    return fetchAllData<Bank>(BANK_ENDPOINT);
-}
+// --- Banks ---
+export const getBanks = async (p?: URLSearchParams) => await fetchPaginated<Bank>(ENDPOINTS.BANKS, p);
+export const getAllBanks = async () => await fetchAll<Bank>(ENDPOINTS.BANKS);
+export const createBank = async (data: { name: string }) => 
+    await createItem(ENDPOINTS.BANKS, data, z.object({ name: z.string().min(1) }), '/transactions/banks');
+export const updateBank = async (id: number, data: { name: string }) => 
+    await updateItem(ENDPOINTS.BANKS, id, data, z.object({ name: z.string().min(1) }), '/transactions/banks');
+export const deleteBank = async (id: number) => await deleteItem(ENDPOINTS.BANKS, id, '/transactions/banks');
 
-export const getBank = async (id: number): Promise<Bank> => fetchItemById<Bank>(BANK_ENDPOINT, id);
+// --- Bank Accounts ---
+export const getBankAccounts = async (p?: URLSearchParams) => await fetchPaginated<BankAccount>(ENDPOINTS.BANK_ACCOUNTS, p);
+export const createBankAccount = async (data: BankAccountCreatePayload) => 
+    await createItem(ENDPOINTS.BANK_ACCOUNTS, data, bankAccountCreateSchema, '/transactions/bank-accounts');
+export const updateBankAccount = async (id: number, data: BankAccountUpdatePayload) => 
+    await updateItem(ENDPOINTS.BANK_ACCOUNTS, id, data, bankAccountUpdateSchema, '/transactions/bank-accounts');
+export const deleteBankAccount = async (id: number) => await deleteItem(ENDPOINTS.BANK_ACCOUNTS, id, '/transactions/bank-accounts');
 
-export const createBank = async (data: { name: string }): Promise<Bank> => {
-    const schema = z.object({ name: z.string().min(1) });
-    return createItem<{ name: string }, Bank>(BANK_ENDPOINT, data, schema, BANK_REVALIDATION_PATH);
-};
+// --- MFS Accounts ---
+export const getMFSAccounts = async (p?: URLSearchParams) => await fetchPaginated<MFSAccount>(ENDPOINTS.MFS, p);
+export const createMFSAccount = async (data: MFSAccountPayload) => 
+    await createItem(ENDPOINTS.MFS, data, mfsAccountSchema, '/transactions/mfs-accounts');
+export const updateMFSAccount = async (id: number, data: Partial<MFSAccountPayload>) => 
+    await updateItem(ENDPOINTS.MFS, id, data, mfsAccountSchema.partial(), '/transactions/mfs-accounts');
+export const deleteMFSAccount = async (id: number) => await deleteItem(ENDPOINTS.MFS, id, '/transactions/mfs-accounts');
 
-export const updateBank = async (id: number, data: { name: string }): Promise<Bank> => {
-    const schema = z.object({ name: z.string().min(1, "Bank name is required") });
-    return updateItem<{ name: string }, Bank>(BANK_ENDPOINT, id, data, schema, BANK_REVALIDATION_PATH);
-};
+// --- Cash & Petty Cash ---
+export const getCashAccounts = async (p?: URLSearchParams) => await fetchPaginated<CashAccount>(ENDPOINTS.CASH, p);
+export const getPettyCashAccounts = async (p?: URLSearchParams) => await fetchPaginated<PettyCashAccount>(ENDPOINTS.PETTY_CASH, p);
 
-export const deleteBank = async (id: number): Promise<void> => deleteItem(BANK_ENDPOINT, id, BANK_REVALIDATION_PATH);
+// --- Payment Types ---
+export const getPaymentTypes = async (p?: URLSearchParams) => await fetchPaginated<PaymentType>(ENDPOINTS.PAYMENT_TYPES, p);
+export const getAllPaymentTypes = async () => await fetchAll<PaymentType>(ENDPOINTS.PAYMENT_TYPES);
+export const createPaymentType = async (data: PaymentTypePayload) => 
+    await createItem(ENDPOINTS.PAYMENT_TYPES, data, paymentTypeSchema, '/transactions/payment-types');
+export const updatePaymentType = async (id: number, data: Partial<PaymentTypePayload>) => 
+    await updateItem(ENDPOINTS.PAYMENT_TYPES, id, data, paymentTypeSchema.partial(), '/transactions/payment-types');
+export const deletePaymentType = async (id: number) => await deleteItem(ENDPOINTS.PAYMENT_TYPES, id, '/transactions/payment-types');
 
-// BankAccount
-export const getBankAccounts = async (p?: URLSearchParams): Promise<PaginatedResponse<BankAccount>> => fetchPaginatedData<BankAccount>('transactions/bank-accounts/', p);
-export const getBankAccountsForBank = async (bankId: number): Promise<BankAccount[]> => {
-    const response = await apiFetch(`transactions/bank-accounts/?bank=${bankId}`);
-    return response.json();
-};
-export const getAllBankAccounts = async (): Promise<BankAccountPayload[]> => {
-    const response = await apiFetch('transactions/bank-accounts/');
-    const data = await response.json();
-    if (data && typeof data === 'object' && 'results' in data) {
-        const PaginatedSchema = z.object({ results: z.array(bankAccountSchema) });
-        return PaginatedSchema.parse(data).results;
-    }
-    const DirectArraySchema = z.array(bankAccountSchema);
-    return DirectArraySchema.parse(data);
-};
-export const getBankAccount = async (id: number): Promise<BankAccountPayload> => fetchItemById<BankAccountPayload>('transactions/bank-accounts/', id);
-export const createBankAccount = async (data: BankAccountCreatePayload): Promise<BankAccountPayload> => {
-    return createItem<BankAccountCreatePayload, BankAccountPayload>(
-        'transactions/bank-accounts/',
-        data,
-        bankAccountCreateSchema,
-        '/transactions/bank-accounts'
-    );
-};
-export const updateBankAccount = async (id: number, data: BankAccountUpdatePayload): Promise<BankAccountPayload> => {
-    return updateItem<BankAccountUpdatePayload, BankAccountPayload>(
-        'transactions/bank-accounts/',
-        id,
-        data,
-        bankAccountUpdateSchema,
-        '/transactions/bank-accounts'
-    );
-};
-export const deleteBankAccount = async (id: number): Promise<void> => deleteItem('transactions/bank-accounts/', id, '/transactions/bank-accounts');
+// --- Central Cash ---
+export const getCentralCashes = async (p?: URLSearchParams) => await fetchPaginated<CentralCash>(ENDPOINTS.CENTRAL_CASH, p);
+export const createCentralCash = async (data: CentralCashPayload) => 
+    await createItem(ENDPOINTS.CENTRAL_CASH, data, centralCashSchema, '/transactions/central-cash');
+export const updateCentralCash = async (id: number, data: CentralCashUpdatePayload) => 
+    await updateItem(ENDPOINTS.CENTRAL_CASH, id, data, centralCashUpdateSchema, '/transactions/central-cash');
+export const deleteCentralCash = async (id: number) => await deleteItem(ENDPOINTS.CENTRAL_CASH, id, '/transactions/central-cash');
 
-// MFSAccount
-export const getMFSAccounts = async (p?: URLSearchParams): Promise<PaginatedResponse<MFSAccount>> => fetchPaginatedData<MFSAccount>('transactions/mfs-accounts/', p);
-export const getAllMFSAccounts = async (p?: URLSearchParams): Promise<MFSAccount[]> => fetchAllData<MFSAccount>('transactions/mfs-accounts/', p);
-export const getMFSAccount = async (id: number): Promise<MFSAccount> => fetchItemById<MFSAccount>('transactions/mfs-accounts/', id);
-export const createMFSAccount = async (data: MFSAccountPayload): Promise<MFSAccount> => createItem<MFSAccountPayload, MFSAccount>('transactions/mfs-accounts/', data, mfsAccountSchema, '/transactions/mfs-accounts');
-export const updateMFSAccount = async (id: number, data: Partial<MFSAccount>): Promise<MFSAccount> => {
-  try {
-    const schema = z.object({
-      provider_name: z.string().min(1).optional(),
-      account_number: z.string().min(1).optional(),
-      balance: z.number().optional(),
-    });
-    const validatedData = schema.partial().parse(data);
-    const response = await apiFetch(`transactions/mfs-accounts/${id}/`, {
-      method: 'PATCH',
-      body: JSON.stringify(validatedData),
-    });
-
-    if (!response.ok) {
-      let errorMessage = `HTTP error! status: ${response.status}`;
-      try {
-        const errorBody = await response.json();
-        errorMessage += `, details: ${JSON.stringify(errorBody)}`;
-      } catch (jsonError) {
-      }
-      throw new Error(errorMessage);
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error("Error updating MFS Account:", error);
-    throw error;
-  }
-};
-export const deleteMFSAccount = async (id: number): Promise<void> => deleteItem('transactions/mfs-accounts/', id, '/transactions/mfs-accounts');
-
-// CashAccount
-export const getCashAccounts = async (p?: URLSearchParams): Promise<PaginatedResponse<CashAccount>> => fetchPaginatedData<CashAccount>('transactions/cash-accounts/', p);
-
-export const getAllCashAccounts = async (): Promise<{ count: number; next: string | null; previous: string | null; results: CashAccountPayload[] }> => {
-  try {
-    const response = await apiFetch('transactions/cash-accounts/');
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    const data = await response.json();
-    const schema = z.object({
-      count: z.number(),
-      next: z.string().nullable(),
-      previous: z.string().nullable(),
-      results: z.array(cashAccountSchema),
-    });
-    const validatedData = schema.parse(data);
-
-    return validatedData;
-
-  } catch (error) {
-    console.error("Error fetching cash accounts:", error);
-    throw error;
-  }
-};
-
-export const getCashAccount = async (id: number): Promise<CashAccount> => fetchItemById<CashAccount>('transactions/cash-accounts/', id);
-
-
-// PettyCashAccount
-export const getPettyCashAccounts = async (p?: URLSearchParams): Promise<PaginatedResponse<PettyCashAccount>> => fetchPaginatedData<PettyCashAccount>('transactions/petty-cash-accounts/', p);
-export const getAllPettyCashAccounts = async (p?: URLSearchParams): Promise<PettyCashAccount[]> => fetchAllData<PettyCashAccount>('transactions/petty-cash-accounts/', p);
-export const getPettyCashAccount = async (id: number): Promise<PettyCashAccount> => fetchItemById<PettyCashAccount>('transactions/petty-cash-accounts/', id);
-
-
-// PaymentType
-export const getPaymentTypes = async (p?: URLSearchParams): Promise<PaginatedResponse<PaymentType>> => fetchPaginatedData<PaymentType>('transactions/payment-types/', p);
-export const getAllPaymentTypes = async (p?: URLSearchParams): Promise<PaymentType[]> => fetchAllData<PaymentType>('transactions/payment-types/', p);
-export const getPaymentType = async (id: number): Promise<PaymentType> => fetchItemById<PaymentType>('transactions/payment-types/', id);
-export const createPaymentType = async (data: PaymentTypePayload): Promise<PaymentType> => createItem<PaymentTypePayload, PaymentType>('transactions/payment-types/', data, paymentTypeSchema, '/transactions/payment-types')
-export const updatePaymentType = async (id: number, data: Partial<PaymentType>): Promise<PaymentType> => {
-  try {
-    const schema = z.object({
-      name: z.string().min(1).optional(),
-    });
-    const validatedData = schema.partial().parse(data);
-    const response = await apiFetch(`transactions/payment-types/${id}/`, {
-      method: 'PATCH',
-      body: JSON.stringify(validatedData),
-    });
-
-    if (!response.ok) {
-      let errorMessage = `HTTP error! status: ${response.status}`;
-      try {
-        const errorBody = await response.json();
-        errorMessage += `, details: ${JSON.stringify(errorBody)}`;
-      } catch (jsonError) {
-      }
-      throw new Error(errorMessage);
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error("Error updating Payment Type:", error);
-    throw error;
-  }
-};
-export const deletePaymentType = async (id: number): Promise<void> => deleteItem('transactions/payment-types/', id, '/transactions/payment-types');
-
-// CentralCash
-export const getCentralCashes = async (p?: URLSearchParams): Promise<PaginatedResponse<CentralCash>> => fetchPaginatedData<CentralCash>('transactions/central-cash/', p);
-export const getAllCentralCashes = async (p?: URLSearchParams): Promise<CentralCash[]> => fetchAllData<CentralCash>('transactions/central-cash/', p);
-export const getCentralCash = async (id: number): Promise<CentralCash> => fetchItemById<CentralCash>('transactions/central-cash/', id);;
-
-export const createCentralCash = async (data: CentralCashPayload): Promise<CentralCash> => {
-  return createItem<CentralCashPayload, CentralCash>(
-    'transactions/central-cash/',
-    data,
-    centralCashSchema,
-    '/transactions/central-cash'
-  );
-};
-
-export const updateCentralCash = async (id: number, data: CentralCashUpdatePayload): Promise<CentralCash> => {
-  return updateItem<CentralCashUpdatePayload, CentralCash>(
-    'transactions/central-cash/',
-    id,
-    data,
-    centralCashUpdateSchema,
-    '/transactions/central-cash'
-  );
-};
-
-export const deleteCentralCash = async (id: number): Promise<void> => {
-  return deleteItem(
-    'transactions/central-cash/',
-    id,
-    '/transactions/central-cash'
-  );
-};
-
+// --- Adjustments ---
 export const createBankAdjustment = async (data: BankAdjustmentPayload): Promise<Transaction> => {
-    try {
-        const validatedData = bankAdjustmentSchema.parse(data);
-        const response = await apiFetch('transactions/bank-adjustments/', {
-            method: 'POST',
-            body: JSON.stringify(validatedData),
-        });
-        revalidatePath('/transactions/bank-accounts');
-        revalidatePath('/transactions/mfs-accounts');
-
-        return response.json();
-    } catch (error) {
-        console.error("Error creating bank adjustment:", error);
-        throw error;
-    }
+    const validated = bankAdjustmentSchema.parse(data);
+    const res = await apiFetch(ENDPOINTS.ADJUSTMENT, { method: 'POST', body: JSON.stringify(validated) });
+    revalidatePath('/transactions/bank-accounts');
+    return await res.json();
 };

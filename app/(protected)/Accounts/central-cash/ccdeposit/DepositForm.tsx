@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Terminal } from "lucide-react"
+import { toast } from "sonner";
 
 interface DepositFormProps {
   onFormSuccess: () => void;
@@ -46,17 +47,14 @@ export function DepositForm({ onFormSuccess }: DepositFormProps) {
     };
 
     try {
-      await createCentralCashDeposit(payload);
-      
-      // 3. Use the ref to reset the form. It's guaranteed to be available.
-      formRef.current?.reset(); // Using optional chaining ?. for extra safety
-      
-      onFormSuccess();
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'An unknown error occurred.');
-    } finally {
-      setIsSubmitting(false);
-    }
+    await createCentralCashDeposit(payload);
+        toast.success("Deposit recorded successfully!");
+        formRef.current?.reset();
+        onFormSuccess();
+      } catch (error: any) {
+        setFormError(error.message);
+        toast.error(error.message); // Show the Django error directly
+      }
   };
 
   return (

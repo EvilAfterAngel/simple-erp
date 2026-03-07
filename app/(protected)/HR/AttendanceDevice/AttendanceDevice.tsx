@@ -3,27 +3,25 @@
 
 import React, { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query'; 
-import { PlusCircle, AlertCircle } from 'lucide-react';
+import { PlusCircle, ArrowLeft, Search, XCircle, ChevronRight, ChevronsRight, ChevronLeft, ChevronsLeft } from 'lucide-react';
 import { getKioskDevices } from './actions/AttendanceDeviceAvtions';
 import { KioskDeviceTable } from './KioskDeviceTable';
 import { KioskDeviceDialog } from './KioskDeviceDialog';
 import { KioskDevice } from './types/AttendanceDeviceTypes';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Pagination, PaginationContent, PaginationItem, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
 import { getAllBranches } from '../../Settings/branch/actions/Branchactions';
-
-
+import Link from 'next/link';
+import { Input } from '@/components/ui/input';
+import { useDebouncedCallback } from 'use-debounce';
 
 export function AttendanceDevice() {
   const [page, setPage] = useState(1);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingDevice, setEditingDevice] = useState<KioskDevice | null>(null);
+  const [search, setSearch] = useState('');
   
   const {
-    data: devicesData,
+    data: devicesData = { results: [], count: 0, next: null, previous: null },
     isLoading: isLoadingDevices,
     isError: isErrorDevices,
     error: errorDevices,
@@ -34,10 +32,9 @@ export function AttendanceDevice() {
   });
 
   const {
-    data: branchesData,
+    data: branchesData = [],
     isLoading: isLoadingBranches,
     isError: isErrorBranches,
-    error: errorBranches,
   } = useQuery({
     queryKey: ['allBranches'],
     queryFn: () => getAllBranches(),
@@ -46,8 +43,7 @@ export function AttendanceDevice() {
 
   const isLoading = isLoadingDevices || isLoadingBranches;
   const isError = isErrorDevices || isErrorBranches;
-  const error = errorDevices || errorBranches;
-  const totalPages = devicesData ? Math.ceil(devicesData.count / 10) : 1;
+  const totalPages = Math.ceil(devicesData.count / 10);
 
   const handleOpenDialog = (device?: KioskDevice) => {
     setEditingDevice(device || null);
@@ -59,103 +55,219 @@ export function AttendanceDevice() {
     setEditingDevice(null);
   };
 
-  const handlePageChange = (direction: 'next' | 'prev') => {
-    setPage((currentPage) => {
-      if (direction === 'next' && devicesData?.next) {
-        return currentPage + 1;
-      }
-      if (direction === 'prev' && devicesData?.previous) {
-        return currentPage - 1;
-      }
-      return currentPage;
-    });
+  const debouncedSearch = useDebouncedCallback((value: string) => {
+    setSearch(value);
+    setPage(1);
+  }, 500);
+
+  const resetFilters = () => {
+    setSearch('');
+    setPage(1);
   };
 
-  const renderContent = () => {
-    if (isLoading && !devicesData) {
-      return (
-        <div className="space-y-4 p-6">
-          <Skeleton className="h-12 w-1/3" />
-          <Skeleton className="h-[400px] w-full rounded-md" />
-        </div>
-      );
-    }
-
-    if (isError) {
-      return (
-        <Alert variant="destructive" className="m-6">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Error Loading Data</AlertTitle>
-          <AlertDescription>
-            Failed to load required data: {(error as Error).message}
-          </AlertDescription>
-        </Alert>
-      );
-    }
-
+  if (isLoading && !devicesData.results.length) {
     return (
-      <>
-        <KioskDeviceTable
-          devices={devicesData?.results || []}
-          onEdit={handleOpenDialog}
-        />
-
-        {totalPages > 1 && (
-          <div className="border-t p-4 flex justify-center">
-            <Pagination>
-              <PaginationContent>
-                <PaginationItem>
-                  <PaginationPrevious
-                    onClick={() => handlePageChange('prev')}
-                    aria-disabled={!devicesData?.previous}
-                    className={!devicesData?.previous ? 'pointer-events-none opacity-50' : ''}
-                  />
-                </PaginationItem>
-                <PaginationItem>
-                  <span className="px-4 text-sm text-muted-foreground">
-                    Page {page} of {totalPages}
-                  </span>
-                </PaginationItem>
-                <PaginationItem>
-                  <PaginationNext
-                    onClick={() => handlePageChange('next')}
-                    aria-disabled={!devicesData?.next}
-                    className={!devicesData?.next ? 'pointer-events-none opacity-50' : ''}
-                  />
-                </PaginationItem>
-              </PaginationContent>
-            </Pagination>
-          </div>
-        )}
-      </>
-    );
-  };
-
-  return (
-    <>
-      <Card className="w-full max-w-7xl mx-auto">
-        <CardHeader className="border-b">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <CardTitle className="text-2xl font-semibold">
-              Attendance Kiosk Devices
-            </CardTitle>
-            <Button onClick={() => handleOpenDialog()} className="w-full sm:w-auto">
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Add New Device
+      <div className="container mx-auto py-8">
+        <div className="border rounded-lg">
+          <div className="border-b p-4">
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/HR/dashboard"><ArrowLeft className="mr-2 h-4 w-4" /> Go Back</Link>
             </Button>
           </div>
-        </CardHeader>
+          <div className="flex justify-center items-center h-64">
+            <div className="flex flex-col items-center gap-2">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+              <p>Loading attendance devices...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-        <CardContent className="p-0">{renderContent()}</CardContent>
-      </Card>
-      {isDialogOpen && (
-          <KioskDeviceDialog
-            isOpen={isDialogOpen}
-            onClose={handleCloseDialog}
-            device={editingDevice}
-            branches={branchesData || []}
+  if (isError) {
+    return (
+      <div className="container mx-auto py-8">
+        <div className="border rounded-lg">
+          <div className="border-b p-4">
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/HR/dashboard"><ArrowLeft className="mr-2 h-4 w-4" /> Go Back</Link>
+            </Button>
+          </div>
+          <div className="flex flex-col justify-center items-center h-64 text-destructive p-4">
+            <p className="text-lg font-medium">Error: {(errorDevices as Error)?.message || 'Failed to load data'}</p>
+            <p className="text-muted-foreground mb-4">Please check your connection and try again</p>
+            <Button onClick={() => window.location.reload()}>Retry</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto py-8 space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/HR/dashboard"><ArrowLeft className="mr-2 h-4 w-4" /> Go Back</Link>
+          </Button>
+          <div>
+            <h1 className="text-2xl font-bold">Attendance Kiosk Devices</h1>
+            <p className="text-muted-foreground">Manage and configure attendance kiosk devices</p>
+          </div>
+        </div>
+        <Button onClick={() => handleOpenDialog()} className="hidden sm:flex">
+          <PlusCircle className="mr-2 h-4 w-4" />
+          Add New Device
+        </Button>
+      </div>
+
+      {/* Filters */}
+      <div className="border rounded-lg p-4">
+        <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
+          <div className="relative">
+            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by device name or ID..."
+              className="pl-10"
+              onChange={(e) => debouncedSearch(e.target.value)}
+            />
+          </div>
+          
+          {/* Empty columns to match the 5-column layout */}
+          <div></div>
+          <div></div>
+          <div></div>
+          <div></div>
+        </div>
+        
+        <div className="flex justify-between items-center">
+          <Button onClick={() => handleOpenDialog()} className="sm:hidden">
+            <PlusCircle className="mr-2 h-4 w-4" />
+            Add New Device
+          </Button>
+          <Button variant="outline" onClick={resetFilters} className="flex items-center gap-2">
+            <XCircle className="h-4 w-4" />
+            Reset Filters
+          </Button>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="border rounded-lg">
+        <div className="relative">
+          {isLoading && (
+            <div className="absolute inset-0 bg-background/50 flex items-center justify-center z-10">
+              <div className="flex flex-col items-center gap-2">
+                <div className="h-6 w-6 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+                <p className="text-sm">Updating devices...</p>
+              </div>
+            </div>
+          )}
+          
+          <KioskDeviceTable
+            devices={devicesData.results}
+            onEdit={handleOpenDialog}
           />
+        </div>
+      </div>
+
+      {/* Pagination */}
+      <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+        <div className="text-sm text-muted-foreground">
+          Showing {devicesData.count > 0 ? Math.min((page - 1) * 10 + 1, devicesData.count) : 0} to {Math.min(page * 10, devicesData.count)} of {devicesData.count} devices
+        </div>
+        
+        {totalPages > 1 && (
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setPage(1)} 
+              disabled={page === 1 || isLoading}
+              className="h-8 w-8 p-0"
+            >
+              <ChevronsLeft className="h-4 w-4" />
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setPage(page - 1)} 
+              disabled={page === 1 || isLoading}
+              className="h-8 w-8 p-0"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            
+            {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
+              const pageNum = i + 1;
+              if (totalPages > 7) {
+                // Simple pagination: show first, last, and current ±1
+                if (pageNum === 1 || pageNum === totalPages || Math.abs(page - pageNum) <= 1) {
+                  return (
+                    <Button
+                      key={pageNum}
+                      variant={page === pageNum ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setPage(pageNum)}
+                      disabled={isLoading}
+                      className="h-8 w-8 p-0"
+                    >
+                      {pageNum}
+                    </Button>
+                  );
+                }
+                if (pageNum === 2 || pageNum === totalPages - 1) {
+                  return <span key={`dots-${pageNum}`} className="px-1 text-muted-foreground">...</span>;
+                }
+                return null;
+              }
+              return (
+                <Button
+                  key={pageNum}
+                  variant={page === pageNum ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setPage(pageNum)}
+                  disabled={isLoading}
+                  className="h-8 w-8 p-0"
+                >
+                  {pageNum}
+                </Button>
+              );
+            })}
+            
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setPage(page + 1)} 
+              disabled={page === totalPages || isLoading}
+              className="h-8 w-8 p-0"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setPage(totalPages)} 
+              disabled={page === totalPages || isLoading}
+              className="h-8 w-8 p-0"
+            >
+              <ChevronsRight className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Dialog */}
+      {isDialogOpen && (
+        <KioskDeviceDialog
+          isOpen={isDialogOpen}
+          onClose={handleCloseDialog}
+          device={editingDevice}
+          branches={branchesData}
+        />
       )}
-    </>
+    </div>
   );
 }

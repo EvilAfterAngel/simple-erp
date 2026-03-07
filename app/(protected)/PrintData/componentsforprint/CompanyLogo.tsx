@@ -3,8 +3,8 @@ import React from 'react';
 import { Image, Text, View, StyleSheet } from '@react-pdf/renderer';
 
 interface CompanyLogoProps {
-  companyName?: string;
-  logoUrl?: string;
+  companyName?: string | null;
+  logoUrl?: string | null;
 }
 
 const styles = StyleSheet.create({
