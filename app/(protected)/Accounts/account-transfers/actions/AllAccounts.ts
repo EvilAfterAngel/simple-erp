@@ -214,7 +214,11 @@ export async function getAccountAudits(params?: URLSearchParams) {
 export async function getAccountAudit(id: number) {
   return fetchItemById<T.AccountAudit>(accountAuditEndpoint, id);
 }
-export async function getAccountTransfers(params?: URLSearchParams) {
+/**
+ * Fetches the paginated history of account transfers.
+ * @param params - Supports ?page=X, ?branch=ID, ?start_date=YYYY-MM-DD, etc.
+ */
+export async function getAccountTransfers(params?: URLSearchParams): Promise<T.PaginatedResponse<T.AccountTransfer>> {
   return fetchPaginatedData<T.AccountTransfer>(accountTransferEndpoint, params);
 }
 export async function getAccountTransfer(id: number) {

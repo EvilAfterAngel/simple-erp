@@ -30,7 +30,7 @@ interface FormAccount {
     };
 }
 
-const ACCOUNT_TYPES = ["Cash", "Petty Cash", "Central Cash", "Bank Transfer", "Mobile Payment", "Project Fund"] as const;
+const ACCOUNT_TYPES = ["Cash", "Petty Cash", "Central Cash", "Bank Transfer", "Card", "Cheque", "Mobile Payment", "Project Fund"] as const;
 type AccountType = typeof ACCOUNT_TYPES[number];
 
 // Better type safety for form data
@@ -298,11 +298,13 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
                 };
 
             case 'Bank Transfer':
+            case 'Card':
+            case 'Cheque':
                 if (!details.name) {
-                    throw new Error("Bank Transfer accounts require an account name");
+                    throw new Error(`${type} accounts require an account name`);
                 }
                 return {
-                    account_type: 'Bank Transfer',
+                    account_type: type,
                     account_name: details.name,
                     ...(details.number && { account_number: details.number })
                 };
@@ -427,16 +429,6 @@ export function AccountTransferForm({ branches, userData }: AccountTransferFormP
 
     return (
         <div className="w-full max-w-7xl mx-auto">
-            <Toaster richColors position="top-right" />
-
-            <div className="flex items-center justify-between mb-4">
-                <Button variant="outline" size="sm" asChild>
-                    <Link href="/Accounts">
-                        <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
-                    </Link>
-                </Button>
-            </div>
-
             <Card className="max-w-7xl mx-auto">
                 <CardHeader className="pb-4">
                     <CardTitle className="text-2xl font-bold flex items-center gap-2">

@@ -1,154 +1,158 @@
-// app/Accounts/account-transfers/page.tsx
+'use client';
 
-import { Suspense } from 'react';
-import { getUser } from '@/lib/auth';
+import { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Separator } from "@/components/ui/separator";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import BreadCrumb from "@/components/BreadCrumb";
+import { AppSidebar } from "@/components/app-sidebar";
+import { Button } from "@/components/ui/button";
+import { SendHorizontal, History, ArrowLeft } from 'lucide-react';
+
+// Components
 import { AccountTransferForm } from './account-transfer-form';
-import BreadCrumb from '@/components/BreadCrumb';
-import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
-import { AppSidebar } from '@/components/app-sidebar';
-import { Separator } from '@/components/ui/separator';
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { History } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
-import type { Metadata } from 'next';
-import { getBranches } from '../../Settings/branch/actions/Branchactions';
+import { AccountTransferHistory } from './account-transfer-history';
 
-export const metadata: Metadata = {
-  title: 'Account Transfer',
-  description: 'Create a new internal account fund transfer.',
+// Actions & Types
+import { getBranches } from '../../Settings/branch/actions/Branchactions';
+import { getUser } from '@/lib/auth';
+import { Branch } from '../../Settings/branch/types/branchtypes';
+import Link from 'next/link';
+
+// Define specific type for UserData based on the form's expectations
+type UserData = {
+    id: number;
+    branch?: number | { id: number; name: string } | null;
+} | null;
+
+type PageType = 'create' | 'history';
+
+const PAGE_CONFIG: Record<PageType, {
+  title: string;
+  browserTitle: string; // Used for Metadata/Browser Tab
+  icon: React.ReactNode;
+  description: string;
+}> = {
+  create: {
+    title: 'Create Transfer',
+    browserTitle: 'New Transfer',
+    icon: <SendHorizontal className="h-4 w-4" />,
+    description: 'Initiate a new internal fund transfer between accounts',
+  },
+  history: {
+    title: 'Transfer History',
+    browserTitle: 'Transfer History',
+    icon: <History className="h-4 w-4" />,
+    description: 'View and track all previous internal account transfers',
+  }
 };
 
-// Loading skeleton component that matches the audit page style
-function AccountTransferSkeleton() {
-  return (
-    <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 md:min-h-min p-4">
-      <Card className="max-w-7xl mx-auto">
-        <CardHeader className="pb-4">
-          <CardTitle className="text-2xl font-bold flex items-center gap-2">
-            <History className="h-6 w-6" />
-            <span>Account Transfer</span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-6">
-          <div className="space-y-6">
-            {/* Branch and Amount skeleton */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-16" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-            </div>
+export default function Page() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  
+  // Initialize state with explicit types to fix TS errors
+  const [activePage, setActivePage] = useState<PageType>((searchParams.get('tab') as PageType) || 'create');
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [userData, setUserData] = useState<UserData>(null);
 
-            {/* From Account section skeleton */}
-            <div className="p-4 border rounded-md space-y-4">
-              <Skeleton className="h-5 w-32" />
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
-                <div className="space-y-2">
-                  <Skeleton className="h-4 w-28" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
-              </div>
-            </div>
+  // 1. Dynamic Metadata Hook
+  useEffect(() => {
+    const siteName = "Drosophila ERP"; // Change to your project name
+    const currentConfig = PAGE_CONFIG[activePage];
+    document.title = `${currentConfig.browserTitle} | ${siteName}`;
+    
+    // Optional: Update meta description dynamically
+    const metaDescription = document.querySelector('meta[name="description"]');
+    if (metaDescription) {
+      metaDescription.setAttribute('content', currentConfig.description);
+    }
+  }, [activePage]);
 
-            {/* To Account section skeleton */}
-            <div className="p-4 border rounded-md space-y-4">
-              <Skeleton className="h-5 w-28" />
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
-                <div className="space-y-2">
-                  <Skeleton className="h-4 w-28" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
-              </div>
-            </div>
+  // 2. Data Loading Hook
+  useEffect(() => {
+    const loadInitialData = async () => {
+        try {
+            const [branchData, user] = await Promise.all([
+                getBranches(), 
+                getUser()
+            ]);
+            setBranches(branchData?.results || []);
+            setUserData(user as UserData);
+        } catch (error) {
+            console.error("Failed to load transfer page data:", error);
+        }
+    };
 
-            {/* Notes skeleton */}
-            <div className="space-y-2">
-              <Skeleton className="h-4 w-16" />
-              <Skeleton className="h-24 w-full" />
-            </div>
+    loadInitialData();
+  }, []);
 
-            {/* Button skeleton */}
-            <div className="flex justify-end">
-              <Skeleton className="h-10 w-32" />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
+  // Update URL search params when tab changes
+  const handleTabChange = (type: PageType) => {
+    setActivePage(type);
+    const params = new URLSearchParams(searchParams);
+    params.set('tab', type);
+    router.replace(`?${params.toString()}`);
+  };
 
-// Server Component for data fetching
-async function AccountTransferDataFetcher() {
-  try {
-    const [branchData, userData] = await Promise.all([
-      getBranches(),
-      getUser()
-    ]);
-
-    const branches = branchData?.results || [];
-
-    return (
-      <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 md:min-h-min p-4">
-        <AccountTransferForm branches={branches} userData={userData} />
-      </div>
-    );
-  } catch (error) {
-    return (
-      <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 md:min-h-min p-4">
-        <Card className="max-w-7xl mx-auto">
-          <CardContent className="pt-6">
-            <div className="flex flex-col items-center justify-center text-center p-6">
-              <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
-                <History className="h-8 w-8 text-destructive" />
-              </div>
-              <h3 className="text-xl font-semibold mb-2">Error loading account transfer</h3>
-              <p className="text-muted-foreground mb-4">
-                {error instanceof Error ? error.message : 'Failed to load account transfer data'}
-              </p>
-              <button
-                onClick={() => window.location.reload()}
-                className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
-              >
-                Retry
-              </button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-}
-
-// Main page component with the same layout as accountaudits
-export default async function AccountTransferPage() {
   return (
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset>
-        <header className="relative flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
-          <div className="flex items-center gap-2 px-4">
-            <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="mr-2 h-4" />
-            <BreadCrumb/>
-          </div>
+        <header className="flex h-16 shrink-0 items-center gap-2 px-4 border-b">
+          <SidebarTrigger />
+          <Separator orientation="vertical" className="h-4" />
+          <BreadCrumb />
         </header>
-        <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-          <Suspense fallback={<AccountTransferSkeleton />}>
-            <AccountTransferDataFetcher />
-          </Suspense>
+
+        <div className="w-full">
+          {/* Header & Tabs */}
+          <div className="bg-background border-b">
+            <div className="container mx-auto px-6 py-6">
+              <div className="flex justify-between items-center mb-6">
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight">Account Transfers</h1>
+                  <p className="text-muted-foreground text-sm">Manage and track internal fund movements</p>
+                </div>
+                <Button variant="outline" size="sm" asChild>
+                    <Link href="/Accounts"><ArrowLeft className="mr-2 h-4 w-4"/> Go Back</Link>
+                </Button>
+              </div>
+
+              {/* Navigation Tab Buttons */}
+              <div className="flex gap-2">
+                {(Object.keys(PAGE_CONFIG) as PageType[]).map((type) => (
+                  <Button
+                    key={type}
+                    variant={activePage === type ? "default" : "ghost"}
+                    onClick={() => handleTabChange(type)}
+                    className={`rounded-full transition-all ${
+                        activePage === type ? 'shadow-md scale-105' : 'hover:bg-muted'
+                    }`}
+                  >
+                    {PAGE_CONFIG[type].icon}
+                    <span className="ml-2">{PAGE_CONFIG[type].title}</span>
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Content Area */}
+          <div className="container mx-auto px-6 py-8">
+            <div className="mb-6">
+                <p className="text-sm text-muted-foreground italic border-l-2 pl-2 border-primary">
+                    {PAGE_CONFIG[activePage].description}
+                </p>
+            </div>
+            
+            {/* Render selected component */}
+            {activePage === 'create' ? (
+              <AccountTransferForm branches={branches} userData={userData} />
+            ) : (
+              <AccountTransferHistory />
+            )}
+          </div>
         </div>
       </SidebarInset>
     </SidebarProvider>

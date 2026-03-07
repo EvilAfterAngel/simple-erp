@@ -75,6 +75,16 @@ const projectFundPayloadSchema = z.object({
   account_name: z.string().min(1, "Project account name is required."),
 });
 
+const cardAccountPayloadSchema = z.object({
+  account_type: z.literal('Card'),
+  account_name: z.string().min(1, "Account name is required."),
+});
+
+const chequeAccountPayloadSchema = z.object({
+  account_type: z.literal('Cheque'),
+  account_name: z.string().min(1, "Account name is required."),
+});
+
 const accountPayloadSchema = z.discriminatedUnion('account_type', [
   cashAccountPayloadSchema,
   pettyCashAccountPayloadSchema,
@@ -82,6 +92,8 @@ const accountPayloadSchema = z.discriminatedUnion('account_type', [
   bankAccountPayloadSchema,
   mfsAccountPayloadSchema,
   projectFundPayloadSchema,
+  cardAccountPayloadSchema,
+  chequeAccountPayloadSchema,
 ]);
 
 export const createTransactionSchema = baseTransactionSchema.refine(data => {
