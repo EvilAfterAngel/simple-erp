@@ -404,7 +404,7 @@ const getDetailsText = (transaction: Transaction): string => {
                     <TableRow 
                       key={transaction.id}
                       className="cursor-pointer hover:bg-muted/50"
-                      onClick={() => router.push(`/Accounts/Daily-Reports/transaction-log/${transaction.id}`)}
+                      onClick={() => router.push(`/Accounts/daily-reports/transaction-log/${transaction.id}`)}
                     >
                       <TableCell className="whitespace-nowrap">
                         {formatDate(transaction.date)}

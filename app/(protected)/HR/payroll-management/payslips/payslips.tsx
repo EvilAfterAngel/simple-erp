@@ -6,51 +6,25 @@ import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
-
-// UI Components
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-
-// Icons
-import { 
-  Loader2, Search, Plus, Eye, Wallet, Calendar, 
-  User, FileText, CheckCircle, CircleX, Clock, 
-  Banknote, Download, Printer, Send 
-} from "lucide-react";
-
-// Server Actions & Types
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Loader2, Search, Plus, Eye, Calendar, User, FileText, CheckCircle, CircleX, Clock, Banknote, Download } from "lucide-react";
 import { 
   getPayslips, 
   markPayslipAsPaid, 
   cancelPayslip,
-  getPaymentBankAccounts,  // Use this instead of getBankAccounts
+  getPaymentBankAccounts,
   getPayrollPeriods
 } from "../actions/payroll-actions";
 
-import { Payslip, BankAccount, MarkAsPaidPayload } from "../types/payroll-types"; // FIXED: Use MarkAsPaidPayload
+import { Payslip, BankAccount, MarkAsPaidPayload } from "../types/payroll-types";
 import { formatCurrency } from "@/lib/utils/utils";
 
 const ITEMS_PER_PAGE = 10;
@@ -71,7 +45,7 @@ export default function PayslipsPage() {
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
-  const [paymentData, setPaymentData] = useState<MarkAsPaidPayload>({ // FIXED: Use MarkAsPaidPayload
+  const [paymentData, setPaymentData] = useState<MarkAsPaidPayload>({
     bank_account_id: 0,
     payment_date: new Date().toISOString().split('T')[0],
   });
@@ -128,7 +102,6 @@ export default function PayslipsPage() {
 
   const fetchBankAccounts = async () => {
     try {
-      // Use the payroll action that already filters accounts
       const accounts = await getPaymentBankAccounts();
       setBankAccounts(accounts);
     } catch (error) {

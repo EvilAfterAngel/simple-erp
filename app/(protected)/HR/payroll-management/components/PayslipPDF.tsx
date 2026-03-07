@@ -1,162 +1,60 @@
 import React from 'react';
-import {
-  Document,
-  Page,
-  Text,
-  View,
-  StyleSheet,
-  Font,
-  Image,
-} from '@react-pdf/renderer';
+import { Document, Page, Text, View, Image } from '@react-pdf/renderer';
 import { Payslip } from '../types/payroll-types';
 import { formatDate, formatCurrency, safeParseFloat } from '@/lib/utils/utils';
+import { styles } from './payslip.styles';
+import { Organization } from "@/app/(protected)/Settings/organization/types/organization";
+import { User } from '@/types/user';
 
-// Register fonts if needed
-Font.register({
-  family: 'Roboto',
-  src: 'https://cdnjs.cloudflare.com/ajax/libs/ink/3.1.10/fonts/Roboto/roboto-regular-webfont.ttf',
-});
-
-// Create styles
-const styles = StyleSheet.create({
-  page: {
-    padding: 30,
-    fontFamily: 'Roboto',
-  },
-  header: {
-    marginBottom: 20,
-    borderBottom: '1px solid #e5e7eb',
-    paddingBottom: 10,
-  },
-  companyName: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 5,
-  },
-  title: {
-    fontSize: 16,
-    textAlign: 'center',
-    marginBottom: 20,
-    color: '#6b7280',
-  },
-  section: {
-    marginBottom: 15,
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    marginBottom: 8,
-    color: '#374151',
-  },
-  gridContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  gridItem: {
-    width: '48%',
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 5,
-    borderBottom: '1px solid #f3f4f6',
-  },
-  rowTotal: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    backgroundColor: '#f9fafb',
-    fontWeight: 'bold',
-    marginTop: 5,
-  },
-  label: {
-    fontSize: 11,
-    color: '#6b7280',
-  },
-  value: {
-    fontSize: 11,
-    fontWeight: 'bold',
-  },
-  valueAmount: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    textAlign: 'right',
-  },
-  amountPositive: {
-    color: '#059669', // green
-  },
-  amountNegative: {
-    color: '#dc2626', // red
-  },
-  amountTotal: {
-    color: '#1f2937',
-  },
-  tableHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    backgroundColor: '#f3f4f6',
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderBottom: '1px solid #e5e7eb',
-  },
-  tableRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderBottom: '1px solid #f3f4f6',
-  },
-  col1: {
-    width: '60%',
-    fontSize: 10,
-  },
-  col2: {
-    width: '20%',
-    fontSize: 10,
-    textAlign: 'center',
-  },
-  col3: {
-    width: '20%',
-    fontSize: 10,
-    textAlign: 'right',
-  },
-  footer: {
-    position: 'absolute',
-    bottom: 30,
-    left: 30,
-    right: 30,
-    fontSize: 8,
-    color: '#9ca3af',
-    textAlign: 'center',
-    borderTop: '1px solid #e5e7eb',
-    paddingTop: 10,
-  },
-});
 
 interface PayslipPDFProps {
   payslip: Payslip;
-  logoData?: {
-    logoUrl?: string;
-    companyName?: string;
-    address?: string;
-    phone?: string;
-    email?: string;
-  };
+  companyDetails: Organization | null;
+  user: User | null;
 }
 
-export const PayslipPDF: React.FC<PayslipPDFProps> = ({ payslip, logoData }) => {
+export const PayslipPDF: React.FC<PayslipPDFProps> = ({ 
+  payslip, 
+  companyDetails,
+  user 
+}) => {
   const MONTH_NAMES = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'
   ];
+  
+  const getLogoUrl = () => {
+    if (!companyDetails?.logo) return null;
+    
+    // If it's already a full URL, use it directly
+    if (companyDetails.logo.startsWith('http')) {
+      return companyDetails.logo;
+    }
+    
+    // Otherwise, construct the URL using your API_MEDIA_URL or NEXT_PUBLIC_API_URL
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+    const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+    const cleanPath = companyDetails.logo.startsWith('/') ? companyDetails.logo : `/${companyDetails.logo}`;
+    
+    // Try different possible media paths
+    const possiblePaths = [
+      `${cleanBase}${cleanPath}`,
+      `${cleanBase}/media${cleanPath}`,
+      `${cleanBase}/uploads${cleanPath}`,
+    ];
+    
+    // For now, return the first format that matches your API_MEDIA_URL pattern
+    // In your CashInHand print component, you used API_MEDIA_URL which might be different
+    return `${cleanBase}${cleanPath}`;
+  };
 
-  // Calculate totals with safe parsing
+  const logoUrl = getLogoUrl();
+  const phoneNumber = user?.branch?.phone_number || companyDetails?.phone || 'N/A';
+  const address = user?.branch?.name || companyDetails?.address || 'N/A';
+  const companyName = companyDetails?.name || 'N/A';
   const allowances = payslip.allowances || {};
   const deductions = payslip.deductions || {};
   
-  // Helper function to safely extract amount from allowance/deduction items
   const getAmount = (item: any): number => {
     if (!item) return 0;
     if (typeof item === 'object' && 'amount' in item) {
@@ -171,11 +69,6 @@ export const PayslipPDF: React.FC<PayslipPDFProps> = ({ payslip, logoData }) => 
     return 0;
   };
 
-  // Calculate total allowances
-  const totalAllowances = Object.values(allowances).reduce((sum: number, item: any) => 
-    sum + getAmount(item), 0
-  );
-  
   // Calculate total deductions
   const totalDeductions = Object.values(deductions).reduce((sum: number, item: any) => 
     sum + getAmount(item), 0
@@ -192,14 +85,38 @@ export const PayslipPDF: React.FC<PayslipPDFProps> = ({ payslip, logoData }) => 
   return (
     <Document>
       <Page size="A4" style={styles.page}>
-        {/* Header */}
         <View style={styles.header}>
-          {logoData?.logoUrl && (
-            <Image src={logoData.logoUrl} style={{ width: 100, height: 40, marginBottom: 10 }} />
-          )}
-          <Text style={styles.companyName}>{logoData?.companyName || 'Your Company Name'}</Text>
-          <Text style={styles.title}>PAY SLIP</Text>
+          <View style={styles.logoContainer}>
+            {logoUrl ? (
+              <Image 
+                src={logoUrl} 
+                style={styles.logo}
+                cache={false}
+              />
+            ) : (
+              <View style={[styles.logo, { justifyContent: 'center', alignItems: 'center' }]}>
+                <Text style={{ fontSize: 10, color: '#999' }}>Company Logo</Text>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.companyDetailsRight}>
+            <Text style={styles.companyNameTextRight}>
+              {companyDetails?.name || 'Company Name'}
+            </Text>
+            
+            <Text style={styles.companyDetailTextRight}>
+              Phone: {companyDetails?.phone || 'N/A'}
+            </Text>
+            
+            <Text style={styles.companyDetailTextRight}>
+              Address: {companyDetails?.address || 'N/A'}
+            </Text>
+          </View>
         </View>
+
+        {/* Report Title */}
+        <Text style={styles.reportTitle}>PAY SLIP</Text>
 
         {/* Employee & Period Info */}
         <View style={styles.gridContainer}>
@@ -253,7 +170,7 @@ export const PayslipPDF: React.FC<PayslipPDFProps> = ({ payslip, logoData }) => 
         {/* Attendance Summary */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Attendance Summary</Text>
-          <View style={styles.gridContainer}>
+          <View style={styles.attendanceGrid}>
             <View style={styles.row}>
               <Text style={styles.label}>Total Working Days:</Text>
               <Text style={styles.value}>{payslip.total_working_days || 0}</Text>
@@ -419,21 +336,12 @@ export const PayslipPDF: React.FC<PayslipPDFProps> = ({ payslip, logoData }) => 
 
         {/* Net Pay Summary */}
         <View style={[styles.section, { marginTop: 20 }]}>
-          <View style={[styles.rowTotal, { backgroundColor: '#e0f2fe', border: '1px solid #0ea5e9' }]}>
-            <Text style={[styles.label, { fontSize: 14 }]}>Net Payable Amount</Text>
-            <Text style={[styles.valueAmount, { fontSize: 16, color: '#0369a1' }]}>
+          <View style={[styles.rowTotal, styles.netPayRow]}>
+            <Text style={[styles.label, styles.netPayLabel]}>Net Payable Amount</Text>
+            <Text style={[styles.valueAmount, styles.netPayAmount]}>
               {formatCurrency(netPay)}
             </Text>
           </View>
-        </View>
-
-        {/* Footer */}
-        <View style={styles.footer}>
-          <Text>This is a computer generated document and does not require a signature.</Text>
-          <Text>Generated on: {formatDate(new Date())}</Text>
-          {logoData?.address && <Text>{logoData.address}</Text>}
-          {logoData?.phone && <Text>Phone: {logoData.phone}</Text>}
-          {logoData?.email && <Text>Email: {logoData.email}</Text>}
         </View>
       </Page>
     </Document>

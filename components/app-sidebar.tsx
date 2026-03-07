@@ -10,18 +10,19 @@ import { OrganizationSwitcher } from "./OrganizationSwitcher";
 import { useAuth } from "@/context/AuthContext";
 import { FULL_NAV_ITEMS, NavItem } from "@/lib/nav-config";
 import { getPublicOrganization } from "@/app/(protected)/Settings/organization/actions/organization";
+import { ActionType } from "@/context/AuthContext"; // 👈 Import ActionType
 
-// UPDATED HELPER: Now checks for 'can(permission)' as well
+// UPDATED HELPER: Now properly typed
 const filterNavItemsByRouteAccess = (
   items: NavItem[],
   hasAccess: (url: string) => boolean,
-  can: (permission: string) => boolean, // Pass the can function
+  can: (permission: ActionType) => boolean, // 👈 Change from string to ActionType
   pathname: string
 ): NavItem[] => {
   return items
     .map((item): NavItem | null => {
       // 1. Check permissions for the main category
-      if (item.permission && !can(item.permission)) return null;
+      if (item.permission && !can(item.permission as ActionType)) return null; // 👈 Add type assertion
 
       let visibleSubItems: NavItem['items'] = undefined;
       if (item.items) {
@@ -29,7 +30,7 @@ const filterNavItemsByRouteAccess = (
           .filter(subItem => {
             // Check both route access AND granular Django permission for sub-items
             const routeAllowed = hasAccess(subItem.url);
-            const permAllowed = subItem.permission ? can(subItem.permission) : true;
+            const permAllowed = subItem.permission ? can(subItem.permission as ActionType) : true; // 👈 Add type assertion
             return routeAllowed && permAllowed;
           })
           .map(subItem => ({
@@ -55,7 +56,7 @@ const filterNavItemsByRouteAccess = (
 };
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const { user, loading: authLoading, can } = useAuth(); // Destructure 'can'
+  const { user, loading: authLoading, can } = useAuth();
   const pathname = usePathname();
   const [organization, setOrganization] = useState<any>(null);
   const [orgLoading, setOrgLoading] = useState(true);
@@ -99,7 +100,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             }))
         }));
     }
-    // Pass 'can' into the filter function
     return filterNavItemsByRouteAccess(FULL_NAV_ITEMS, hasAccess, can, pathname);
   }, [isSuperuser, pathname, hasAccess, can]);
 

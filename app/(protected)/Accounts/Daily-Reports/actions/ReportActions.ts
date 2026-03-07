@@ -6,8 +6,17 @@ import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/ReportTypes';
 
 const formatUrl = (endpoint: string) => {
+    // 1. Remove leading slash if exists
     const clean = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
-    return `${API_BASE_URL}${clean}${clean.endsWith('/') ? '' : '/'}`;
+    
+    // 2. Separate the path from the query string (if any)
+    const [path, query] = clean.split('?');
+    
+    // 3. Ensure the path part ends with a slash (required by Django)
+    const pathWithSlash = path.endsWith('/') ? path : `${path}/`;
+    
+    // 4. Reconstruct: Base + Path/ + ?query
+    return `${API_BASE_URL}${pathWithSlash}${query ? `?${query}` : ''}`;
 };
 
 async function handleApiError(response: Response): Promise<never> {
@@ -64,9 +73,28 @@ export const getCashInHandReport = async (reportDate: string) => {
     return z.array(T.cashInHandEntrySchema).parse(await res.json());
 };
 
-export const getCentralCashLedger = async (accountId: number) => {
-    const res = await apiFetch(`transactions/central-cash/${accountId}/ledger/`);
-    return z.array(T.ledgerEntrySchema).parse(await res.json());
+export const getCentralCashLedger = async (
+    accountId: number, 
+    page: number = 1, 
+    filters?: { start_date?: string, end_date?: string, print?: boolean }
+) => {
+    let url = `transactions/central-cash/${accountId}/ledger/?page=${page}`;
+    
+    if (filters?.start_date) url += `&start_date=${filters.start_date}`;
+    if (filters?.end_date) url += `&end_date=${filters.end_date}`;
+    if (filters?.print) url += `&print=true`;
+
+    const res = await apiFetch(url);
+    const data = await res.json();
+
+    const paginatedLedgerSchema = z.object({
+        count: z.number().optional(), // optional because print mode might not have it
+        next: z.string().nullable().optional(),
+        previous: z.string().nullable().optional(),
+        results: z.array(T.ledgerEntrySchema)
+    });
+
+    return paginatedLedgerSchema.parse(data);
 };
 
 export const getCentralCashLedgerDetail = async (accountId: number, transactionId: string) => {

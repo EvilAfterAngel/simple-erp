@@ -78,17 +78,28 @@ const PAGE_CONFIG: Record<PageType, {
   }
 };
 
+// Add a default page in case the URL parameter is invalid
+const DEFAULT_PAGE: PageType = 'warehouse';
+
 function Page() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialPage = (searchParams.get('page') as PageType) || 'warehouse';
+  
+  // Safely parse the page parameter from URL
+  const getInitialPage = (): PageType => {
+    const pageParam = searchParams.get('page');
+    if (pageParam && pageParam in PAGE_CONFIG) {
+      return pageParam as PageType;
+    }
+    return DEFAULT_PAGE;
+  };
 
-  const [activePage, setActivePage] = useState<PageType>(initialPage);
+  const [activePage, setActivePage] = useState<PageType>(getInitialPage);
 
   // Update URL when active page changes
   useEffect(() => {
     const params = new URLSearchParams(searchParams);
-    if (activePage !== 'warehouse') {
+    if (activePage !== DEFAULT_PAGE) {
       params.set('page', activePage);
     } else {
       params.delete('page');
@@ -131,7 +142,9 @@ interface PageSwitcherProps {
 }
 
 function PageSwitcher({ activePage, setActivePage }: PageSwitcherProps) {
-  const ActiveComponent = PAGE_CONFIG[activePage].component;
+  // Add safety check for activePage
+  const validActivePage = activePage in PAGE_CONFIG ? activePage : DEFAULT_PAGE;
+  const ActiveComponent = PAGE_CONFIG[validActivePage].component;
 
   return (
     <div className="w-full">
@@ -158,7 +171,7 @@ function PageSwitcher({ activePage, setActivePage }: PageSwitcherProps) {
               {(Object.keys(PAGE_CONFIG) as PageType[]).map((pageType) => (
                 <PageButton
                   key={pageType}
-                  isActive={activePage === pageType}
+                  isActive={validActivePage === pageType}
                   onClick={() => setActivePage(pageType)}
                   title={PAGE_CONFIG[pageType].title}
                   icon={PAGE_CONFIG[pageType].icon}
@@ -173,10 +186,10 @@ function PageSwitcher({ activePage, setActivePage }: PageSwitcherProps) {
       <div className="container mx-auto px-6 py-8">
         <div className="mb-6">
           <div className="flex items-center gap-2 mb-2">
-            {PAGE_CONFIG[activePage].icon}
-            <h2 className="text-xl font-semibold">{PAGE_CONFIG[activePage].title}</h2>
+            {PAGE_CONFIG[validActivePage].icon}
+            <h2 className="text-xl font-semibold">{PAGE_CONFIG[validActivePage].title}</h2>
           </div>
-          <p className="text-muted-foreground">{PAGE_CONFIG[activePage].description}</p>
+          <p className="text-muted-foreground">{PAGE_CONFIG[validActivePage].description}</p>
         </div>
         <ActiveComponent />
       </div>

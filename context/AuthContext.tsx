@@ -10,7 +10,7 @@ import {
   verifyRefreshToken,
   refreshAccessToken,
 } from '@/lib/auth';
-import { User } from '@/types/user';
+import { User, Permission } from '@/types/user';
 
 interface UiRule {
   group_name: string;
@@ -18,15 +18,27 @@ interface UiRule {
   route_patterns: string[];
 }
 
-// Map HTTP methods to frontend actions (based on your backend GROUP_PERMISSIONS)
-// Remove 'as const' or handle the readonly properly
+// Map HTTP methods to frontend actions
 export const ACTION_GROUP_MAP = {
-  view: ['User', 'Manager', 'Admin'],      // GET
-  create: ['User', 'Manager', 'Admin'],    // POST
-  edit: ['Manager', 'Admin'],              // PATCH
-  delete: ['Admin'],                        // DELETE
-  export: ['Manager', 'Admin'],            // Extended action (requires GET + business logic)
+  view: ['User', 'Manager', 'Admin'],
+  create: ['User', 'Manager', 'Admin'],
+  add: ['User', 'Manager', 'Admin'],
+  edit: ['Manager', 'Admin'],
+  delete: ['Admin'],
+  export: ['Manager', 'Admin'],
+  change: ['Manager', 'Admin'],
+  view_report: ['Manager', 'Admin'],
 };
+
+// Define specific permission types
+export type PermissionType = 
+  | 'view_centralcash'
+  | 'view_centralcashdeposit'
+  | 'view_centralcashwithdrawal'
+  | 'create_centralcashdeposit'
+  | 'create_centralcashwithdrawal'
+  // Add more specific permissions as needed
+  | string; // Allow any string for flexibility
 
 export type ActionType = keyof typeof ACTION_GROUP_MAP;
 
@@ -37,25 +49,46 @@ interface AuthContextProps {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   verifyAndRefreshToken: () => Promise<boolean>;
-  // New group-based methods
   userGroups: string[];
+  userPermissions: string[]; // Added this
   hasGroup: (groupName: string) => boolean;
   hasAnyGroup: (groupNames: string[]) => boolean;
-  can: (action: ActionType) => boolean; // Updated to use action type
+  can: (action: ActionType | PermissionType) => boolean;
+  hasPermission: (permission: PermissionType) => boolean;
 }
 
 const AuthContext = createContext<AuthContextProps | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [userGroups, setUserGroups] = useState<string[]>([]); // Store group names instead of permissions
+  const [userGroups, setUserGroups] = useState<string[]>([]);
+  const [userPermissions, setUserPermissions] = useState<string[]>([]);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  // Helper to extract group names from user data
+  // Extract group names from user data
   const extractGroups = useCallback((userData: User): string[] => {
     return userData.groups?.map(group => group.name) || [];
+  }, []);
+
+  // Extract permissions from user's groups
+  const extractPermissions = useCallback((userData: User): string[] => {
+    if (!userData.groups) return [];
+    
+    // Get all permissions from all groups
+    const permissions: string[] = [];
+    userData.groups.forEach(group => {
+      if (group.permissions) {
+        group.permissions.forEach((permission: Permission) => {
+          // You can store either the codename or full name
+          permissions.push(permission.codename); // or permission.name
+        });
+      }
+    });
+    
+    // Remove duplicates
+    return [...new Set(permissions)];
   }, []);
 
   const logout = useCallback(async () => {
@@ -63,6 +96,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await authLogout();
       setUser(null);
       setUserGroups([]);
+      setUserPermissions([]);
       setIsAuthenticated(false);
       router.push('/login');
     } catch (error) {
@@ -91,11 +125,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const [userData, allRules] = await Promise.all([getUser(), getUIRules()]);
 
       if (userData && allRules) {
-        // 1. Extract group names
+        // Extract group names
         const groups = extractGroups(userData);
         setUserGroups(groups);
+        
+        // Extract permissions from groups
+        const permissions = extractPermissions(userData);
+        setUserPermissions(permissions);
 
-        // 2. Map UI Rules
         const userDepartment = userData.department?.department_name;
         const firstGroup = userData.groups?.[0];
         const userGroup = (typeof firstGroup === 'object' && firstGroup !== null) ? firstGroup.name : undefined;
@@ -115,6 +152,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setIsAuthenticated(false);
         setUser(null);
         setUserGroups([]);
+        setUserPermissions([]);
       }
     } catch (error) {
       console.error('Error loading user session:', error);
@@ -122,7 +160,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setLoading(false);
     }
-  }, [extractGroups]);
+  }, [extractGroups, extractPermissions]);
 
   useEffect(() => {
     loadUserFromCookies();
@@ -141,25 +179,42 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  // Check if user has a specific group
   const hasGroup = useCallback((groupName: string): boolean => {
     return userGroups.includes(groupName);
   }, [userGroups]);
 
-  // Check if user has any of the specified groups
   const hasAnyGroup = useCallback((groupNames: string[]): boolean => {
     return groupNames.some(group => userGroups.includes(group));
   }, [userGroups]);
 
-  // Updated can function - checks if user can perform an action based on their groups
-  const can = useCallback((action: ActionType): boolean => {
+  // Check for specific permission
+  const hasPermission = useCallback((permission: PermissionType): boolean => {
+    if (loading) return false;
+    if (user?.is_superuser) return true;
+    return userPermissions.includes(permission);
+  }, [user, loading, userPermissions]);
+
+  // Updated can function - handles both action types and specific permissions
+  const can = useCallback((action: ActionType | PermissionType): boolean => {
     if (loading) return false;
     if (user?.is_superuser) return true;
 
-    const allowedGroups = ACTION_GROUP_MAP[action];
-    // allowedGroups is already string[], no need for type assertion
+    // Check if it's a specific permission (starts with 'view_', 'create_', etc.)
+    if (typeof action === 'string' && (
+        action.startsWith('view_') || 
+        action.startsWith('create_') || 
+        action.startsWith('edit_') || 
+        action.startsWith('delete_')
+    )) {
+      return hasPermission(action);
+    }
+
+    // Otherwise, treat as generic action
+    const allowedGroups = ACTION_GROUP_MAP[action as ActionType];
+    if (!allowedGroups) return false;
+    
     return hasAnyGroup(allowedGroups);
-  }, [user, loading, hasAnyGroup]);
+  }, [user, loading, hasAnyGroup, hasPermission]);
 
   return (
     <AuthContext.Provider value={{ 
@@ -170,9 +225,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       logout, 
       verifyAndRefreshToken,
       userGroups,
+      userPermissions, // Added this
       hasGroup,
       hasAnyGroup,
-      can 
+      can,
+      hasPermission
     }}>
       {children}
     </AuthContext.Provider>

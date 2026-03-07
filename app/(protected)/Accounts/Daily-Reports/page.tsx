@@ -81,8 +81,7 @@ const Transactions: React.FC<TransactionsProps> = ({ isLoading = false }) => {
           <div className="max-w-7xl mx-auto">
             <div className="flex items-center justify-between">
                 <Button variant="outline" size="sm" asChild className="mb-4">
-                    {/* NOTE: This implementation uses a static Link to navigate back to /Sale */}
-                    <Link href="/daily-reports">
+                    <Link href="/Accounts">
                         <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
                     </Link>
                 </Button>

@@ -1,10 +1,10 @@
 "use client";
 
-import { BadgeCheck,ChevronsUpDown,LogOut,Moon,Sun,Palette,Check,} from "lucide-react";
-// REMOVED useState and useEffect
+import { useState, useEffect } from "react"; // Re-added these
+import { BadgeCheck, ChevronsUpDown, LogOut, Moon, Sun, Palette, Check } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { DropdownMenu,DropdownMenuContent,DropdownMenuGroup,DropdownMenuItem,DropdownMenuLabel,DropdownMenuSeparator,DropdownMenuSub,DropdownMenuSubContent,DropdownMenuSubTrigger,DropdownMenuTrigger,} from "@/components/ui/dropdown-menu";
-import { SidebarMenu,SidebarMenuButton,SidebarMenuItem,useSidebar,} from "@/components/ui/sidebar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { THEME_COLORS, useThemeColor } from "@/components/app-theme-provider";
 import { useAuth } from "@/context/AuthContext";
@@ -17,7 +17,27 @@ export function NavUser() {
   const { theme, setTheme } = useTheme();
   const { themeColor, setThemeColor } = useThemeColor();
 
+  // 1. Add a mounted state to prevent hydration mismatch
+  const [mounted, setMounted] = useState(false);
+
+  // 2. Set mounted to true after the first render
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const initials = user?.full_name?.split(" ").map((n) => n[0]).join("") || "U";
+
+  // 3. Return a placeholder or null during server-side rendering
+  // This prevents Radix from generating mismatched IDs
+  if (!mounted) {
+    return (
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <div className="h-12 w-full animate-pulse rounded-lg bg-sidebar-accent/50" />
+        </SidebarMenuItem>
+      </SidebarMenu>
+    );
+  }
 
   return (
     <SidebarMenu>
@@ -30,7 +50,7 @@ export function NavUser() {
             >
               <Avatar className="h-8 w-8 rounded-lg">
                 <AvatarImage
-                  alt={user?.full_name || "User"} // Use optional chaining
+                  alt={user?.full_name || "User"}
                   onError={(e) => {
                     e.currentTarget.src = "/default-avatar.png";
                   }}
@@ -54,15 +74,11 @@ export function NavUser() {
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                 <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarImage
-                    alt={user?.full_name || 'User'}
-                  />
+                  <AvatarImage alt={user?.full_name || 'User'} />
                   <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">
-                    {user?.full_name}
-                  </span>
+                  <span className="truncate font-semibold">{user?.full_name}</span>
                   <span className="truncate text-xs">{user?.email}</span>
                 </div>
               </div>
@@ -76,23 +92,22 @@ export function NavUser() {
                 </DropdownMenuItem>
               </Link>
 
-              {/* --- Color Selector Sub-menu --- */}
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
                   <Palette className="mr-2 h-4 w-4" />
                   Color Selector
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="w-[180px]">
-                  {THEME_COLORS.map((theme) => (
-                    <DropdownMenuItem key={theme.name} onClick={() => setThemeColor(theme.class)}>
-                      <div className={cn("flex w-full items-center gap-2", theme.class)}>
+                  {THEME_COLORS.map((t) => (
+                    <DropdownMenuItem key={t.name} onClick={() => setThemeColor(t.class)}>
+                      <div className={cn("flex w-full items-center gap-2", t.class)}>
                         <span
                           className="flex h-5 w-5 items-center justify-center rounded-full"
                           style={{ backgroundColor: `oklch(var(--primary))` }}
                         />
-                        <span>{theme.name}</span>
+                        <span>{t.name}</span>
                       </div>
-                      {themeColor === theme.class && <Check className="ml-auto h-4 w-4" />}
+                      {themeColor === t.class && <Check className="ml-auto h-4 w-4" />}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuSubContent>
