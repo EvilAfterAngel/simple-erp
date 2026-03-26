@@ -1,5 +1,6 @@
+//app\(protected)\HR\EmployeeAttendance\[employeeId]\page.tsx
 import Link from 'next/link';
-import { getEmployeeAttendanceById } from '../actions/employee-attendance-actions';
+import { getEmployeeAttendanceById } from '@/app/(protected)/HR/actions/HRactions';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -9,7 +10,7 @@ import { format, startOfMonth } from 'date-fns';
 import AttendanceReportTabs from './AttendanceReportTabs';
 import ReportDisplay from './ReportDisplay'; // Import the new client component
 import { getStatusVisuals } from './utils';
-import { AttendanceRecord } from '../types/employee-attendance-types';
+import { AttendanceRecord } from '@/app/(protected)/HR/types/HRtypes';
 
 interface PageProps {
   params: {

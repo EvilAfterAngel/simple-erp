@@ -1,15 +1,25 @@
-// app\v2\damageProducts\types\DamageProductsTypes.ts
+// app\(protected)\Inventory\damageProducts\types\DamageProductsTypes.ts
 import { z } from 'zod';
 
 export const damagedProductApiSchema = z.object({
     id: z.number(),
     created_by: z.number().nullable(),
-    created_by_email: z.string().nullable(),
+    created_by_email: z.string().nullable().optional(),
+    updated_by: z.number().nullable().optional(),
+    updated_by_email: z.string().nullable().optional(),
     product: z.number(),
+    product_name: z.string().optional(),
     quantity: z.number().positive().int(),
     reason: z.string(),
     date_occurred: z.string(),
     warehouse: z.number().nullable(),
+    warehouse_name: z.string().nullable().optional(),
+    is_active: z.boolean().default(true),
+    created_at: z.string().optional(),
+    created_at_local: z.string().optional(),
+    updated_at: z.string().optional(),
+    updated_at_local: z.string().optional(),
+    deleted_at: z.string().nullable().optional(),
 });
 
 export const damagedProductPayloadSchema = z.object({
@@ -52,3 +62,9 @@ export const createMultipleDamagedProductsPayloadSchema = z.object({
 });
 
 export type CreateMultipleDamagedProductsPayload = z.infer<typeof createMultipleDamagedProductsPayloadSchema>;
+
+// Add soft delete/restore types
+export interface SoftDeleteResponse {
+    success: boolean;
+    message: string;
+}

@@ -1,4 +1,4 @@
-// app/pos/branch/actions/Branchactions.ts
+// app/(protected)/Settings/branch/actions/Branchactions.ts
 'use server';
 
 import { z } from 'zod';
@@ -6,7 +6,8 @@ import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/branchtypes';
-import { branchSchema } from '../types/branchtypes';
+// Import the correct schema
+import { branchPayloadSchema } from '../types/branchtypes';  // Fixed import
 
 export interface PaginatedResponse<T> {
     count: number;
@@ -15,7 +16,7 @@ export interface PaginatedResponse<T> {
     results: T[];
 }
 
-const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url.endsWith('/') ? "" : "/"}`;
+const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
 
 async function handleApiError(response: Response): Promise<never> {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
@@ -63,14 +64,6 @@ async function fetchPaginatedData<T>(endpoint: string, params?: URLSearchParams)
     return response.json();
 }
 
-// Remove the old fetchAllData function since we're replacing it with the new implementation
-// async function fetchAllData<T>(endpoint:string, params?: URLSearchParams): Promise<T[]> {
-//     const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
-//     const data = await response.json();
-//     if (data && 'results' in data) return data.results as T[];
-//     return data as T[];
-// }
-
 async function fetchItemById<T>(endpoint: string, id: number): Promise<T> {
     const formattedEndpoint = ensureTrailingSlash(endpoint);
     const response = await apiFetch(`${formattedEndpoint}${id}/`);
@@ -99,47 +92,58 @@ async function deleteItem(endpoint: string, id: number, path: string): Promise<v
     revalidatePath(path);
 }
 
-// This is a good type definition based on the schema
-export type BranchFormData = z.infer<typeof branchSchema>;
+// Update the type to use BranchPayload
+export type BranchFormData = T.BranchPayload;  // Fixed type
 
 const BRANCH_API_ENDPOINT = 'branch/branches/';
 const BRANCH_PAGE_PATH = '/inventory/branches';
 
 export const getBranches = async (p?: URLSearchParams) => fetchPaginatedData<T.Branch>(BRANCH_API_ENDPOINT, p);
 
-// Updated getAllBranches function with proper error handling and array safety
 export const getAllBranches = async (): Promise<T.Branch[]> => {
     try {
-        // --- MODIFICATION HERE: Add a high limit to ensure all results are fetched in one go ---
-        const params = new URLSearchParams({ limit: '1000', is_active: 'true' });
+        const params = new URLSearchParams({ 
+            limit: '1000', 
+            is_active: 'true' 
+        });
         const response = await apiFetch(`${BRANCH_API_ENDPOINT}?${params.toString()}`);
         const jsonData = await response.json();
         
-        // Handle different possible response formats
-        if (Array.isArray(jsonData)) {
-            // If it's directly an array, return it
-            return jsonData;
-        } else if (jsonData.results && Array.isArray(jsonData.results)) {
-            // If it's a paginated response with results array
+        if (jsonData.results) {
             return jsonData.results;
-        } else {
-            console.warn('Unexpected branches response format:', jsonData);
-            return [];
+        } else if (Array.isArray(jsonData)) {
+            return jsonData;
         }
+        return [];
     } catch (error) {
-        console.error('Error fetching branches:', error);
+        console.error('Failed to fetch branches:', error);
         return [];
     }
 };
 
-export const createBranch = async (data: BranchFormData): Promise<T.Branch> =>
-  createItem<BranchFormData, T.Branch>(BRANCH_API_ENDPOINT, data, branchSchema, BRANCH_PAGE_PATH);
+export const createBranch = async (data: BranchFormData): Promise<T.Branch> => {
+    // No need to transform - the data already has primary_warehouse
+    return createItem<BranchFormData, T.Branch>(
+        BRANCH_API_ENDPOINT, 
+        data,  // Use data directly
+        branchPayloadSchema,
+        BRANCH_PAGE_PATH
+    );
+};
 
 export const updateBranch = async (
     id: number,
     data: Partial<BranchFormData>
-): Promise<T.Branch> =>
-    updateItem<Partial<BranchFormData>, T.Branch>(BRANCH_API_ENDPOINT, id, data, branchSchema.partial(), BRANCH_PAGE_PATH);
+): Promise<T.Branch> => {
+    // No need to transform - the data already has primary_warehouse
+    return updateItem<Partial<BranchFormData>, T.Branch>(
+        BRANCH_API_ENDPOINT, 
+        id, 
+        data,  // Use data directly
+        branchPayloadSchema.partial(), 
+        BRANCH_PAGE_PATH
+    );
+};
 
 export const deleteBranch = async (id: number) => deleteItem(BRANCH_API_ENDPOINT, id, BRANCH_PAGE_PATH);
 

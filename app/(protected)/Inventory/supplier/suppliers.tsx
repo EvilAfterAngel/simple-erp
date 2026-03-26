@@ -1,13 +1,13 @@
 "use client";
 
-import { getSuppliers, createSupplier, updateSupplier, deleteSupplier } from "./actions/Supplieractions";
+import { getSuppliers, createSupplier, updateSupplier, deleteSupplier, softDeleteSupplier, restoreSupplier } from "./actions/Supplieractions";
 import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, Handshake, Trash2, Edit, MoreHorizontal, Check, X, ArrowUpDown, Search, Loader2, Eye, ShieldX } from "lucide-react";
-import { Supplier } from "./types/SupplierTypes";
+import { Plus, Handshake, Trash2, Edit, MoreHorizontal, Check, X, ArrowUpDown, Search, Loader2, Eye, ShieldX, Archive, RotateCcw } from "lucide-react";
+import { Supplier, SupplierListQueryParams } from "./types/SupplierTypes";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import { useDebounce } from "use-debounce";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -28,6 +29,7 @@ type FormData = {
   supplier_address: string;
   supplier_telephone_number: string;
   is_active: boolean;
+  branch?: number | null; // Added branch field
 };
 
 export default function SuppliersPage() {
@@ -36,25 +38,44 @@ export default function SuppliersPage() {
   const [pageLoading, setPageLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState<FormData>({ supplier_name: "", supplier_address: "", supplier_telephone_number: "", is_active: true });
+  const [formData, setFormData] = useState<FormData>({ 
+    supplier_name: "", 
+    supplier_address: "", 
+    supplier_telephone_number: "", 
+    is_active: true,
+    branch: null 
+  });
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [editData, setEditData] = useState<FormData>({ supplier_name: "", supplier_address: "", supplier_telephone_number: "", is_active: true });
+  const [editData, setEditData] = useState<FormData>({ 
+    supplier_name: "", 
+    supplier_address: "", 
+    supplier_telephone_number: "", 
+    is_active: true,
+    branch: null 
+  });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-  const [ordering, setOrdering] = useState<string>('-supplier_created_at');
+  const [ordering, setOrdering] = useState<string>('-created_at'); // Updated field name
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
+  const [showInactive, setShowInactive] = useState(false); // Toggle for showing inactive
   const { can, user, loading } = useAuth();
 
-  const fetchSuppliers = useCallback(async (page: number, order: string, search: string) => {
+const fetchSuppliers = useCallback(async (page: number, order: string, search: string, showInactive: boolean) => {
     if (loading) return; 
     
     setPageLoading(true);
     try {
-      const params: { [key: string]: string | number } = { page, page_size: ITEMS_PER_PAGE };
-      if (order) params.ordering = order;
+      const params: SupplierListQueryParams = { 
+        page, 
+        page_size: ITEMS_PER_PAGE 
+      };
+      
+      if (order) params.ordering = order as SupplierListQueryParams['ordering'];
       if (search) params.search = search;
+      if (!showInactive) params.is_active = true; // This will work now with the updated type
+      
       const { results, count } = await getSuppliers(params);
       setSuppliers(results);
       setTotalCount(count);
@@ -64,22 +85,21 @@ export default function SuppliersPage() {
     } finally {
       setPageLoading(false);
     }
-  }, [loading]);
+}, [loading]);
 
   useEffect(() => {
     if (!loading) {
-        fetchSuppliers(currentPage, ordering, debouncedSearchTerm);
+        fetchSuppliers(currentPage, ordering, debouncedSearchTerm, showInactive);
     }
-  }, [currentPage, ordering, debouncedSearchTerm, fetchSuppliers, loading]);
+  }, [currentPage, ordering, debouncedSearchTerm, showInactive, fetchSuppliers, loading]);
 
   useEffect(() => {
     if (currentPage !== 1) {
       setCurrentPage(1);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearchTerm, ordering]);
+  }, [debouncedSearchTerm, ordering, showInactive]);
 
-  const refetchCurrentPage = () => fetchSuppliers(currentPage, ordering, debouncedSearchTerm);
+  const refetchCurrentPage = () => fetchSuppliers(currentPage, ordering, debouncedSearchTerm, showInactive);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>, setter: React.Dispatch<React.SetStateAction<FormData>>) => {
     setter(prev => ({ ...prev, [e.target.name]: e.target.value }));
@@ -89,13 +109,23 @@ export default function SuppliersPage() {
     setter(prev => ({ ...prev, is_active: checked }));
   };
 
+  const handleBranchChange = (value: string, setter: React.Dispatch<React.SetStateAction<FormData>>) => {
+    setter(prev => ({ ...prev, branch: value === 'global' ? null : parseInt(value) }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
       await createSupplier(formData);
       setShowForm(false);
-      setFormData({ supplier_name: "", supplier_address: "", supplier_telephone_number: "", is_active: true });
+      setFormData({ 
+        supplier_name: "", 
+        supplier_address: "", 
+        supplier_telephone_number: "", 
+        is_active: true,
+        branch: null 
+      });
       toast.success("Supplier added successfully!");
       refetchCurrentPage();
     } catch (error: any) {
@@ -136,6 +166,32 @@ export default function SuppliersPage() {
     }
   };
 
+  const handleSoftDelete = async (id: number) => {
+    setIsSubmitting(true);
+    try {
+      await softDeleteSupplier(id);
+      toast.success("Supplier archived successfully!");
+      refetchCurrentPage();
+    } catch (error) {
+      toast.error("Failed to archive supplier");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleRestore = async (id: number) => {
+    setIsSubmitting(true);
+    try {
+      await restoreSupplier(id);
+      toast.success("Supplier restored successfully!");
+      refetchCurrentPage();
+    } catch (error) {
+      toast.error("Failed to restore supplier");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const startEditing = (supplier: Supplier) => {
     setEditingId(supplier.id);
     setEditData({
@@ -143,10 +199,12 @@ export default function SuppliersPage() {
       supplier_address: supplier.supplier_address,
       supplier_telephone_number: supplier.supplier_telephone_number,
       is_active: supplier.is_active,
+      branch: supplier.branch,
     });
   };
 
   const formatDate = (dateString: string) => new Date(dateString).toLocaleString();
+  
   const toggleSortOrder = (field: string) => {
     const newOrdering = ordering === field ? `-${field}` : field;
     setOrdering(newOrdering);
@@ -186,7 +244,6 @@ export default function SuppliersPage() {
     );
   }
 
-  // PAGE ACCESS CHECK
   if (!can('view')) {
     return (
         <div className="w-full max-w-7xl mx-auto mt-8 text-center">
@@ -195,7 +252,6 @@ export default function SuppliersPage() {
                     <ShieldX className="h-12 w-12 text-red-600" />
                     <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
                     <p className="text-red-600">You do not have permission to view the supplier list.</p>
-                    {/* Assuming this is under /Inventory/ or similar, need link to a safe dashboard */}
                     <Button variant="outline" asChild><Link href="/">Go to Dashboard</Link></Button> 
                 </div>
             </Card>
@@ -215,12 +271,23 @@ export default function SuppliersPage() {
           <div className="flex justify-between items-center">
             <CardTitle>Suppliers ({totalCount})</CardTitle>
             
-            {/* NEW: Replaced PermissionGuard for Create Button */}
-            {can('add') && (
-              <Button size="sm" onClick={() => setShowForm(true)} disabled={isSubmitting}>
-                <Plus className="mr-2 h-4 w-4" /> Add New
-              </Button>
-            )}
+            <div className="flex items-center gap-4">
+              {/* Toggle for showing inactive */}
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="showInactive" 
+                  checked={showInactive} 
+                  onCheckedChange={(c) => setShowInactive(!!c)} 
+                />
+                <Label htmlFor="showInactive">Show Archived</Label>
+              </div>
+
+              {can('add') && (
+                <Button size="sm" onClick={() => setShowForm(true)} disabled={isSubmitting}>
+                  <Plus className="mr-2 h-4 w-4" /> Add New
+                </Button>
+              )}
+            </div>
           </div>
         </CardHeader>
         
@@ -239,24 +306,69 @@ export default function SuppliersPage() {
           </div>
         </div>
 
-        {/* NEW: Conditional Form based on can() */}
         {can('add') && showForm && (
           <form onSubmit={handleSubmit}>
             <CardContent className="space-y-4 border-t pt-4">
               <div className="space-y-2">
                 <Label htmlFor="supplier_name">Name *</Label>
-                <Input id="supplier_name" name="supplier_name" value={formData.supplier_name} onChange={(e) => handleInputChange(e, setFormData)} required disabled={isSubmitting} />
+                <Input 
+                  id="supplier_name" 
+                  name="supplier_name" 
+                  value={formData.supplier_name} 
+                  onChange={(e) => handleInputChange(e, setFormData)} 
+                  required 
+                  disabled={isSubmitting} 
+                />
               </div>
+              
               <div className="space-y-2">
                 <Label htmlFor="supplier_address">Address *</Label>
-                <Input id="supplier_address" name="supplier_address" value={formData.supplier_address} onChange={(e) => handleInputChange(e, setFormData)} required disabled={isSubmitting} />
+                <Input 
+                  id="supplier_address" 
+                  name="supplier_address" 
+                  value={formData.supplier_address} 
+                  onChange={(e) => handleInputChange(e, setFormData)} 
+                  required 
+                  disabled={isSubmitting} 
+                />
               </div>
+              
               <div className="space-y-2">
                 <Label htmlFor="supplier_telephone_number">Telephone *</Label>
-                <Input id="supplier_telephone_number" name="supplier_telephone_number" value={formData.supplier_telephone_number} onChange={(e) => handleInputChange(e, setFormData)} required disabled={isSubmitting} />
+                <Input 
+                  id="supplier_telephone_number" 
+                  name="supplier_telephone_number" 
+                  value={formData.supplier_telephone_number} 
+                  onChange={(e) => handleInputChange(e, setFormData)} 
+                  required 
+                  disabled={isSubmitting} 
+                />
               </div>
+              
+              {/* Branch selection - optional */}
+              {/* <div className="space-y-2">
+                <Label htmlFor="branch">Branch (Optional)</Label>
+                <Select 
+                  onValueChange={(value) => handleBranchChange(value, setFormData)}
+                  value={formData.branch?.toString() || 'global'}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select branch or global" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="global">Global Supplier</SelectItem>
+                    <SelectItem value="1">Branch 1</SelectItem>
+                    <SelectItem value="2">Branch 2</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div> */}
+              
               <div className="flex items-center space-x-2">
-                <Checkbox id="is_active_add" checked={formData.is_active} onCheckedChange={(c) => handleCheckboxChange(!!c, setFormData)} />
+                <Checkbox 
+                  id="is_active_add" 
+                  checked={formData.is_active} 
+                  onCheckedChange={(c) => handleCheckboxChange(!!c, setFormData)} 
+                />
                 <Label htmlFor="is_active_add">Active</Label>
               </div>
             </CardContent>
@@ -271,53 +383,121 @@ export default function SuppliersPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead><Button variant="ghost" onClick={() => toggleSortOrder('supplier_name')} className="px-1">Name <ArrowUpDown className="ml-2 h-4 w-4" /></Button></TableHead>
+                <TableHead>
+                  <Button variant="ghost" onClick={() => toggleSortOrder('supplier_name')} className="px-1">
+                    Name <ArrowUpDown className="ml-2 h-4 w-4" />
+                  </Button>
+                </TableHead>
                 <TableHead>Address</TableHead>
                 <TableHead>Telephone</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead><Button variant="ghost" onClick={() => toggleSortOrder('supplier_created_at')} className="px-1">Created At <ArrowUpDown className="ml-2 h-4 w-4" /></Button></TableHead>
+                <TableHead>
+                  <Button variant="ghost" onClick={() => toggleSortOrder('created_at')} className="px-1">
+                    Created At <ArrowUpDown className="ml-2 h-4 w-4" />
+                  </Button>
+                </TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pageLoading ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8"><div className="flex justify-center items-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div></TableCell></TableRow>
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-8">
+                    <div className="flex justify-center items-center">
+                      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                    </div>
+                  </TableCell>
+                </TableRow>
               ) : suppliers.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8"><h3 className="text-lg font-semibold">No Suppliers Found</h3><p className="text-sm text-muted-foreground">{searchTerm ? "No results for your current search." : "There are no suppliers yet."}</p></TableCell></TableRow>
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-8">
+                    <h3 className="text-lg font-semibold">No Suppliers Found</h3>
+                    <p className="text-sm text-muted-foreground">
+                      {searchTerm ? "No results for your current search." : "There are no suppliers yet."}
+                    </p>
+                  </TableCell>
+                </TableRow>
               ) : (
                 suppliers.map((supplier) => (
-                  <TableRow key={supplier.id}>
+                  <TableRow key={supplier.id} className={!supplier.is_active ? "bg-muted/50" : ""}>
                     <TableCell className="font-medium">
                       {editingId === supplier.id ? (
-                        <Input value={editData.supplier_name} onChange={(e) => handleInputChange(e, setEditData)} name="supplier_name" disabled={isSubmitting} />
+                        <Input 
+                          value={editData.supplier_name} 
+                          onChange={(e) => handleInputChange(e, setEditData)} 
+                          name="supplier_name" 
+                          disabled={isSubmitting} 
+                        />
                       ) : (
-                        // NEW: Conditional Link based on view permission
                         can('view') ? (
                           <Link href={`/Inventory/supplier/${supplier.id}`} className="flex items-center gap-2 hover:underline">
-                            <Handshake className="h-4 w-4" /><span>{supplier.supplier_name}</span>
+                            <Handshake className="h-4 w-4" />
+                            <span>{supplier.supplier_name}</span>
+                            {!supplier.is_active && (
+                              <Badge variant="outline" className="ml-2">Archived</Badge>
+                            )}
                           </Link>
                         ) : (
-                          <div className="flex items-center gap-2"><Handshake className="h-4 w-4" /><span>{supplier.supplier_name}</span></div>
+                          <div className="flex items-center gap-2">
+                            <Handshake className="h-4 w-4" />
+                            <span>{supplier.supplier_name}</span>
+                          </div>
                         )
                       )}
                     </TableCell>
-                    <TableCell>{editingId === supplier.id ? <Input value={editData.supplier_address} onChange={(e) => handleInputChange(e, setEditData)} name="supplier_address" disabled={isSubmitting} /> : supplier.supplier_address}</TableCell>
-                    <TableCell>{editingId === supplier.id ? <Input value={editData.supplier_telephone_number} onChange={(e) => handleInputChange(e, setEditData)} name="supplier_telephone_number" disabled={isSubmitting} /> : supplier.supplier_telephone_number}</TableCell>
-                    <TableCell>{editingId === supplier.id ? <Checkbox checked={editData.is_active} onCheckedChange={(c) => handleCheckboxChange(!!c, setEditData)} disabled={isSubmitting} /> : <Badge variant={supplier.is_active ? "default" : "secondary"}>{supplier.is_active ? "Active" : "Inactive"}</Badge>}</TableCell>
-                    <TableCell>{formatDate(supplier.supplier_created_at)}</TableCell>
+                    <TableCell>
+                      {editingId === supplier.id ? (
+                        <Input 
+                          value={editData.supplier_address} 
+                          onChange={(e) => handleInputChange(e, setEditData)} 
+                          name="supplier_address" 
+                          disabled={isSubmitting} 
+                        />
+                      ) : (
+                        supplier.supplier_address
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {editingId === supplier.id ? (
+                        <Input 
+                          value={editData.supplier_telephone_number} 
+                          onChange={(e) => handleInputChange(e, setEditData)} 
+                          name="supplier_telephone_number" 
+                          disabled={isSubmitting} 
+                        />
+                      ) : (
+                        supplier.supplier_telephone_number
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {editingId === supplier.id ? (
+                        <Checkbox 
+                          checked={editData.is_active} 
+                          onCheckedChange={(c) => handleCheckboxChange(!!c, setEditData)} 
+                          disabled={isSubmitting} 
+                        />
+                      ) : (
+                        <Badge variant={supplier.is_active ? "default" : "secondary"}>
+                          {supplier.is_active ? "Active" : "Archived"}
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>{formatDate(supplier.created_at)}</TableCell>
                     <TableCell className="text-right">
                       {editingId === supplier.id ? (
-                        // NEW: Conditional Edit/Cancel buttons based on 'change_supplier' permission
                         can('change') ? (
                           <div className="flex justify-end gap-2">
-                            <Button variant="ghost" size="sm" onClick={() => handleUpdate(supplier.id)} disabled={isSubmitting}><Check className="h-4 w-4 stroke-green-500" /></Button>
-                            <Button variant="ghost" size="sm" onClick={() => setEditingId(null)} disabled={isSubmitting}><X className="h-4 w-4 stroke-red-500" /></Button>
+                            <Button variant="ghost" size="sm" onClick={() => handleUpdate(supplier.id)} disabled={isSubmitting}>
+                              <Check className="h-4 w-4 stroke-green-500" />
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => setEditingId(null)} disabled={isSubmitting}>
+                              <X className="h-4 w-4 stroke-red-500" />
+                            </Button>
                           </div>
                         ) : (
                             <div className="text-muted-foreground text-xs">Read Only</div>
                         )
                       ) : (
-                        // --- DROPDOWN ACTIONS ---
                         (() => {
                           const canEdit = can('change');
                           const canDelete = can('delete');
@@ -336,13 +516,6 @@ export default function SuppliersPage() {
                                     </Button>
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end">
-                                    {canEdit && (
-                                      <DropdownMenuItem onClick={() => startEditing(supplier)}>
-                                        <Edit className="mr-2 h-4 w-4" />
-                                        <span>Edit</span>
-                                      </DropdownMenuItem>
-                                    )}
-                                    
                                     {canViewDetails && (
                                       <Link href={`/Inventory/supplier/${supplier.id}`}>
                                         <DropdownMenuItem>
@@ -352,22 +525,57 @@ export default function SuppliersPage() {
                                       </Link>
                                     )}
 
+                                    {canEdit && supplier.is_active && (
+                                      <DropdownMenuItem onClick={() => startEditing(supplier)}>
+                                        <Edit className="mr-2 h-4 w-4" />
+                                        <span>Edit</span>
+                                      </DropdownMenuItem>
+                                    )}
+                                    
+                                    {canEdit && supplier.is_active && (
+                                      <DropdownMenuItem 
+                                        onClick={() => handleSoftDelete(supplier.id)}
+                                        className="text-amber-600 focus:text-amber-600"
+                                      >
+                                        <Archive className="mr-2 h-4 w-4" />
+                                        <span>Archive</span>
+                                      </DropdownMenuItem>
+                                    )}
+
+                                    {canEdit && !supplier.is_active && (
+                                      <DropdownMenuItem 
+                                        onClick={() => handleRestore(supplier.id)}
+                                        className="text-green-600 focus:text-green-600"
+                                      >
+                                        <RotateCcw className="mr-2 h-4 w-4" />
+                                        <span>Restore</span>
+                                      </DropdownMenuItem>
+                                    )}
+
                                     {canDelete && (
                                       <AlertDialog>
                                         <AlertDialogTrigger asChild>
                                           <DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}>
                                             <Trash2 className="mr-2 h-4 w-4" />
-                                            <span>Delete</span>
+                                            <span>Permanently Delete</span>
                                           </DropdownMenuItem>
                                         </AlertDialogTrigger>
                                         <AlertDialogContent>
                                           <AlertDialogHeader>
                                             <AlertDialogTitle>Delete {supplier.supplier_name}?</AlertDialogTitle>
-                                            <AlertDialogDescription>This action cannot be undone. This will permanently delete the supplier.</AlertDialogDescription>
+                                            <AlertDialogDescription>
+                                              This action cannot be undone. This will permanently delete the supplier 
+                                              and all associated records.
+                                            </AlertDialogDescription>
                                           </AlertDialogHeader>
                                           <AlertDialogFooter>
                                             <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                            <AlertDialogAction onClick={() => handleDelete(supplier.id)} className="bg-red-600 hover:bg-red-700">Delete</AlertDialogAction>
+                                            <AlertDialogAction 
+                                              onClick={() => handleDelete(supplier.id)} 
+                                              className="bg-red-600 hover:bg-red-700"
+                                            >
+                                              Permanently Delete
+                                            </AlertDialogAction>
                                           </AlertDialogFooter>
                                         </AlertDialogContent>
                                       </AlertDialog>
@@ -377,7 +585,6 @@ export default function SuppliersPage() {
                               </div>
                             );
                           }
-                          // Fallback to show nothing if no actions are permitted
                           return null;
                         })()
                       )}
@@ -392,18 +599,42 @@ export default function SuppliersPage() {
         {totalPages > 1 && (
           <CardFooter className="flex items-center justify-between border-t py-4">
             <div className="text-xs text-muted-foreground">
-              Showing{" "}<strong>{totalCount > 0 ? (currentPage - 1) * ITEMS_PER_PAGE + 1 : 0}-{Math.min(currentPage * ITEMS_PER_PAGE, totalCount)}</strong>{" "}
+              Showing{" "}<strong>
+                {totalCount > 0 ? (currentPage - 1) * ITEMS_PER_PAGE + 1 : 0}-{Math.min(currentPage * ITEMS_PER_PAGE, totalCount)}
+              </strong>{" "}
               of <strong>{totalCount}</strong> suppliers
             </div>
             <Pagination>
               <PaginationContent>
-                <PaginationItem><PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); handlePreviousPage(); }} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} /></PaginationItem>
+                <PaginationItem>
+                  <PaginationPrevious 
+                    href="#" 
+                    onClick={(e) => { e.preventDefault(); handlePreviousPage(); }} 
+                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} 
+                  />
+                </PaginationItem>
                 {generatePageNumbers().map((page, index) => (
                   <PaginationItem key={index}>
-                    {page === '...' ? <span className="px-4 py-2">...</span> : <PaginationLink href="#" isActive={currentPage === page} onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}>{page}</PaginationLink>}
+                    {page === '...' ? (
+                      <span className="px-4 py-2">...</span>
+                    ) : (
+                      <PaginationLink 
+                        href="#" 
+                        isActive={currentPage === page} 
+                        onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}
+                      >
+                        {page}
+                      </PaginationLink>
+                    )}
                   </PaginationItem>
                 ))}
-                <PaginationItem><PaginationNext href="#" onClick={(e) => { e.preventDefault(); handleNextPage(); }} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} /></PaginationItem>
+                <PaginationItem>
+                  <PaginationNext 
+                    href="#" 
+                    onClick={(e) => { e.preventDefault(); handleNextPage(); }} 
+                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} 
+                  />
+                </PaginationItem>
               </PaginationContent>
             </Pagination>
           </CardFooter>

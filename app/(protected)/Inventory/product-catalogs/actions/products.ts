@@ -1,4 +1,4 @@
-// path: app/inventory/products/actions/products.ts
+// app\(protected)\Inventory\product-catalogs\actions\products.ts
 
 'use server';
 
@@ -68,6 +68,7 @@ async function apiFetch(urlOrEndpoint: string, options: RequestInit = {}): Promi
     }
     return response.status === 204 ? response : response;
 }
+
 type FullPaginatedResponse<T> = {
     count: number;
     next: string | null;
@@ -78,23 +79,27 @@ type FullPaginatedResponse<T> = {
 async function fetchPaginatedData<T extends z.ZodTypeAny>(
     endpoint: string,
     itemSchema: T,
-    queryParams?: { [key: string]: string | number }
+    queryParams?: { [key: string]: string | number | boolean | null }
 ): Promise<FullPaginatedResponse<z.infer<T>>> {
     const params = new URLSearchParams();
     if (queryParams) {
         Object.entries(queryParams).forEach(([key, value]) => {
-            params.append(key, String(value));
+            if (value !== null && value !== undefined) {
+                params.append(key, String(value));
+            }
         });
     }
     const response = await apiFetch(`${endpoint}?${params.toString()}`);
     const jsonData = await response.json();
     const paginatedSchema = createPaginatedResponseSchema(itemSchema);
     const parsedData = paginatedSchema.parse(jsonData);
+    
+    // Make sure to return all pagination fields including next and previous URLs
     return { 
         results: parsedData.results, 
         count: parsedData.count,
-        next: parsedData.next,
-        previous: parsedData.previous,
+        next: parsedData.next,      // This was missing
+        previous: parsedData.previous,  // This was missing
     };
 }
 
@@ -139,7 +144,7 @@ async function createItem<PayloadType extends z.ZodTypeAny, ResponseType extends
     endpoint: string,
     data: z.infer<PayloadType> | FormData,
     payloadSchema: PayloadType,
-    responseSchema: ResponseType,
+    responseSchema: ResponseType,  // This is the schema for the response
     revalidationPaths: string[] = [],
     isFormData: boolean = false
 ): Promise<z.infer<ResponseType>> {
@@ -158,7 +163,9 @@ async function createItem<PayloadType extends z.ZodTypeAny, ResponseType extends
                         formData.append(key, value, value.name);
                     } else if (typeof value === 'boolean') {
                         formData.append(key, value ? 'true' : 'false');
-                    } else if (Array.isArray(value) || (typeof value === 'object' && !Array.isArray(value) && !(value instanceof File))) {
+                    } else if (Array.isArray(value)) {
+                        formData.append(key, JSON.stringify(value));
+                    } else if (typeof value === 'object' && !Array.isArray(value) && !(value instanceof File)) {
                         formData.append(key, JSON.stringify(value));
                     } else {
                         formData.append(key, String(value));
@@ -177,7 +184,7 @@ async function createItem<PayloadType extends z.ZodTypeAny, ResponseType extends
         body: body,
     });
     const jsonData = await response.json();
-    const result = responseSchema.parse(jsonData);
+    const result = responseSchema.parse(jsonData); // Now using the response schema parameter
     revalidationPaths.forEach(path => revalidatePath(path));
     return result;
 }
@@ -204,10 +211,11 @@ async function updateItem<PayloadType extends z.ZodTypeAny, ResponseType extends
                     formData.append(key, value, value.name);
                 } else if (typeof value === 'boolean') {
                     formData.append(key, value ? 'true' : 'false');
-                } else if (Array.isArray(value) || (typeof value === 'object' && !Array.isArray(value) && !(value instanceof File))) {
+                } else if (Array.isArray(value)) {
                     formData.append(key, JSON.stringify(value));
-                }
-                else {
+                } else if (typeof value === 'object' && !Array.isArray(value) && !(value instanceof File)) {
+                    formData.append(key, JSON.stringify(value));
+                } else {
                     formData.append(key, String(value));
                 }
             }
@@ -233,12 +241,31 @@ async function deleteItem(endpoint: string, id: number, revalidationPaths: strin
     revalidationPaths.forEach(path => revalidatePath(path));
 }
 
+// New soft delete/restore functions
+async function softDeleteItem(endpoint: string, id: number, revalidationPaths: string[] = []): Promise<void> {
+    const formattedEndpoint = ensureTrailingSlash(endpoint);
+    await apiFetch(`${formattedEndpoint}${id}/soft_delete/`, { method: 'POST' });
+    revalidationPaths.forEach(path => revalidatePath(path));
+}
+
+async function restoreItem(endpoint: string, id: number, revalidationPaths: string[] = []): Promise<void> {
+    const formattedEndpoint = ensureTrailingSlash(endpoint);
+    await apiFetch(`${formattedEndpoint}${id}/restore/`, { method: 'POST' });
+    revalidationPaths.forEach(path => revalidatePath(path));
+}
+
 const PRODUCT_BASE_ENDPOINT = 'inventory/products/';
 const PRODUCT_REVALIDATION_PATHS = ['/inventory/products', '/inventory/products/[id]', '/inventory/dashboard'];
 
-export const getProducts = async (queryParams?: { [key: string]: string | number }): Promise<FullPaginatedResponse<T.Product>> => { 
+export const getProducts = async (queryParams?: { 
+    [key: string]: string | number | boolean | null 
+}): Promise<FullPaginatedResponse<T.Product>> => { 
     try {
         console.log("getProducts - queryParams:", queryParams);
+        
+        // You can pass is_active directly in queryParams
+        // Example: { page: 1, page_size: 10, is_active: true }
+        
         return await fetchPaginatedData(PRODUCT_BASE_ENDPOINT, T.productApiSchema, queryParams);
     } catch (error) {
         console.error("getProducts - Error:", error);
@@ -278,17 +305,20 @@ export const getProduct = async (id: number): Promise<T.Product> => {
 };
 
 export const createProduct = async (data: T.ProductCreatePayload): Promise<T.Product> => {
+    // Use productCreateResponseSchema instead of productApiSchema
     const result = await createItem(
         PRODUCT_BASE_ENDPOINT,
         data,
         T.productCreatePayloadSchema,
-        T.productApiSchema,
+        T.productCreateResponseSchema, // Changed from T.productApiSchema
         PRODUCT_REVALIDATION_PATHS
     );
     revalidatePath(`/inventory/products/${result.id}`);
-    return result;
+    
+    // You might want to fetch the full product after creation
+    // or cast the result if you're sure it matches
+    return result as T.Product;
 };
-
 export const updateProduct = async (id: number, data: T.ProductUpdatePayload): Promise<T.Product> => {
     const result = await updateItem(
         PRODUCT_BASE_ENDPOINT,
@@ -304,6 +334,20 @@ export const updateProduct = async (id: number, data: T.ProductUpdatePayload): P
 
 export const deleteProduct = async (id: number): Promise<void> => {
     await deleteItem(PRODUCT_BASE_ENDPOINT, id, PRODUCT_REVALIDATION_PATHS);
+};
+
+// New soft delete/restore functions for products
+export const softDeleteProduct = async (id: number): Promise<void> => {
+    await softDeleteItem(PRODUCT_BASE_ENDPOINT, id, PRODUCT_REVALIDATION_PATHS);
+};
+
+export const restoreProduct = async (id: number): Promise<void> => {
+    await restoreItem(PRODUCT_BASE_ENDPOINT, id, PRODUCT_REVALIDATION_PATHS);
+};
+
+// Toggle active status helper
+export const toggleProductActiveStatus = async (id: number, isActive: boolean): Promise<T.Product> => {
+    return await updateProduct(id, { is_active: isActive });
 };
 
 const getProductImageEndpoint = (productId: number) => `inventory/products/${productId}/images/`;
@@ -350,10 +394,19 @@ export const deleteProductImage = async (productId: number, imageId: number): Pr
     await deleteItem(getProductImageEndpoint(productId), imageId, PRODUCT_IMAGE_REVALIDATION_PATHS);
 };
 
+// Soft delete/restore for product images
+export const softDeleteProductImage = async (productId: number, imageId: number): Promise<void> => {
+    await softDeleteItem(getProductImageEndpoint(productId), imageId, PRODUCT_IMAGE_REVALIDATION_PATHS);
+};
+
+export const restoreProductImage = async (productId: number, imageId: number): Promise<void> => {
+    await restoreItem(getProductImageEndpoint(productId), imageId, PRODUCT_IMAGE_REVALIDATION_PATHS);
+};
+
 const PRODUCT_PRICE_ENDPOINT = 'inventory/product-prices/';
 const PRODUCT_PRICE_REVALIDATION_PATHS = ['/inventory/products', '/inventory/products/[id]', '/inventory/product-prices', '/inventory/dashboard'];
 
-export const getProductPrices = async (queryParams?: { [key: string]: string | number }): Promise<{ results: T.ProductPrice[]; count: number }> => {
+export const getProductPrices = async (queryParams?: { [key: string]: string | number | boolean | null }): Promise<FullPaginatedResponse<T.ProductPrice>> => {
     try {
         return await fetchPaginatedData(PRODUCT_PRICE_ENDPOINT, T.productPriceApiSchema, queryParams);
     } catch (error) {
@@ -392,11 +445,13 @@ export const updateProductPrice = async (id: number, data: T.ProductPriceUpdateP
         T.productPriceApiSchema,
         PRODUCT_PRICE_REVALIDATION_PATHS
     );
-    if (data.product) {
-        revalidatePath(`/inventory/products/${data.product}`);
-    } else if (result.product_details?.id) {
-        revalidatePath(`/inventory/products/${result.product_details.id}`);
+    
+    // Revalidate the product page if we have the product ID
+    const productId = data.product || result.product;
+    if (productId) {
+        revalidatePath(`/inventory/products/${productId}`);
     }
+    
     return result;
 };
 
@@ -404,10 +459,19 @@ export const deleteProductPrice = async (id: number): Promise<void> => {
     await deleteItem(PRODUCT_PRICE_ENDPOINT, id, PRODUCT_PRICE_REVALIDATION_PATHS);
 };
 
+// Soft delete/restore for product prices
+export const softDeleteProductPrice = async (id: number): Promise<void> => {
+    await softDeleteItem(PRODUCT_PRICE_ENDPOINT, id, PRODUCT_PRICE_REVALIDATION_PATHS);
+};
+
+export const restoreProductPrice = async (id: number): Promise<void> => {
+    await restoreItem(PRODUCT_PRICE_ENDPOINT, id, PRODUCT_PRICE_REVALIDATION_PATHS);
+};
+
 const DAMAGED_PRODUCT_ENDPOINT = 'inventory/damaged-products/';
 const DAMAGED_PRODUCT_REVALIDATION_PATHS = ['/inventory/damaged-products', '/inventory/products', '/inventory/products/[id]', '/inventory/dashboard'];
 
-export const getDamagedProducts = async (queryParams?: { [key: string]: string | number }): Promise<{ results: T.DamagedProduct[]; count: number }> => {
+export const getDamagedProducts = async (queryParams?: { [key: string]: string | number | boolean | null }): Promise<FullPaginatedResponse<T.DamagedProduct>> => {
     try {
         return await fetchPaginatedData(DAMAGED_PRODUCT_ENDPOINT, T.damagedProductApiSchema, queryParams);
     } catch (error) {
@@ -448,10 +512,21 @@ export const updateDamagedProduct = async (id: number, data: T.DamagedProductUpd
         DAMAGED_PRODUCT_REVALIDATION_PATHS
     );
     revalidatePath(`/inventory/damaged-products/${id}`);
-    revalidatePath(`/inventory/products/${result.product}`);
+    if (data.product) {
+        revalidatePath(`/inventory/products/${data.product}`);
+    }
     return result;
 };
 
 export const deleteDamagedProduct = async (id: number): Promise<void> => {
     await deleteItem(DAMAGED_PRODUCT_ENDPOINT, id, DAMAGED_PRODUCT_REVALIDATION_PATHS);
+};
+
+// Soft delete/restore for damaged products
+export const softDeleteDamagedProduct = async (id: number): Promise<void> => {
+    await softDeleteItem(DAMAGED_PRODUCT_ENDPOINT, id, DAMAGED_PRODUCT_REVALIDATION_PATHS);
+};
+
+export const restoreDamagedProduct = async (id: number): Promise<void> => {
+    await restoreItem(DAMAGED_PRODUCT_ENDPOINT, id, DAMAGED_PRODUCT_REVALIDATION_PATHS);
 };

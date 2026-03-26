@@ -1,3 +1,4 @@
+//app\(protected)\HR\Holidays\PaidLeave\PaidLeave.tsx
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -19,15 +20,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDebouncedCallback } from "use-debounce";
 import { useAuth } from "@/context/AuthContext";
-
-import { PaidLeave, PaidLeaveFormData, EmployeeListItem } from "./types/PaidLeaveTypes";
-import {
-  fetchPaidLeaves,
-  createPaidLeave,
-  updatePaidLeave,
-  deletePaidLeave,
-  fetchEmployees
-} from "./actions/PaidLeaveActions";
+import { PaidLeave, PaidLeaveFormData, EmployeeListItem } from '@/app/(protected)/HR/types/HRtypes';
+import { fetchPaidLeaves, createPaidLeave, updatePaidLeave, deletePaidLeave, fetchEmployees } from '@/app/(protected)/HR/actions/HRactions';
 
 const ITEMS_PER_PAGE = 10;
 const currentYear = new Date().getFullYear();

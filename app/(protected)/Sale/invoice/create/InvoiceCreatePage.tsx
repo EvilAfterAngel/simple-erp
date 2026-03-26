@@ -1,4 +1,4 @@
-// app/Sale/invoice/create/page.tsx
+// app\(protected)\Sale\invoice\create\InvoiceCreatePage.tsx
 "use client";
 
 import React, { useState, useEffect } from 'react';

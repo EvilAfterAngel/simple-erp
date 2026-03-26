@@ -1,8 +1,8 @@
-// app/Inventory/grn/types/GRNTypes.ts
+// app\(protected)\Inventory\grn\types\GRNTypes.ts
 
 import { User } from "@/types/user";
-import { Supplier } from "../../supplier/types/SupplierTypes";
-import { Warehouse } from "../../warehouse/types/WarehouseTypes";
+import { Supplier } from "@/app/(protected)/Inventory/supplier/types/SupplierTypes";
+import { Warehouse } from "@/app/(protected)/Settings/warehouse/types/WarehouseTypes";
 
 export interface PaginatedResponse<T> {
     count: number;
@@ -11,7 +11,6 @@ export interface PaginatedResponse<T> {
     results: T[];
 }
 
-// --- ADD THIS EXPORTED TYPE ---
 export type GRNStatus = "pending" | "reviewed" | "approved";
 
 export interface MinimalPurchaseOrder {
@@ -19,25 +18,33 @@ export interface MinimalPurchaseOrder {
   order_number: string;
   supplier: Supplier;
   status: "draft" | "ordered" | "completed" | "cancelled";
+  estimated_delivery_date?: string | null;
+  warehouse?: Warehouse;
 }
 
 export interface GoodsReceiptNote {
   id: number;
   purchase_order: MinimalPurchaseOrder;
-  supplier: Supplier;
-  warehouse: Warehouse;
-  // --- UPDATE THIS LINE TO USE THE NEW TYPE ---
-  status: GRNStatus; 
+  status: GRNStatus;
   notes: string | null;
-  received_at: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  
+  // Trackers for business workflow
+  received_by: User | null;
   reviewed_by: User | null;
   reviewed_at: string | null;
   approved_at: string | null;
-  received_by: User | null;
+  
+  // New fields for display (from serializers)
+  purchase_order_number?: string;
+  supplier_name?: string;
+  warehouse_name?: string;
+  
+  // Items
   items: GoodsReceiptItem[];
-  estimated_delivery_date: string | null;
 }
-
 
 export interface GoodsReceiptItem {
   id: number;
@@ -46,6 +53,9 @@ export interface GoodsReceiptItem {
   ordered_quantity: number;
   quantity_received: number;
   quantity_damaged: number;
+  created_at?: string;
+  updated_at?: string;
+  created_by?: User | null;
 }
 
 export interface UpdateGrnPayload {
@@ -59,15 +69,15 @@ export interface UpdateGrnPayload {
 
 export interface ApproveGRNResponse {
   status: string;
-  stock_updated: boolean;
-  purchase_challan_created: boolean;
-  return_claim_created: boolean;
-  discrepancies_found: boolean;
-  discrepancy_details: string[];
+  return_claim_created?: boolean;
+  discrepancies_found?: boolean;
+  discrepancy_details?: string[];
+  message?: string;
 }
+
 export interface ReviewGRNResponse {
   status: string;
-  grn_status: GoodsReceiptNote['status'];
-  reviewed_by: string;
-  reviewed_at: string;
+  grn_status?: GRNStatus;
+  reviewed_by?: string;
+  reviewed_at?: string;
 }

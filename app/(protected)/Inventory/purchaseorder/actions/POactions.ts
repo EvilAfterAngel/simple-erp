@@ -1,4 +1,4 @@
-// File: app/inventory/purchase-order/actions/POactions.ts
+// app/(protected)/Inventory/purchaseorder/actions/POactions.ts
 'use server';
 
 import { z } from 'zod';
@@ -6,9 +6,20 @@ import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/POtype';
-import { createPOSchema,updatePOSchema,createPurchasePaymentSchema,directRefundSchema,} from '../types/Schemas';
+import { createPOSchema, updatePOSchema, createPurchasePaymentSchema, directRefundSchema } from '../types/Schemas';
 
-const placeOrderAndPaySchema = createPurchasePaymentSchema.omit({ purchase_order: true });
+// FIX: Create a base schema without refinements for the omit operation
+const basePurchasePaymentSchema = z.object({
+    purchase_order: z.number(),
+    amount: z.number().min(0.01, "Amount must be at least 0.01"),
+    payment_type: z.number(),
+    bank_account: z.number().nullable().optional(),
+    mfs_account: z.number().nullable().optional(),
+    central_cash_account: z.number().nullable().optional(),
+});
+
+const placeOrderAndPaySchema = basePurchasePaymentSchema.omit({ purchase_order: true });
+
 const ensureTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
 
 async function handleApiError(response: Response): Promise<never> {
@@ -23,9 +34,11 @@ async function handleApiError(response: Response): Promise<never> {
       errorMessage = errorData?.detail || JSON.stringify(errorData);
     }
   } catch (e) {
+    // If parsing JSON fails, use the default error message
   }
   throw new Error(errorMessage);
 }
+
 export async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
   const accessToken = await getValidAccessToken();
   if (!accessToken) throw new Error('Authentication failed: No access token.');
@@ -85,7 +98,7 @@ const purchaseOrderEndpoint = 'inventory/purchase-orders/';
 const poDetailEndpoint = 'inventory/purchase-order-details/';
 const purchasePaymentEndpoint = 'inventory/purchase-payments/';
 const purchaseReturnEndpoint = 'inventory/purchase-returns/';
-const mainPath = '/inventory/purchase-order';
+const mainPath = '/inventory/purchaseorder';
 const returnPath = '/inventory/purchase-return';
 
 export const getPurchaseOrders = async (params?: URLSearchParams): Promise<T.PaginatedPurchaseOrders> => {
@@ -110,9 +123,17 @@ export const deletePurchaseOrder = async (id: number): Promise<void> => {
   return deleteItem(purchaseOrderEndpoint, id, [mainPath]);
 };
 
-export const cancelPurchaseOrder = async (id: number): Promise<{ status: string }> => {
+export const cancelPurchaseOrder = async (id: number): Promise<{ status: string; message: string }> => {
   const formattedEndpoint = ensureTrailingSlash(purchaseOrderEndpoint);
-  const response = await apiFetch(`${formattedEndpoint}${id}/cancel/`, { method: 'POST' });
+  const response = await apiFetch(`${formattedEndpoint}${id}/cancel-po/`, { method: 'POST' });
+  revalidatePath(mainPath);
+  revalidatePath(`${mainPath}/${id}`);
+  return response.json();
+};
+
+export const restorePurchaseOrder = async (id: number): Promise<{ status: string }> => {
+  const formattedEndpoint = ensureTrailingSlash(purchaseOrderEndpoint);
+  const response = await apiFetch(`${formattedEndpoint}${id}/restore-po/`, { method: 'POST' });
   revalidatePath(mainPath);
   revalidatePath(`${mainPath}/${id}`);
   return response.json();
@@ -143,10 +164,10 @@ export const getPurchaseOrderDetailsForSelect = async (): Promise<T.PurchaseOrde
     const data: T.PaginatedResponse<T.PurchaseOrderDetailForSelect> = await response.json();
     return data.results;
 };
+
 export const getPurchaseOrderDetails = async (): Promise<T.PurchaseOrderDetail[]> => {
   const params = new URLSearchParams({ 
     page_size: '1000',
-    // Add any other necessary parameters
   });
   const response = await apiFetch(`${poDetailEndpoint}?${params.toString()}`);
   const data: T.PaginatedResponse<T.PurchaseOrderDetail> = await response.json();

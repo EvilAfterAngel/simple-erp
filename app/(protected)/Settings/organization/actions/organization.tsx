@@ -1,16 +1,15 @@
-// erp/app/organization/actions/organization.tsx
+// app\(protected)\Settings\organization\actions\organization.ts
 'use server';
 
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import { Organization, OrganizationCreateData } from '../types/organization';
+import { Organization, OrganizationCreateData, OrganizationUpdateData, OrganizationPreference } from '../types/organization';
 
-// This helper function is excellent, no changes needed here.
+// Helper functions (keep as is)
 const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
 
-// This error handler is robust, no changes needed here.
 async function handleApiError(response: Response): Promise<never> {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
     let errorData;
@@ -31,10 +30,9 @@ async function handleApiError(response: Response): Promise<never> {
     throw new Error(errorMessage);
 }
 
-// This API fetch utility is perfect, now with optional authentication.
 async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
     const accessToken = await getValidAccessToken();
-    
+
     const headers = new Headers(options.headers || {});
     if (accessToken) {
         headers.set('Authorization', `Bearer ${accessToken}`);
@@ -43,7 +41,7 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
     if (!(options.body instanceof FormData)) {
         headers.set('Content-Type', 'application/json');
     }
-    
+
     const cleanEndpoint = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
     const url = `${API_BASE_URL}${cleanEndpoint}`;
 
@@ -58,29 +56,33 @@ async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Re
     return response;
 }
 
+// Validation schemas
 const organizationCreateSchema = z.object({
     name: z.string().min(1, "Name is required"),
     address: z.string().min(1, "Address is required"),
     phone: z.string().min(1, "Phone is required"),
 });
 
+const organizationUpdateSchema = z.object({
+    name: z.string().min(1, "Name is required").optional(),
+    address: z.string().min(1, "Address is required").optional(),
+    phone: z.string().min(1, "Phone is required").optional(),
+});
 
-// --- CHANGE #1: Update Endpoints to Match New URL Structure ---
-// The main project urls.py has a prefix of 'organization/'
-// The app's urls.py has 'organizations/...'
+// API Endpoints
 const ORG_PUBLIC_ENDPOINT = 'organization/organizations/';
 const ORG_ADMIN_ENDPOINT = 'organization/organizations/admin/';
 const PREF_ENDPOINT = 'organization/organizations/preferences/';
-// --- END OF CHANGE #1 ---
-
 
 const ORG_REVALIDATE_PATH = '/organization';
 
-// Fetch list of organizations (public access) - Uses public endpoint
+// --- Organization CRUD Operations ---
+
+// Fetch list of organizations (public access - only active)
 export const getAllOrganizations = async (): Promise<Organization[]> => {
     const response = await apiFetch(ORG_PUBLIC_ENDPOINT);
     const data = await response.json();
-    return data.results; // Ensure you are returning the results array from pagination
+    return data.results;
 };
 
 // Fetch details for a single organization (public access)
@@ -89,7 +91,7 @@ export const getOrganizationDetail = async (id: number): Promise<Organization> =
     return response.json();
 };
 
-// Create a new organization (Admin only) - Uses admin endpoint
+// Create a new organization (Admin only)
 export const createOrganization = async (data: OrganizationCreateData): Promise<Organization> => {
     const validatedData = organizationCreateSchema.parse(data);
     const response = await apiFetch(ORG_ADMIN_ENDPOINT, {
@@ -100,27 +102,53 @@ export const createOrganization = async (data: OrganizationCreateData): Promise<
     return response.json();
 };
 
-// Update organization (Admin only) - Uses admin endpoint
-export const updateOrganization = async (id: number, data: FormData | Partial<Organization>): Promise<Organization> => {
-    const isFormData = data instanceof FormData;
-    const body = isFormData ? data : JSON.stringify(data);
-    
+// Update organization (Admin only)
+export const updateOrganization = async (id: number, data: OrganizationUpdateData): Promise<Organization> => {
+    const validatedData = organizationUpdateSchema.parse(data);
     const response = await apiFetch(`${ORG_ADMIN_ENDPOINT}${id}/`, {
         method: 'PATCH',
-        body: body,
+        body: JSON.stringify(validatedData)
     });
     revalidatePath(ORG_REVALIDATE_PATH);
     revalidatePath(`${ORG_REVALIDATE_PATH}/edit/${id}`);
     return response.json();
 };
 
-// Delete an organization (Admin only) - Uses admin endpoint
-export const deleteOrganization = async (id: number): Promise<void> => {
-    await apiFetch(`${ORG_ADMIN_ENDPOINT}${id}/`, {
+// Update organization with logo (using FormData)
+export const updateOrganizationWithLogo = async (id: number, formData: FormData): Promise<Organization> => {
+    const response = await apiFetch(`${ORG_ADMIN_ENDPOINT}${id}/`, {
+        method: 'PATCH',
+        body: formData,
+    });
+    revalidatePath(ORG_REVALIDATE_PATH);
+    revalidatePath(`${ORG_REVALIDATE_PATH}/edit/${id}`);
+    return response.json();
+};
+
+// Archive (soft delete) organization
+export const archiveOrganization = async (id: number): Promise<void> => {
+    await apiFetch(`${ORG_ADMIN_ENDPOINT}${id}/archive/`, {
+        method: 'POST'
+    });
+    revalidatePath(ORG_REVALIDATE_PATH);
+};
+
+// Restore organization (superuser only)
+export const restoreOrganization = async (id: number): Promise<void> => {
+    await apiFetch(`${ORG_ADMIN_ENDPOINT}${id}/restore/`, {
+        method: 'POST'
+    });
+    revalidatePath(ORG_REVALIDATE_PATH);
+};
+
+// Hard delete organization (superuser only)
+export const hardDeleteOrganization = async (id: number): Promise<void> => {
+    await apiFetch(`${ORG_ADMIN_ENDPOINT}${id}/hard-delete/`, {
         method: 'DELETE'
     });
     revalidatePath(ORG_REVALIDATE_PATH);
 };
+
 // Delete only the logo of an organization (Admin only)
 export const deleteOrganizationLogo = async (id: number): Promise<void> => {
     await apiFetch(`${ORG_ADMIN_ENDPOINT}${id}/delete-logo/`, {
@@ -133,53 +161,75 @@ export const deleteOrganizationLogo = async (id: number): Promise<void> => {
 // --- Organization Preference Actions ---
 
 // Fetch user's organization preferences
-export const getOrganizationPreferences = async (): Promise<any[]> => {
+export const getOrganizationPreferences = async (): Promise<OrganizationPreference[]> => {
     const response = await apiFetch(PREF_ENDPOINT);
     const data = await response.json();
-    return data.results; // Ensure you are returning the results array
+    return data.results;
+};
+
+// Create a new organization preference
+export const createOrganizationPreference = async (organizationId: number): Promise<OrganizationPreference> => {
+    const response = await apiFetch(PREF_ENDPOINT, {
+        method: 'POST',
+        body: JSON.stringify({
+            organization: organizationId,
+            is_active: false // Default to inactive unless setting as active
+        })
+    });
+    revalidatePath('/profile/settings');
+    return response.json();
+};
+
+// Update organization preference
+export const updateOrganizationPreference = async (preferenceId: number, isActive: boolean): Promise<OrganizationPreference> => {
+    const response = await apiFetch(`${PREF_ENDPOINT}${preferenceId}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+            is_active: isActive
+        })
+    });
+    revalidatePath('/profile/settings');
+    return response.json();
+};
+
+// Delete organization preference
+export const deleteOrganizationPreference = async (preferenceId: number): Promise<void> => {
+    await apiFetch(`${PREF_ENDPOINT}${preferenceId}/`, {
+        method: 'DELETE'
+    });
+    revalidatePath('/profile/settings');
 };
 
 // Set an active organization for the current user
-export const setActiveOrganization = async (organizationId: number, p0: boolean): Promise<void> => {
-    await apiFetch(`${PREF_ENDPOINT}set-active/`, {
+export const setActiveOrganization = async (organizationId: number): Promise<OrganizationPreference> => {
+    const response = await apiFetch(`${PREF_ENDPOINT}set-active/`, {
         method: 'POST',
         body: JSON.stringify({
-            // --- CHANGE #2: Fix the payload key ---
-            // The backend serializer expects the key "organization".
-            organization: organizationId,
-            // --- END OF CHANGE #2 ---
+            organization_id: organizationId, // Changed from 'organization' to 'organization_id' to match SetActiveOrganizationSerializer
         }),
     });
     revalidatePath('/profile/settings');
-    revalidatePath('/dashboard'); 
+    revalidatePath('/dashboard');
+    return response.json();
 };
 
-export const getPublicOrganization = async (): Promise<Organization | null> => {
+// Get the active organization preference for the current user
+export const getActiveOrganizationPreference = async (): Promise<OrganizationPreference | null> => {
     try {
-        // Call the new, specific endpoint we created.
-        const response = await apiFetch(`${ORG_PUBLIC_ENDPOINT}get-default-public/`);
-        if (response.status === 204 || !response.body) {
-            return null;
-        }
+        const response = await apiFetch(`${PREF_ENDPOINT}get-active/`);
         return response.json();
     } catch (error) {
-        // This will happen if no organizations exist in the DB (404).
-        console.warn("Could not fetch public organization:", (error as Error).message);
+        console.warn("Could not fetch active organization preference:", (error as Error).message);
         return null;
     }
 };
 
-// Get the active organization for the current user
-export const getActiveOrganization = async (): Promise<any | null> => {
+// Get the active organization for the current user (returns organization object)
+export const getActiveOrganization = async (): Promise<Organization | null> => {
     try {
-        const response = await apiFetch(`${PREF_ENDPOINT}get-active/`);
-        // The backend returns the full preference object, which includes the nested organization
-        const data = await response.json();
-        // The Organization details are nested under the 'organization' key in the response
-        return data.organization || null;
+        const preference = await getActiveOrganizationPreference();
+        return preference?.organization || null;
     } catch (error) {
-        // If the API returns a 404 (no active org), handleApiError will throw.
-        // We can catch it here to return null gracefully.
         console.warn("Could not fetch active organization:", (error as Error).message);
         return null;
     }
@@ -188,16 +238,39 @@ export const getActiveOrganization = async (): Promise<any | null> => {
 // Get the active organization ID for the current user
 export const getUserActiveOrganizationId = async (): Promise<number | null> => {
     try {
-        const activeOrgPreference = await getActiveOrganization();
-        return activeOrgPreference?.id || null;
+        const activeOrg = await getActiveOrganization();
+        return activeOrg?.id || null;
     } catch (error) {
         console.error("Error fetching user active organization ID:", error);
         return null;
     }
 };
 
-// Additional utility function to check if user has active organization
+// Check if user has active organization
 export const hasActiveOrganization = async (): Promise<boolean> => {
     const activeOrgId = await getUserActiveOrganizationId();
     return activeOrgId !== null;
+};
+
+// Get public organization (first organization for public pages)
+export const getPublicOrganization = async (): Promise<Organization | null> => {
+    try {
+        const response = await apiFetch(`${ORG_PUBLIC_ENDPOINT}get-default-public/`);
+        if (response.status === 204 || !response.body) {
+            return null;
+        }
+        return response.json();
+    } catch (error) {
+        console.warn("Could not fetch public organization:", (error as Error).message);
+        return null;
+    }
+};
+
+export const createOrganizationWithLogo = async (formData: FormData): Promise<Organization> => {
+    const response = await apiFetch(ORG_ADMIN_ENDPOINT, {
+        method: 'POST',
+        body: formData, // Don't set Content-Type header, let browser set it with boundary
+    });
+    revalidatePath(ORG_REVALIDATE_PATH);
+    return response.json();
 };

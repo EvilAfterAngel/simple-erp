@@ -1,9 +1,8 @@
-// app/Sale/challan/types/challanTypes.ts
+// app/(protected)/Sale/challan/types/challanTypes.ts
 
 import { Branch } from "@/app/(protected)/Settings/branch/types/branchtypes";
 
-
-
+// Reuse types from invoice if possible
 interface SimpleCustomer {
   id: number;
   customer_name: string;
@@ -12,29 +11,39 @@ interface SimpleCustomer {
   total_due: string;
 }
 
-// UPDATE: Add missing properties to SimpleInvoice
+// Match your backend Invoice model
 interface SimpleInvoice {
-    delivery_status: string;
-    id: number;
-    invoice_number: string;
-    customer: SimpleCustomer;
-    delivery_method?: string; // ADD THIS
-    shipping_address?: string; // ADD THIS
-    notes?: string; // ADD THIS
+  id: number;
+  invoice_number: string;
+  customer: SimpleCustomer;
+  delivery_status: "NONE" | "PAID_BY_CUSTOMER" | "PAID_BY_BRANCH" | "FREE";
+  delivery_charge: string;
+  delivery_charge_paid: string;
+  grand_total: string;
+  total_amount: string;
+  paid_amount: string;
+  due_amount: string;
 }
 
-export type ChallanStatus = 'in_progress' | 'delivered' | 'booking' | 'returned' | 'exchanged' | 'cancelled';
+// Match your backend Challan model
+export type ChallanStatus =
+  | "in_progress"
+  | "delivered"
+  | "booking"
+  | "returned"
+  | "exchanged"
+  | "cancelled";
 
-export type ChallanItemStatus = 
-  | 'BOOKED' 
-  | 'PREPARED' 
-  | 'IN_TRANSIT' 
-  | 'DELIVERED' 
-  | 'PENDING_TRANSFER' 
-  | 'BACKORDERED';
+// Match your backend ChallanItem.FulfillmentStatus exactly
+export type ChallanItemStatus =
+  | "BOOKED"
+  | "PREPARED"
+  | "IN_TRANSIT"
+  | "DELIVERED"
+  | "PENDING_TRANSFER"
+  | "BACKORDERED";
 
 export interface Challan {
-  invoice_due_amount: string;
   id: number;
   invoice: SimpleInvoice;
   branch: number;
@@ -44,23 +53,31 @@ export interface Challan {
   updated_at: string;
   created_by: number;
   created_by_email?: string;
-  invoice_paid_amount: string;
-  invoice_total_amount: string;
+
+  // These come from the invoice via serializer
+  invoice_number?: string;
+  invoice_total_amount?: string;
+  invoice_paid_amount?: string;
+  invoice_due_amount?: string;
 }
 
 export interface ChallanItem {
-  product_sku: string;
   id: number;
   challan: number;
   invoice_item: number;
-  product_name: string;
-  invoice_number: string;
   quantity: number;
-  status: 'BOOKED' | 'PREPARED' | 'IN_TRANSIT' | 'DELIVERED' | 'PENDING_TRANSFER' | 'BACKORDERED';
-  status_display: string;
+  status: ChallanItemStatus;
+  status_display: string; // From get_status_display()
   notes: string | null;
   created_by: number;
   created_by_email?: string;
+  created_at: string;
+  updated_at: string;
+
+  // Denormalized fields from related models (from serializer)
+  product_name: string;
+  product_sku: string;
+  invoice_number: string;
   total_price: number;
 }
 
@@ -80,8 +97,6 @@ export interface ChallanItemListResponse {
 
 export interface DetailedChallan extends Challan {
   items: ChallanItem[];
-  invoice_number?: string;
-  customer_name?: string;
 }
 
 export interface UpdateChallanPayload {
@@ -99,20 +114,24 @@ export type ChallanListQueryParams = {
   page?: number;
   page_size?: number;
   search?: string;
+  ordering?: string;
+  status?: ChallanStatus;
+  branch?: number;
+  date_from?: string;
+  date_to?: string;
 };
 
 export type ChallanItemListQueryParams = {
   page?: number;
   page_size?: number;
   search?: string;
-  ordering?: 
-    | 'id' | '-id' 
-    | 'status' | '-status' 
-    | 'challan__id' | '-challan__id';
+  ordering?: string;
   challan?: number;
+  invoice_item?: number;
+  status?: ChallanItemStatus;
 };
 
-export type HydratedChallanForPrint = Omit<Challan, 'branch'> & {
+export type HydratedChallanForPrint = Omit<Challan, "branch"> & {
   items: ChallanItem[];
   branch: Branch | null;
 };

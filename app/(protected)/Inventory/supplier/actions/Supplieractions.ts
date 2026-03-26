@@ -1,4 +1,3 @@
-// app/Inventory/supplier/actions/Supplieractions.ts
 'use server';
 
 import { z } from 'zod';
@@ -6,7 +5,14 @@ import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
 import * as T from '../types/SupplierTypes';
-import { paginatedPurchaseOrderHistorySchema, paginatedSupplierPaymentDetailSchema, paginatedSupplierSchema, supplierApiSchema } from '../types/SupplierTypes';
+import { 
+    paginatedPurchaseOrderHistorySchema, 
+    paginatedSupplierPaymentDetailSchema, 
+    paginatedSupplierSchema, 
+    supplierApiSchema,
+    supplierPayloadSchema,
+    SupplierListQueryParams
+} from '../types/SupplierTypes';
 
 const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
 
@@ -79,20 +85,7 @@ async function deleteItem(endpoint: string, id: number): Promise<void> {
 const SUPPLIER_ENDPOINT = 'inventory/suppliers/';
 const SUPPLIER_REVALIDATION_PATHS = ['/inventory/supplier', '/purchasing/suppliers'];
 
-const supplierPayloadSchema = z.object({
-    supplier_name: z.string().min(1, "Supplier name is required"),
-    supplier_address: z.string().min(1, "Address is required"),
-    supplier_telephone_number: z.string().min(10, "A valid telephone number is required").optional().or(z.literal('')),
-    is_active: z.boolean().optional()
-});
 export type SupplierPayload = z.infer<typeof supplierPayloadSchema>;
-
-export type SupplierListQueryParams = {
-    page?: number;
-    page_size?: number;
-    search?: string;
-    ordering?: 'supplier_name' | '-supplier_name' | 'supplier_created_at' | '-supplier_created_at';
-};
 
 export const getSuppliers = async (queryParams?: SupplierListQueryParams): Promise<{ results: T.Supplier[]; count: number }> => {
     const params = new URLSearchParams();
@@ -145,6 +138,16 @@ export const deleteSupplier = async (id: number) => {
     SUPPLIER_REVALIDATION_PATHS.forEach(path => revalidatePath(path));
 };
 
+// Soft delete function (if you want to expose it)
+export const softDeleteSupplier = async (id: number) => {
+    return updateSupplier(id, { is_active: false });
+};
+
+// Restore function
+export const restoreSupplier = async (id: number) => {
+    return updateSupplier(id, { is_active: true });
+};
+
 const PURCHASE_ORDER_ENDPOINT = 'inventory/purchase-orders/';
 
 export const getSupplierPurchaseOrders = async (
@@ -152,7 +155,7 @@ export const getSupplierPurchaseOrders = async (
     queryParams?: { page?: number; page_size?: number }
 ): Promise<{ results: T.PurchaseOrderHistoryItem[]; count: number }> => {
     const params = new URLSearchParams();
-    params.append('supplier', String(supplierId)); // Filter by supplier
+    params.append('supplier', String(supplierId));
     if (queryParams) {
         if (queryParams.page) params.append('page', String(queryParams.page));
         if (queryParams.page_size) params.append('page_size', String(queryParams.page_size));
@@ -170,7 +173,7 @@ export const getSupplierTransactionHistory = async (
     queryParams?: { page?: number; page_size?: number }
 ): Promise<{ results: T.SupplierPaymentDetail[]; count: number }> => {
     const params = new URLSearchParams();
-    params.append('supplier', String(supplierId)); // Filter by supplier
+    params.append('supplier', String(supplierId));
     if (queryParams) {
         if (queryParams.page) params.append('page', String(queryParams.page));
         if (queryParams.page_size) params.append('page_size', String(queryParams.page_size));
@@ -179,4 +182,18 @@ export const getSupplierTransactionHistory = async (
     const jsonData = await response.json();
     const parsedData = paginatedSupplierPaymentDetailSchema.parse(jsonData);
     return { results: parsedData.results, count: parsedData.count };
+};
+
+// Optional: Get branches for tenant isolation
+const BRANCH_ENDPOINT = 'branches/'; // Adjust this endpoint as needed
+
+export const getBranches = async (): Promise<{ id: number; name: string; code: string }[]> => {
+    try {
+        const response = await apiFetch(BRANCH_ENDPOINT);
+        const jsonData = await response.json();
+        return jsonData.results || jsonData;
+    } catch (error) {
+        console.error("Failed to fetch branches:", error);
+        return [];
+    }
 };

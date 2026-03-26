@@ -1,9 +1,12 @@
 //app\(protected)\Sale\invoice-receipts\payment-receipts\types\paymentreceiptstypes.ts
 
 // Import necessary types from other modules
-import { MinimalCustomer, MinimalBranch, MinimalUser, MinimalReturn } from "@/app/(protected)/Sale/invoice/types/invoiceType";
+import { MinimalCustomer, MinimalBranch } from "@/app/(protected)/Sale/invoice/types/invoiceType";
 import { Product } from "@/app/(protected)/Inventory/product-catalogs/ProductTypes/ProductType";
-import { Organization } from "@/app/Settings/organization/types/organization";
+import { Organization } from "@/app/(protected)/Settings/organization/types/organization";
+import { MinimalUser } from "@/app/(protected)/Settings/users/types/UserTypes";
+import { MinimalReturn } from "../../../SOCL/types/types";
+
 
 // --- Account Details Types ---
 export interface BankDetails {

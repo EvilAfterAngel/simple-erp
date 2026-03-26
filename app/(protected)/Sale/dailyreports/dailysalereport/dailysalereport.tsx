@@ -1,3 +1,4 @@
+// app\(protected)\Sale\dailyreports\dailysalereport\dailysalereport.tsx
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";

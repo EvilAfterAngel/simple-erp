@@ -1,6 +1,6 @@
 // app/HR/Attendance-Summary/[id]/page.tsx
 
-import { getEmployeeAttendanceLog } from '../actions/employee-summariesActions';
+import { getEmployeeAttendanceLog } from '@/app/(protected)/HR/actions/HRactions';
 import { AttendanceLogClient } from './AttendanceLogClient';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 

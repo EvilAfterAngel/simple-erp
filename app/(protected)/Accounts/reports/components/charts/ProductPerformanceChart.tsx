@@ -1,172 +1,110 @@
-// components/charts/ProductPerformanceChart.tsx
-'use client';
+// app/(protected)/Accounts/features/reports/components/charts/ProductPerformanceChart.tsx
+"use client";
 
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { useTheme } from 'next-themes';
-import { useEffect, useState } from 'react';
-import { ProductPerformanceReportItem } from '../../types/Types';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { useTheme } from "next-themes";
+import { useEffect, useState } from "react";
 
-// Helper to get CSS variables safely (works on client only)
-const getCssVariable = (name: string): string => {
-  if (typeof window === 'undefined') return '';
-  const rootStyles = getComputedStyle(document.documentElement);
-  const value = rootStyles.getPropertyValue(name).trim();
-  return value || '';
-};
+interface ProductPerformanceChartProps {
+    data: Array<{
+        product_name: string;
+        product_sku: string;
+        units_sold: number;
+        total_revenue: number;
+    }>;
+    height?: number;
+}
 
-const getChartColorsFromTheme = (theme: string) => {
-  // Default light theme colors as fallback
-  const defaultColors = {
-    grid: '#e2e8f0',
-    text: '#020817',
-    card: '#ffffff',
-    cardForeground: '#020817',
-    series1: '#3b82f6', // blue
-    series2: '#10b981', // green
-  };
+export function ProductPerformanceChart({ data, height = 250 }: ProductPerformanceChartProps) {
+    const { theme, resolvedTheme } = useTheme();
+    const [mounted, setMounted] = useState(false);
+    const [chartColors, setChartColors] = useState({
+        grid: "#e2e8f0",
+        text: "#020817",
+        tooltipBg: "#ffffff",
+        tooltipText: "#020817",
+        revenue: "#3b82f6",
+        units: "#10b981",
+    });
 
-  // If we can't get computed styles yet, return defaults
-  if (typeof window === 'undefined') return defaultColors;
+    const currentTheme = resolvedTheme || theme || "light";
 
-  try {
-    // Get the current theme class from body or root
-    const isDark = theme === 'dark';
-    const bodyClasses = document.body.className;
-    
-    // Determine which theme class is active
-    let themeClass = '';
-    if (bodyClasses.includes('theme-blue')) themeClass = 'theme-blue';
-    else if (bodyClasses.includes('theme-green')) themeClass = 'theme-green';
-    else if (bodyClasses.includes('theme-orange')) themeClass = 'theme-orange';
-    else if (bodyClasses.includes('theme-red')) themeClass = 'theme-red';
-    else if (bodyClasses.includes('theme-rose')) themeClass = 'theme-rose';
-    else if (bodyClasses.includes('theme-violet')) themeClass = 'theme-violet';
-    else if (bodyClasses.includes('theme-yellow')) themeClass = 'theme-yellow';
+    useEffect(() => {
+        setMounted(true);
+        const getColors = () => {
+            const isDark = currentTheme === "dark";
+            setChartColors({
+                grid: isDark ? "#334155" : "#e2e8f0",
+                text: isDark ? "#f1f5f9" : "#020817",
+                tooltipBg: isDark ? "#1e293b" : "#ffffff",
+                tooltipText: isDark ? "#f1f5f9" : "#020817",
+                revenue: isDark ? "#60a5fa" : "#3b82f6",
+                units: isDark ? "#34d399" : "#10b981",
+            });
+        };
+        getColors();
+    }, [currentTheme]);
 
-    // Get colors with theme prefix if available
-    const getColor = (colorName: string) => {
-      // Try theme-specific variable first
-      if (themeClass) {
-        const themeColor = getCssVariable(`--${colorName}`);
-        if (themeColor) return themeColor;
-      }
-      // Fall back to base variable
-      const baseColor = getCssVariable(`--${colorName}`);
-      return baseColor || defaultColors[colorName as keyof typeof defaultColors];
-    };
+    const chartData = data.map((item) => ({
+        name: item.product_name.substring(0, 15) + (item.product_name.length > 15 ? "..." : ""),
+        revenue: item.total_revenue,
+        units: item.units_sold,
+    }));
 
-    const colors = {
-      grid: getCssVariable(isDark ? '--border' : '--border'),
-      text: getCssVariable(isDark ? '--foreground' : '--foreground'),
-      card: getCssVariable(isDark ? '--card' : '--card'),
-      cardForeground: getCssVariable(isDark ? '--card-foreground' : '--card-foreground'),
-      // Use chart colors from theme variables
-      series1: getColor('chart-1'),
-      series2: getColor('chart-2'),
-    };
+    if (!mounted) {
+        return <div className="flex items-center justify-center h-full">Loading chart...</div>;
+    }
 
-    return colors;
-  } catch (error) {
-    console.warn('Error getting theme colors:', error);
-    return defaultColors;
-  }
-};
-
-export function ProductPerformanceChart({ data }: { data: ProductPerformanceReportItem[] }) {
-  const { theme, resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  
-  // Wait for component to mount to avoid SSR mismatch
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // Use resolvedTheme if available, otherwise theme
-  const currentTheme = resolvedTheme || theme || 'light';
-  const colors = getChartColorsFromTheme(currentTheme);
-  
-  // Prepare chart data
-  const chartData = data.slice(0, 5).map(item => ({
-    name: item.product_name.substring(0, 15) + (item.product_name.length > 15 ? '...' : ''),
-    revenue: item.total_revenue,
-    units: item.units_sold,
-    product: item,
-  }));
-  
-  // Don't render chart until mounted (client-side only)
-  if (!mounted) {
     return (
-      <div className="h-[300px] flex items-center justify-center">
-        <div className="text-muted-foreground">Loading chart...</div>
-      </div>
+        <ResponsiveContainer width="100%" height={height}>
+            <BarChart data={chartData} margin={{ top: 10, right: 15, left: 0, bottom: 60 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} strokeOpacity={0.3} />
+                <XAxis
+                    dataKey="name"
+                    stroke={chartColors.text}
+                    strokeOpacity={0.7}
+                    tick={{ fontSize: 10, fill: chartColors.text, opacity: 0.7 }}
+                    angle={-45}
+                    textAnchor="end"
+                    height={60}
+                    interval={0}
+                />
+                <YAxis
+                    yAxisId="left"
+                    stroke={chartColors.text}
+                    strokeOpacity={0.7}
+                    tickFormatter={(value) => {
+                        if (value >= 1000000) return `৳${(value / 1000000).toFixed(1)}M`;
+                        if (value >= 1000) return `৳${(value / 1000).toFixed(1)}K`;
+                        return `৳${value}`;
+                    }}
+                    width={55}
+                />
+                <YAxis
+                    yAxisId="right"
+                    orientation="right"
+                    stroke={chartColors.text}
+                    strokeOpacity={0.7}
+                    width={40}
+                />
+                <Tooltip
+                    contentStyle={{
+                        backgroundColor: chartColors.tooltipBg,
+                        border: `1px solid ${chartColors.grid}`,
+                        borderRadius: "6px",
+                        color: chartColors.tooltipText,
+                        fontSize: "12px",
+                        padding: "8px 12px",
+                    }}
+                    formatter={(value, name) => {
+                        if (name === "revenue") return [`৳${Number(value).toLocaleString()}`, "Revenue"];
+                        return [value, "Units Sold"];
+                    }}
+                />
+                <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} iconSize={10} iconType="circle" />
+                <Bar yAxisId="left" dataKey="revenue" fill={chartColors.revenue} name="Revenue" radius={[4, 4, 0, 0]} />
+                <Bar yAxisId="right" dataKey="units" fill={chartColors.units} name="Units Sold" radius={[4, 4, 0, 0]} />
+            </BarChart>
+        </ResponsiveContainer>
     );
-  }
-  
-  return (
-    <ResponsiveContainer width="100%" height={300}>
-      <BarChart data={chartData}>
-        <CartesianGrid 
-          strokeDasharray="3 3" 
-          stroke={colors.grid}
-          strokeOpacity={0.3}
-        />
-        <XAxis 
-          dataKey="name" 
-          stroke={colors.text}
-          strokeOpacity={0.7}
-          angle={-45}
-          textAnchor="end"
-          height={60}
-          fontSize={12}
-        />
-        <YAxis 
-          yAxisId="left"
-          stroke={colors.text}
-          strokeOpacity={0.7}
-          tickFormatter={(value) => `TK${Number(value).toLocaleString()}`} 
-        />
-        <YAxis 
-          yAxisId="right"
-          orientation="right"
-          stroke={colors.text}
-          strokeOpacity={0.7}
-        />
-        <Tooltip 
-          contentStyle={{
-            backgroundColor: colors.card,
-            border: `1px solid ${colors.grid}`,
-            borderRadius: 'var(--radius)',
-            color: colors.cardForeground,
-            fontSize: '14px',
-          }}
-          formatter={(value, name) => {
-            if (name === 'revenue') return [`TK${Number(value).toLocaleString()}`, 'Revenue'];
-            return [value, 'Units Sold'];
-          }}
-          labelFormatter={(label) => ''}
-        />
-        <Legend 
-          wrapperStyle={{
-            color: colors.text,
-            opacity: 0.9,
-            fontSize: '12px',
-          }}
-        />
-        <Bar 
-          yAxisId="left"
-          dataKey="revenue" 
-          fill={colors.series1}
-          name="Revenue"
-          radius={[4, 4, 0, 0]}
-        />
-        <Bar 
-          yAxisId="right"
-          dataKey="units" 
-          fill={colors.series2}
-          name="Units Sold"
-          radius={[4, 4, 0, 0]}
-        />
-      </BarChart>
-    </ResponsiveContainer>
-  );
 }

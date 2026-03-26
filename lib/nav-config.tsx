@@ -116,10 +116,13 @@ export const FULL_NAV_ITEMS: NavItem[] = [
   // --- Projects (Shared) ---
   {
     title: "Projects",
-    url: "/project-management",
+    url: "/Projects",
     icon: FolderTree,
     departments: ['Sale', 'Inventory', 'Administrator'],
     permission: "view_project",
+    items: [
+      { title: "Projects Dashboard", url: "/Projects/dashboard", permission: "view_projectdashboard" },
+    ],
   },
 
   // --- Administration ---
@@ -130,10 +133,14 @@ export const FULL_NAV_ITEMS: NavItem[] = [
     departments: ['Administrator'], 
     permission: "view_customuser", // Only users with view_customuser (Admins) see this
     items: [
+      { title: "All Settings", url: "/Settings", permission: "view_settings" },
+      { title: "Manage Branch", url: "/Settings?page=branch", permission: "view_branch" },
+      { title: "Manage Department", url: "/Settings?page=department", permission: "view_department" },
+      { title: "Manage Organizations", url: "/Settings?page=organization", permission: "view_organization" },
+      { title: "Role & Permission", url: "/Settings?page=RolePermissions", permission: "view_group" },
+      { title: "Manage UI Access", url: "/Settings?page=access_control", permission: "view_access_control" },
       { title: "Manage Users", url: "/Settings?page=users", permission: "view_customuser" },
       { title: "Activity Log", url: "/Settings/userActivities", permission: "view_useractivity" },
-      { title: "Manage Branches", url: "/Settings?page=branches", permission: "view_branch" },
-      { title: "Manage Departments", url: "/Settings?page=departments", permission: "view_department" },
     ]
   },
 ];

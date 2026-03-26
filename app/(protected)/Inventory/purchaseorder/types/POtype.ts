@@ -1,18 +1,15 @@
-// app/Inventory/purchaseorder/types/POtype.ts
-
-export interface MinimalUser {
-  id: number;
-  emp_id: string;
-  email: string;
-  full_name: string;
-}
+// app/(protected)/Inventory/purchaseorder/types/POtype.ts
+import { MinimalUser } from "@/app/(protected)/Settings/users/types/UserTypes";
 
 export interface SimpleSupplier {
   id: number;
   supplier_name: string;
   supplier_address: string;
   supplier_telephone_number: string;
-  supplier_balance?: string | number;
+  supplier_balance?: string;
+  total_purchased?: string;
+  total_paid?: string;
+  total_due?: string;
 }
 
 export interface SimpleWarehouse {
@@ -22,15 +19,21 @@ export interface SimpleWarehouse {
   warehouse_telephone_number: string;
 }
 
+export interface SimpleBranch {
+  id: number;
+  name: string;
+}
+
 export type PurchaseOrderStatus = 'draft' | 'ordered' | 'completed' | 'cancelled';
 
 export interface PurchaseOrderDetail {
   id: number;
   order: number;
-  order_number: string;
-  product: number;
-  product_name: string;
-  product_sku: string;
+  product: {
+    id: number;
+    product_sku: string | null;
+    product_name: string;
+  };
   quantity: number;
   unit_cost: string;
   total_price: string;
@@ -41,28 +44,48 @@ export interface PurchaseOrderDetail {
   subtotal: string;
   payment_type: string;
   payment_status: string;
-  created_by: number;
   is_returned: boolean;
   return_date: string | null;
+  created_by: MinimalUser;
+  created_by_email?: string;
+  updated_by?: MinimalUser | null;
+  updated_by_email?: string;
+  created_at?: string;
+  created_at_local?: string;
+  updated_at?: string;
+  updated_at_local?: string;
+  is_active?: boolean;
 }
 
 export interface PurchaseOrder {
-  created_by_email: string;
   id: number;
   order_number: string;
+  branch?: number;
+  branch_name?: string;
   supplier: SimpleSupplier;
   warehouse: SimpleWarehouse;
   order_date: string;
   created_at: string;
+  created_at_local?: string;
   updated_at: string;
+  updated_at_local?: string;
   created_by: MinimalUser;
+  created_by_email?: string;
+  updated_by?: MinimalUser | null;
+  updated_by_email?: string;
   status: PurchaseOrderStatus;
   estimated_delivery_date: string | null;
-  details: PurchaseOrderDetail[];
-  branch_id: number | null;
+  is_active?: boolean;
+  deleted_at?: string | null;
+  
+  // Nested data
+  details?: PurchaseOrderDetail[];
+  
+  // Calculated fields
   paid_amount: string;
   supplier_balance: string;
-  supplier_total_due: string;
+  total_order_value: string;
+  total_value?: string; // Alias for total_order_value
 }
 
 export interface PurchasePayment {
@@ -83,25 +106,25 @@ export interface PurchaseOrderDetailPayload {
   id?: number;
   product: number;
   quantity: number;
-  discount?: string | number;
-  tax?: string | number;
-  vat?: string | number;
+  discount?: number;
+  tax?: number;
+  vat?: number;
 }
 
 export interface CreatePurchaseOrderPayload {
   supplier_id: number;
   warehouse_id: number;
-  status: 'draft' | 'ordered';
+  status?: 'draft' | 'ordered';
   estimated_delivery_date?: string | null;
   details: PurchaseOrderDetailPayload[];
 }
 
 export interface UpdatePurchaseOrderPayload {
     status?: PurchaseOrderStatus;
-    supplier_id: number;
-    warehouse_id: number;
+    supplier_id?: number;
+    warehouse_id?: number;
     estimated_delivery_date?: string | null;
-    details: Array<{
+    details?: Array<{
         id?: number;
         product: number;
         quantity: number;
@@ -143,4 +166,33 @@ export interface PurchaseOrderDetailForSelect {
   id: number;
   product_name: string;
   order_number: string;
+}
+
+// Hydrated types for PDF printing
+export interface HydratedPurchaseOrderDetail extends Omit<PurchaseOrderDetail, 'product'> {
+  product: {
+    id: number;
+    product_sku: string | null;
+    product_name: string;
+    current_buying_price?: string;
+    // Add other product fields as needed for display
+  };
+}
+
+export interface HydratedPurchaseOrder extends Omit<PurchaseOrder, 'details' | 'supplier' | 'warehouse' | 'created_by'> {
+  details: HydratedPurchaseOrderDetail[];
+  supplier: SimpleSupplier;
+  warehouse: SimpleWarehouse;
+  created_by: MinimalUser;
+  total_value: string;
+}
+
+// Cancel/Restore response types
+export interface CancelOrderResponse {
+  status: string;
+  message: string;
+}
+
+export interface RestoreOrderResponse {
+  status: string;
 }

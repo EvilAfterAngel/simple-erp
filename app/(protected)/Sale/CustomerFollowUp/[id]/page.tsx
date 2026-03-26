@@ -32,20 +32,42 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { getCustomerFollowUpById, markFollowUpCompleted, updateCustomerFollowUp } from '../actions/followupActions';
-import { UpdateCustomerFollowUpSchema, UpdateCustomerFollowUpPayload, CustomerFollowUp } from '../types/types';
+import { UpdateCustomerFollowUpPayload, CustomerFollowUp, UpdateCustomerFollowUpSchema } from '../types/types';
+import { formatDate } from '@/lib/utils/utils';
 
+const getStatusVariant = (status: string): 'default' | 'secondary' | 'destructive' | 'outline' => {
+  switch (status) {
+    case 'PENDING':
+      return 'secondary';  // Changed from 'warning'
+    case 'COMPLETED':
+      return 'default';    // Changed from 'success' - default is green
+    case 'RESCHEDULED':
+      return 'outline';    // Changed from 'secondary'
+    case 'CANCELLED':
+      return 'destructive';
+    default:
+      return 'default';
+  }
+};
+
+const getStatusText = (status: string): string => {
+  const statusMap: Record<string, string> = {
+    PENDING: 'Pending',
+    COMPLETED: 'Completed',
+    RESCHEDULED: 'Rescheduled',
+    CANCELLED: 'Cancelled',
+  };
+  return statusMap[status] || status;
+};
 
 const UpdateCustomerFollowUpPage = () => {
   const router = useRouter();
   const params = useParams();
   const id = params.id as string;
-  
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isMarkingCompleted, setIsMarkingCompleted] = useState(false);
   const [followUp, setFollowUp] = useState<CustomerFollowUp | null>(null);
-
-  // Initialize form
   const form = useForm<UpdateCustomerFollowUpPayload>({
     resolver: zodResolver(UpdateCustomerFollowUpSchema),
     defaultValues: {
@@ -53,7 +75,6 @@ const UpdateCustomerFollowUpPage = () => {
       satisfaction_level: 'N/A',
       request_recontact: false,
       return_likelihood: 'UNKNOWN',
-      status: 'PENDING',
     },
   });
 
@@ -67,13 +88,11 @@ const UpdateCustomerFollowUpPage = () => {
         const data = await getCustomerFollowUpById(parseInt(id));
         setFollowUp(data);
         
-        // Set form values
         form.reset({
           notes: data.notes || '',
           satisfaction_level: data.satisfaction_level,
           request_recontact: data.request_recontact,
           return_likelihood: data.return_likelihood,
-          status: data.status,
         });
       } catch (error: any) {
         console.error('Failed to fetch follow-up:', error);
@@ -94,12 +113,15 @@ const UpdateCustomerFollowUpPage = () => {
     
     setIsSubmitting(true);
     try {
-      await updateCustomerFollowUp(followUp.id, data);
+      const updated = await updateCustomerFollowUp(followUp.id, data);
       toast.success('Follow-up updated successfully!');
-      router.refresh();
-      // Refresh the data
-      const updatedData = await getCustomerFollowUpById(followUp.id);
-      setFollowUp(updatedData);
+      setFollowUp(updated);
+      form.reset({
+        notes: updated.notes || '',
+        satisfaction_level: updated.satisfaction_level,
+        request_recontact: updated.request_recontact,
+        return_likelihood: updated.return_likelihood,
+      });
     } catch (error: any) {
       console.error('Failed to update follow-up:', error);
       toast.error('Failed to update follow-up', {
@@ -117,11 +139,10 @@ const UpdateCustomerFollowUpPage = () => {
     try {
       await markFollowUpCompleted(followUp.id);
       toast.success('Follow-up marked as completed!');
-      router.refresh();
+      
       // Refresh the data
       const updatedData = await getCustomerFollowUpById(followUp.id);
       setFollowUp(updatedData);
-      form.setValue('status', 'COMPLETED');
     } catch (error: any) {
       console.error('Failed to mark as completed:', error);
       toast.error('Failed to mark as completed', {
@@ -137,15 +158,11 @@ const UpdateCustomerFollowUpPage = () => {
   };
 
   const getStatusBadge = (status: string) => {
-    const statusConfig = {
-      PENDING: { variant: 'warning', text: 'Pending' },
-      COMPLETED: { variant: 'success', text: 'Completed' },
-      RESCHEDULED: { variant: 'secondary', text: 'Rescheduled' },
-      CANCELLED: { variant: 'destructive', text: 'Cancelled' },
-    };
-    
-    const config = statusConfig[status as keyof typeof statusConfig] || { variant: 'default', text: status };
-    return <Badge variant={config.variant as any}>{config.text}</Badge>;
+    return (
+      <Badge variant={getStatusVariant(status)}>
+        {getStatusText(status)}
+      </Badge>
+    );
   };
 
   if (isLoading) {
@@ -199,7 +216,7 @@ const UpdateCustomerFollowUpPage = () => {
           <div className="flex items-center space-x-2">
             {getStatusBadge(followUp.status)}
             <span className="text-sm text-muted-foreground">
-              Created: {followUp.created_at}
+              Created: {followUp.created_at ? formatDate(followUp.created_at) : 'N/A'}
             </span>
           </div>
         </div>
@@ -221,16 +238,18 @@ const UpdateCustomerFollowUpPage = () => {
               <h3 className="text-sm font-medium text-muted-foreground">Scheduled Date</h3>
               <div className="flex items-center mt-1">
                 <CalendarIcon className="mr-2 h-4 w-4 text-muted-foreground" />
-                <p className="text-lg font-semibold">{followUp.followup_date}</p>
+                <p className="text-lg font-semibold">
+                  {followUp.followup_date ? formatDate(followUp.followup_date) : 'Not scheduled'}
+                </p>
               </div>
             </div>
             
-            {followUp.completed_date && followUp.completed_date !== 'N/A' && (
+            {followUp.completed_date && (
               <div>
                 <h3 className="text-sm font-medium text-muted-foreground">Completed Date</h3>
                 <div className="flex items-center mt-1">
                   <CheckCircle className="mr-2 h-4 w-4 text-green-500" />
-                  <p className="text-lg font-semibold">{followUp.completed_date}</p>
+                  <p className="text-lg font-semibold">{formatDate(followUp.completed_date)}</p>
                 </div>
               </div>
             )}
@@ -249,9 +268,9 @@ const UpdateCustomerFollowUpPage = () => {
             
             <div className="space-y-2">
               <h3 className="text-sm font-medium text-muted-foreground">Created By</h3>
-              <p>{followUp.created_by_email}</p>
+              <p>{followUp.created_by_email || 'System'}</p>
               <p className="text-sm text-muted-foreground">
-                on {followUp.created_at}
+                on {followUp.created_at ? formatDate(followUp.created_at) : 'N/A'}
               </p>
             </div>
             
@@ -286,40 +305,6 @@ const UpdateCustomerFollowUpPage = () => {
             <CardContent>
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                  {/* Status */}
-                  <FormField
-                    control={form.control}
-                    name="status"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Status</FormLabel>
-                        <Select 
-                          onValueChange={field.onChange} 
-                          value={field.value ?? ""}
-                          disabled={followUp.status === 'COMPLETED'}
-                        >
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select status" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="PENDING">Pending</SelectItem>
-                            <SelectItem value="COMPLETED">Completed</SelectItem>
-                            <SelectItem value="RESCHEDULED">Rescheduled</SelectItem>
-                            <SelectItem value="CANCELLED">Cancelled</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        {followUp.status === 'COMPLETED' && (
-                          <FormDescription className="text-amber-600">
-                            Completed follow-ups cannot be changed back to pending.
-                          </FormDescription>
-                        )}
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
                   {/* Satisfaction Level */}
                   <FormField
                     control={form.control}
@@ -327,7 +312,10 @@ const UpdateCustomerFollowUpPage = () => {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Satisfaction Level</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
+                        <Select 
+                          onValueChange={field.onChange} 
+                          value={field.value?.toString() ?? "N/A"}
+                        >
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select satisfaction level" />
@@ -357,7 +345,10 @@ const UpdateCustomerFollowUpPage = () => {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Return Likelihood</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
+                        <Select 
+                          onValueChange={field.onChange} 
+                          value={field.value?.toString() ?? "UNKNOWN"}
+                        >
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select likelihood" />

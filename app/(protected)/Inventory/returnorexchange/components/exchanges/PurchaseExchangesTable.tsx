@@ -1,4 +1,4 @@
-// app/Inventory/returnorexchange/components/exchanges/PurchaseExchangesTable.tsx
+// app\(protected)\Inventory\returnorexchange\components\exchanges\PurchaseExchangesTable.tsx
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
@@ -141,6 +141,8 @@ export default function PurchaseExchangesTable() {
                     <TableHead>Exchange ID</TableHead>
                     <TableHead>Return ID</TableHead>
                     <TableHead>New Item (PO Detail ID)</TableHead>
+                    <TableHead>Branch</TableHead>
+                    <TableHead>Supplier</TableHead>
                     <TableHead>Exchange Date</TableHead>
                     <TableHead className="text-center">Status</TableHead>
                     <TableHead>Created By</TableHead>
@@ -157,11 +159,13 @@ export default function PurchaseExchangesTable() {
                           </Link>
                         </TableCell>
                         <TableCell>
-                          <Link href={`/Inventory/returnorexchange/returns/${exchange.returned_item_return}`} className="hover:underline text-blue-600 dark:text-blue-400">
+                          <Link href={`/Inventory/returnorexchange/returns/${exchange.returned_item_return}`} className="hover:underline">
                             Return #{exchange.returned_item_return}
                           </Link>
                         </TableCell>
                         <TableCell>PO Detail #{exchange.new_purchased_item}</TableCell>
+                        <TableCell>{exchange.branch_name || 'N/A'}</TableCell>
+                        <TableCell>{exchange.supplier_name || 'N/A'}</TableCell>
                         <TableCell>{formatDate(exchange.created_at)}</TableCell>
                         <TableCell className="text-center">
                           <Badge variant={getStatusBadgeVariant(exchange.exchanged)}>

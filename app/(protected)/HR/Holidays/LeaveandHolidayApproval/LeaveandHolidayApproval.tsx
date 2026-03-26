@@ -1,60 +1,19 @@
-// app/HR-Department/Holidays/LeaveandHolidayApproval/LeaveandHolidayApproval.tsx
+// app\(protected)\HR\Holidays\LeaveandHolidayApproval\LeaveandHolidayApproval.tsx
 
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { 
-  Card, 
-  CardContent, 
-  CardHeader, 
-  CardTitle 
-} from '@/components/ui/card';
-import { 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
-  TableRow 
-} from '@/components/ui/table';
-import { 
-  Tabs, 
-  TabsContent, 
-  TabsList, 
-  TabsTrigger 
-} from '@/components/ui/tabs';
+import { Card,CardContent,CardHeader,CardTitle} from '@/components/ui/card';
+import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from '@/components/ui/table';
+import { Tabs,TabsContent,TabsList,TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
-import { 
-  ThumbsUp, 
-  ThumbsDown, 
-  User, 
-  MessageSquare, 
-  CheckCircle, 
-  XCircle, 
-  FileText, 
-  Gift, 
-  Loader2, 
-  ShieldX,
-  ArrowLeft,
-  Search,
-  XCircle as XCircleIcon,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight
-} from 'lucide-react';
-import {
-  fetchLeaveRequests,
-  setLeaveRequestStatus,
-  fetchHolidayRequests,
-  setHolidayRequestStatus,
-  fetchApprovalStatistics
-} from './actions/LeaveandHolidayApprovalActions';
-import { ApprovalRequest, ApprovalStatistics } from './types/LeaveandHolidayApprovalTypes';
+import { ThumbsUp,ThumbsDown,User,MessageSquare,CheckCircle,XCircle,FileText,Gift,Loader2,ShieldX,ArrowLeft,Search,XCircle as XCircleIcon,ChevronLeft,ChevronRight,ChevronsLeft,ChevronsRight} from 'lucide-react';
+import { fetchLeaveRequests,setLeaveRequestStatus,fetchHolidayRequests,setHolidayRequestStatus,fetchApprovalStatistics} from '@/app/(protected)/HR/actions/HRactions';
+import { ApprovalRequest, ApprovalStatistics } from '@/app/(protected)/HR/types/HRtypes';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuth } from '@/context/AuthContext';
 import { Input } from '@/components/ui/input';

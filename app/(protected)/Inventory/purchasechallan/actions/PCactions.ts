@@ -1,4 +1,4 @@
-// app/Inventory/purchasechallan/actions/PCactions.ts
+// app\(protected)\Inventory\purchasechallan\actions\PCactions.ts
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -111,43 +111,52 @@ export const deletePurchaseChallanItem = async (id: number): Promise<void> => {
     revalidatePath(revalidateChallanItemPath);
 };
 
-export const markItemAsReturned = async (id: number, returnDate: string | null): Promise<T.PurchaseChallanItem> => {
-    const formattedEndpoint = ensureTrailingSlash(purchaseChallanItemEndpoint);
-    const response = await apiFetch(`${formattedEndpoint}${id}/`, {
-        method: 'PATCH',
-        body: JSON.stringify({ is_returned: true, return_date: returnDate }),
+// New soft delete operations for Purchase Challan
+export const softDeletePurchaseChallan = async (id: number): Promise<T.PurchaseChallan> => {
+    const formattedEndpoint = ensureTrailingSlash(purchaseChallanEndpoint);
+    const response = await apiFetch(`${formattedEndpoint}${id}/soft_delete/`, {
+        method: 'POST',
     });
-    revalidatePath(revalidateChallanItemPath);
-    return response.json() as Promise<T.PurchaseChallanItem>;
+    revalidatePath(revalidateChallanPath);
+    return response.json() as Promise<T.PurchaseChallan>;
 };
 
+export const restorePurchaseChallan = async (id: number): Promise<T.PurchaseChallan> => {
+    const formattedEndpoint = ensureTrailingSlash(purchaseChallanEndpoint);
+    const response = await apiFetch(`${formattedEndpoint}${id}/restore/`, {
+        method: 'POST',
+    });
+    revalidatePath(revalidateChallanPath);
+    return response.json() as Promise<T.PurchaseChallan>;
+};
+
+// Note: getPurchaseChallanPrintData function remains the same as it uses GRN data
 export async function getPurchaseChallanPrintData(challanId: number): Promise<T.PurchaseChallanPrintData> {
-  try {
-    const [grnData, organizationData] = await Promise.all([
-      getGrn(challanId),
-      getActiveOrganization()
-    ]);
-    const purchaseOrderWithSupplier = {
-      ...grnData.purchase_order,
-      supplier: grnData.supplier,
-    };
-    const finalData: T.PurchaseChallanPrintData = {
-      organization: organizationData,
-      warehouse: grnData.warehouse,
-      status: grnData.status,
-      delivery_date: grnData.received_at,
-      goodsReceiptNote: {
-        notes: grnData.notes,
-        reviewed_by: grnData.reviewed_by,
-        items: grnData.items,
-        purchase_order: purchaseOrderWithSupplier,
-      },
-    };
+    try {
+        const [grnData, organizationData] = await Promise.all([
+            getGrn(challanId),
+            getActiveOrganization()
+        ]);
+        const purchaseOrderWithSupplier = {
+            ...grnData.purchase_order,
+            supplier: grnData.supplier,
+        };
+        const finalData: T.PurchaseChallanPrintData = {
+            organization: organizationData,
+            warehouse: grnData.warehouse,
+            status: grnData.status,
+            delivery_date: grnData.received_at,
+            goodsReceiptNote: {
+                notes: grnData.notes,
+                reviewed_by: grnData.reviewed_by,
+                items: grnData.items,
+                purchase_order: purchaseOrderWithSupplier,
+            },
+        };
 
-    return finalData;
-
-  } catch (error) {
-    console.error("Error assembling purchase challan print data:", error);
-    throw new Error("Failed to prepare challan data for printing.");
-  }
+        return finalData;
+    } catch (error) {
+        console.error("Error assembling purchase challan print data:", error);
+        throw new Error("Failed to prepare challan data for printing.");
+    }
 }

@@ -1,36 +1,21 @@
-// app/attendance/AttendanceDevice/KioskDeviceDialog.tsx
+// app\(protected)\HR\AttendanceDevice\KioskDeviceDialog.tsx
 'use client';
 
 import React from 'react';
-import { useForm, SubmitHandler } from 'react-hook-form'; // Import SubmitHandler
+import { useForm, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
-
-import { KioskDevice, KioskDeviceCreatePayload, kioskDeviceFormSchema } from './types/AttendanceDeviceTypes';
-
-import { Branch } from '@/app/pos/branch/types/branchtypes';
-
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription,
-} from '@/components/ui/dialog';
-import {
-    Form,
-    FormControl,
-    FormField,
-    FormItem,
-    FormLabel,
-    FormMessage,
-} from '@/components/ui/form';
+import { KioskDeviceCreatePayload, kioskDeviceFormSchema } from '@/app/(protected)/HR/actions/HRschema';
+import { KioskDevice } from '@/app/(protected)/HR/actions/HRschema';
+import { Branch } from '@/app/(protected)/Settings/branch/types/branchtypes';
+import { Dialog,DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
-import { createKioskDevice, updateKioskDevice } from './actions/AttendanceDeviceAvtions';
+import { createKioskDevice, updateKioskDevice } from '@/app/(protected)/HR/actions/HRactions';
 
 interface KioskDeviceDialogProps {
     isOpen: boolean;
@@ -46,30 +31,32 @@ export function KioskDeviceDialog({ isOpen, onClose, device, branches }: KioskDe
         resolver: zodResolver(kioskDeviceFormSchema),
         defaultValues: {
             name: device?.name || '',
-            branch: device?.branch || undefined,
+            branch: device?.branch || 0,
             is_active: device?.is_active ?? true,
         },
     });
 
     const mutation = useMutation({
-        mutationFn: (data: KioskDeviceCreatePayload) => {
-            if (isEditMode && device) {
-                return updateKioskDevice(device.id, data);
-            }
-            return createKioskDevice(data);
-        },
-        onSuccess: (result) => {
-            if (result.success) {
-                toast.success(`Device ${isEditMode ? 'updated' : 'created'} successfully!`);
-                onClose();
-            } else {
-                toast.error(`Error: ${result.message}`);
-            }
-        },
-        onError: (error) => {
-             toast.error(`Error: ${error.message}`);
+    mutationFn: (data: KioskDeviceCreatePayload) => {
+        if (isEditMode && device) {
+            return updateKioskDevice(device.id, data);
         }
-    });
+        return createKioskDevice(data);
+    },
+    onSuccess: (result) => {
+        if (result.success) {
+            toast.success(`Device ${isEditMode ? 'updated' : 'created'} successfully!`);
+            onClose();
+        } else {
+            // Since there's no error property, show a generic error message
+            // You might want to check if the API returns an error message in a different way
+            toast.error(`Failed to ${isEditMode ? 'update' : 'create'} device. Please try again.`);
+        }
+    },
+    onError: (error) => {
+        toast.error(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+});
     
     const onSubmit: SubmitHandler<KioskDeviceCreatePayload> = (data) => {
         mutation.mutate(data);

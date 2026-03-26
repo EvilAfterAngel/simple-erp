@@ -1,3 +1,4 @@
+// app/(protected)/Sale/CustomerFollowUp/create/CustomerFollowUp.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -29,19 +30,20 @@ import { toast } from 'sonner';
 import { createCustomerFollowUp } from '../actions/followupActions';
 import { getAllCustomers } from '@/app/(protected)/Sale/customers/actions/customers';
 import { Customer } from '@/app/(protected)/Sale/customers/types/CustomerTypes';
-import { CreateCustomerFollowUpSchema, CreateCustomerFollowUpPayload, MinimalInvoice } from '../types/types';
+import { CreateCustomerFollowUpSchema, type CreateCustomerFollowUpPayload, MinimalInvoice } from '../types/types';
 import { getInvoicesByCustomer } from '@/app/(protected)/Sale/invoice/actions/invoiceactions';
 import { useWatch } from 'react-hook-form';
+import { format } from 'date-fns';
 
-// Define a form input type that matches the schema but allows undefined for form state
+// Define the form input type that matches the schema EXACTLY
 type FormInput = {
-  customer?: number;
-  invoice?: number | null;
-  followup_date?: string;
-  notes?: string | null;
-  satisfaction_level?: 'N/A' | 'VERY_HAPPY' | 'HAPPY' | 'NEUTRAL' | 'UNHAPPY' | 'VERY_UNHAPPY';
-  request_recontact?: boolean;
-  return_likelihood?: 'UNKNOWN' | 'HIGH' | 'MEDIUM' | 'LOW' | 'UNLIKELY';
+  customer: number;
+  invoice?: number | null | undefined;
+  followup_date?: string | null | undefined;
+  notes?: string | undefined;
+  satisfaction_level?: 'N/A' | 'VERY_HAPPY' | 'HAPPY' | 'NEUTRAL' | 'UNHAPPY' | 'VERY_UNHAPPY' | undefined;
+  request_recontact?: boolean | undefined;
+  return_likelihood?: 'UNKNOWN' | 'HIGH' | 'MEDIUM' | 'LOW' | 'UNLIKELY' | undefined;
 };
 
 const CreateCustomerFollowUpPage = () => {
@@ -54,12 +56,12 @@ const CreateCustomerFollowUpPage = () => {
   const [customerInvoices, setCustomerInvoices] = useState<MinimalInvoice[]>([]);
   const [isLoadingInvoices, setIsLoadingInvoices] = useState(false);
 
-  // Initialize form with explicit type casting
+  // Initialize form with proper typing
   const form = useForm<FormInput>({
-    resolver: zodResolver(CreateCustomerFollowUpSchema as any), // Temporary workaround
+    resolver: zodResolver(CreateCustomerFollowUpSchema),
     defaultValues: {
       customer: undefined,
-      invoice: null,
+      invoice: undefined,
       followup_date: undefined,
       notes: '',
       satisfaction_level: 'N/A',
@@ -118,7 +120,7 @@ const CreateCustomerFollowUpPage = () => {
         toast.error('Failed to load invoices', {
           description: 'Please try again later.',
         });
-        setCustomerInvoices([]); // Clear invoices on error
+        setCustomerInvoices([]);
       } finally {
         setIsLoadingInvoices(false);
       }
@@ -127,32 +129,31 @@ const CreateCustomerFollowUpPage = () => {
     if (selectedCustomerId) {
       fetchInvoices(selectedCustomerId);
     } else {
-      setCustomerInvoices([]); // Clear invoices if no customer is selected
-      form.setValue('invoice', null); // Clear invoice field
+      setCustomerInvoices([]);
+      form.setValue('invoice', undefined);
     }
   }, [selectedCustomerId, form]);
 
   const onSubmit = async (data: FormInput) => {
+    // Validate required field manually
+    if (!data.customer) {
+      toast.error('Please select a customer');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      // Convert form data to the expected payload type
+      // Prepare payload - exactly matching the schema
       const payload: CreateCustomerFollowUpPayload = {
-        customer: data.customer!, // We'll validate this before submitting
+        customer: data.customer,
         invoice: data.invoice ?? null,
         followup_date: data.followup_date,
-        notes: data.notes ?? '',
+        notes: data.notes || '',
         satisfaction_level: data.satisfaction_level ?? 'N/A',
         request_recontact: data.request_recontact ?? false,
         return_likelihood: data.return_likelihood ?? 'UNKNOWN',
       };
-      
-      // Validate required field
-      if (!payload.customer) {
-        toast.error('Customer is required');
-        setIsSubmitting(false);
-        return;
-      }
-      
+
       await createCustomerFollowUp(payload);
       toast.success('Customer follow-up created successfully!');
       router.push('/Sale/CustomerFollowUp');
@@ -169,6 +170,9 @@ const CreateCustomerFollowUpPage = () => {
   const handleCancel = () => {
     router.back();
   };
+
+  // Get tomorrow's date for min attribute
+  const tomorrow = format(new Date(Date.now() + 86400000), 'yyyy-MM-dd');
 
   return (
     <div className="container mx-auto p-4 max-w-4xl">
@@ -205,29 +209,21 @@ const CreateCustomerFollowUpPage = () => {
                     disabled={isLoadingCustomers}
                     className="mb-2"
                   />
-                  
-                  {/* Customer Selection */}
+
+                  {/* Customer Selection Dropdown */}
                   {isLoadingCustomers ? (
-                    <div className="flex items-center justify-center p-4">
-                      <Loader2 className="h-6 w-6 animate-spin" />
-                      <span className="ml-2">Loading customers...</span>
+                    <div className="flex items-center justify-center p-4 border rounded-md">
+                      <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                      <span className="text-sm text-muted-foreground">Loading customers...</span>
                     </div>
                   ) : filteredCustomers.length === 0 ? (
-                    <div className="p-4 text-center text-muted-foreground">
+                    <div className="p-4 text-center border rounded-md text-muted-foreground">
                       {searchTerm ? 'No customers found matching your search.' : 'No customers available.'}
                     </div>
                   ) : (
                     <Select
-                      onValueChange={(value) => {
-                        // Only set the value if it's not empty
-                        if (value) {
-                          field.onChange(Number(value));
-                        } else {
-                          field.onChange(undefined);
-                        }
-                      }}
+                      onValueChange={(value) => field.onChange(Number(value))}
                       value={field.value?.toString() || ""}
-                      disabled={isLoadingCustomers}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -242,8 +238,8 @@ const CreateCustomerFollowUpPage = () => {
                           >
                             <div className="flex flex-col">
                               <span className="font-medium">{customer.customer_name}</span>
-                              <span className="text-sm text-muted-foreground">
-                                {customer.phone_number1} • ID: {customer.id}
+                              <span className="text-xs text-muted-foreground">
+                                {customer.phone_number1} • Balance: {customer.total_due}
                               </span>
                             </div>
                           </SelectItem>
@@ -260,7 +256,7 @@ const CreateCustomerFollowUpPage = () => {
             )}
           />
 
-          {/* Invoice ID (Optional) - FIXED: No empty string value */}
+          {/* Invoice ID (Optional) */}
           <FormField
             control={form.control}
             name="invoice"
@@ -269,29 +265,25 @@ const CreateCustomerFollowUpPage = () => {
                 <FormLabel>Invoice (Optional)</FormLabel>
                 <Select
                   onValueChange={(value) => {
-                    // Handle the "none" sentinel value
-                    if (value === "none") {
-                      field.onChange(null);
-                    } else {
-                      field.onChange(Number(value));
-                    }
+                    field.onChange(value === "none" ? null : Number(value));
                   }}
                   value={field.value?.toString() || "none"}
-                  disabled={!selectedCustomerId || isLoadingInvoices || customerInvoices.length === 0}
+                  disabled={!selectedCustomerId || isLoadingInvoices}
                 >
                   <FormControl>
                     <SelectTrigger>
                       <SelectValue placeholder={
-                        isLoadingInvoices
-                          ? "Loading invoices..."
-                          : selectedCustomerId
-                            ? (customerInvoices.length > 0 ? "Select an invoice (optional)" : "No invoices found")
-                            : "Select a customer first"
+                        !selectedCustomerId
+                          ? "Select a customer first"
+                          : isLoadingInvoices
+                            ? "Loading invoices..."
+                            : customerInvoices.length === 0
+                              ? "No invoices found for this customer"
+                              : "Select an invoice (optional)"
                       } />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent className="max-h-[200px]">
-                    {/* Use "none" instead of empty string */}
                     <SelectItem value="none">-- None --</SelectItem>
                     {customerInvoices.map((invoice) => (
                       <SelectItem key={invoice.id} value={invoice.id.toString()}>
@@ -301,7 +293,7 @@ const CreateCustomerFollowUpPage = () => {
                   </SelectContent>
                 </Select>
                 <FormDescription>
-                  Link to a specific invoice (optional)
+                  Link this follow-up to a specific invoice
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -320,32 +312,34 @@ const CreateCustomerFollowUpPage = () => {
                     type="date"
                     value={field.value || ''}
                     onChange={(e) => field.onChange(e.target.value || undefined)}
-                    min={new Date().toISOString().split('T')[0]}
+                    min={tomorrow}
                   />
                 </FormControl>
                 <FormDescription>
-                  Leave empty to auto-schedule 1 week from today
+                  Leave empty to auto-schedule (1 week from today)
                 </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
           />
 
-          {/* Satisfaction Level - FIXED: Ensure no empty values */}
+          {/* Satisfaction Level */}
           <FormField
             control={form.control}
             name="satisfaction_level"
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Satisfaction Level</FormLabel>
-                <Select onValueChange={field.onChange} value={field.value || 'N/A'}>
+                <Select
+                  onValueChange={field.onChange}
+                  value={field.value || 'N/A'}
+                >
                   <FormControl>
                     <SelectTrigger>
                       <SelectValue placeholder="Select satisfaction level" />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    {/* All values are non-empty strings */}
                     <SelectItem value="N/A">Not Applicable</SelectItem>
                     <SelectItem value="VERY_HAPPY">Very Happy</SelectItem>
                     <SelectItem value="HAPPY">Happy</SelectItem>
@@ -362,21 +356,23 @@ const CreateCustomerFollowUpPage = () => {
             )}
           />
 
-          {/* Return Likelihood - FIXED: Ensure no empty values */}
+          {/* Return Likelihood */}
           <FormField
             control={form.control}
             name="return_likelihood"
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Return Likelihood</FormLabel>
-                <Select onValueChange={field.onChange} value={field.value || 'UNKNOWN'}>
+                <Select
+                  onValueChange={field.onChange}
+                  value={field.value || 'UNKNOWN'}
+                >
                   <FormControl>
                     <SelectTrigger>
                       <SelectValue placeholder="Select likelihood" />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    {/* All values are non-empty strings */}
                     <SelectItem value="UNKNOWN">Unknown</SelectItem>
                     <SelectItem value="HIGH">High</SelectItem>
                     <SelectItem value="MEDIUM">Medium</SelectItem>
@@ -403,7 +399,7 @@ const CreateCustomerFollowUpPage = () => {
                   <Textarea
                     placeholder="Enter any notes or comments for this follow-up..."
                     className="min-h-[100px]"
-                    value={field.value ?? ''}
+                    value={field.value || ''}
                     onChange={(e) => field.onChange(e.target.value)}
                   />
                 </FormControl>
@@ -423,14 +419,16 @@ const CreateCustomerFollowUpPage = () => {
               <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
                 <FormControl>
                   <Checkbox
-                    checked={field.value ?? false}
+                    checked={field.value || false}
                     onCheckedChange={field.onChange}
                   />
                 </FormControl>
                 <div className="space-y-1 leading-none">
-                  <FormLabel>Customer Requested Recontact</FormLabel>
+                  <FormLabel className="font-semibold">
+                    Customer Requested Another Contact
+                  </FormLabel>
                   <FormDescription>
-                    Check if the customer requested another follow-up
+                    Check if the customer explicitly asked for another follow-up
                   </FormDescription>
                 </div>
               </FormItem>
@@ -447,7 +445,10 @@ const CreateCustomerFollowUpPage = () => {
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting || isLoadingCustomers}>
+            <Button
+              type="submit"
+              disabled={isSubmitting || isLoadingCustomers}
+            >
               {isSubmitting ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

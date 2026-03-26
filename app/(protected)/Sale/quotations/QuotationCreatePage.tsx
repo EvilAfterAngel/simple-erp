@@ -1,3 +1,4 @@
+// app\(protected)\Sale\quotations\QuotationCreatePage.tsx
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -193,11 +194,12 @@ const QuotationCreatePage: React.FC = () => {
 
         const toastId = toast.loading("Creating quotation...");
         try {
+            // ✅ FIX: Convert numbers to strings with .toFixed(2)
             const itemsPayload = data.items.map(item => ({
                 product_id: item.product_id,
                 quantity: item.quantity,
-                unit_cost: item.unit_cost,
-                discount: (item.unit_cost * item.quantity) * (item.discount / 100)
+                unit_cost: item.unit_cost.toFixed(2), // Convert to string
+                discount: ((item.unit_cost * item.quantity) * (item.discount / 100)).toFixed(2) // Convert to string
             }));
 
             const finalPayload: CreateQuotationWithItemsPayload = {
@@ -205,7 +207,7 @@ const QuotationCreatePage: React.FC = () => {
                 branch_id: user.branch.id,
                 date_issued: formatDate(data.date_issued, "yyyy-MM-dd"),
                 valid_until: formatDate(data.valid_until, "yyyy-MM-dd"),
-                items: itemsPayload,
+                items: itemsPayload, // Now matches the expected type
             };
 
             const newQuotation = await createQuotation(finalPayload);
@@ -213,12 +215,10 @@ const QuotationCreatePage: React.FC = () => {
             router.push(`/Sale/quotations/${newQuotation.id}`);
 
         } catch (error: any) {
-            // Better error reporting for 400 errors
             let errorMessage = "Failed to create quotation.";
             if (error.response && error.response.data) {
-                 const errors = error.response.data;
-                 // Format DRF errors for readability
-                 errorMessage = Object.keys(errors).map(key => `${key}: ${errors[key]}`).join('; ');
+                const errors = error.response.data;
+                errorMessage = Object.keys(errors).map(key => `${key}: ${errors[key]}`).join('; ');
             }
             toast.error(errorMessage, { id: toastId, description: error.message });
         }

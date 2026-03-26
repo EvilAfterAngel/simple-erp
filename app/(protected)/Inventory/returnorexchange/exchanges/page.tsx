@@ -1,9 +1,10 @@
+// app\(protected)\Inventory\returnorexchange\exchanges\page.tsx
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
-import { MoreHorizontal, Search, Loader2 } from "lucide-react";
+import { MoreHorizontal, Search, Loader2, PlusCircle } from "lucide-react";
 import { getPurchaseExchanges, deletePurchaseExchange } from "../actions/PRactions";
 import { PurchaseExchange } from "../types/PRtype";
 import { useDebounce } from "use-debounce";
@@ -126,6 +127,15 @@ export default function PurchaseExchangesPage() {
         <CardHeader>
           <CardTitle>Purchase Exchanges</CardTitle>
           <CardDescription>View records of items exchanged with suppliers.</CardDescription>
+          {/* ADD THIS BUTTON */}
+          <div className="flex items-center justify-end mt-2">
+            <Button asChild>
+              <Link href="/Inventory/returnorexchange/exchanges/create">
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Create Exchange
+              </Link>
+            </Button>
+          </div>
           <div className="relative mt-4">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
@@ -169,7 +179,7 @@ export default function PurchaseExchangesPage() {
         </CardContent>
         {totalPages > 1 && (
           <CardFooter className="flex items-center justify-between border-t py-4">
-             <div className="text-xs text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               Showing{" "}
               <strong>
                 {data.count > 0 ? (currentPage - 1) * pageSize + 1 : 0}-{Math.min(currentPage * pageSize, data.count)}
@@ -179,7 +189,7 @@ export default function PurchaseExchangesPage() {
             <Pagination>
               <PaginationContent>
                 <PaginationItem>
-                  <PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); if(currentPage > 1) handlePageNavigation(currentPage - 1); }} aria-disabled={currentPage === 1} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} />
+                  <PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); if (currentPage > 1) handlePageNavigation(currentPage - 1); }} aria-disabled={currentPage === 1} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} />
                 </PaginationItem>
                 {generatePageNumbers().map((page, index) => (
                   <PaginationItem key={index}>
@@ -191,7 +201,7 @@ export default function PurchaseExchangesPage() {
                   </PaginationItem>
                 ))}
                 <PaginationItem>
-                  <PaginationNext href="#" onClick={(e) => { e.preventDefault(); if(currentPage < totalPages) handlePageNavigation(currentPage + 1); }} aria-disabled={currentPage === totalPages} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} />
+                  <PaginationNext href="#" onClick={(e) => { e.preventDefault(); if (currentPage < totalPages) handlePageNavigation(currentPage + 1); }} aria-disabled={currentPage === totalPages} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} />
                 </PaginationItem>
               </PaginationContent>
             </Pagination>

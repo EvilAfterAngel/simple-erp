@@ -1,4 +1,5 @@
-import { getAttendanceRecordById } from "../actions/attendance-records-actions";
+//app\(protected)\HR\AttendanceRecords\[id]\page.tsx
+import { getAttendanceRecordById } from '@/app/(protected)/HR/actions/HRactions';
 import { notFound } from "next/navigation";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import AttendanceRecordsDetail from "./attendance-records-detail";

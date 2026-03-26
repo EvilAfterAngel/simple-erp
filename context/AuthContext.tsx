@@ -18,29 +18,23 @@ interface UiRule {
   route_patterns: string[];
 }
 
-// Map HTTP methods to frontend actions
+/**
+ * UPDATED: Maps generic UI actions to your 3-level Hierarchy.
+ * 'Admin' has been changed to 'Administrator' to match your Backend and JSON data.
+ */
 export const ACTION_GROUP_MAP = {
-  view: ['User', 'Manager', 'Admin'],
-  create: ['User', 'Manager', 'Admin'],
-  add: ['User', 'Manager', 'Admin'],
-  edit: ['Manager', 'Admin'],
-  delete: ['Admin'],
-  export: ['Manager', 'Admin'],
-  change: ['Manager', 'Admin'],
-  view_report: ['Manager', 'Admin'],
+  view: ['User', 'Manager', 'Administrator'],
+  create: ['User', 'Manager', 'Administrator'],
+  add: ['User', 'Manager', 'Administrator'],
+  edit: ['Manager', 'Administrator'],
+  change: ['Manager', 'Administrator'],
+  export: ['Manager', 'Administrator'],
+  view_report: ['Manager', 'Administrator'],
+  delete: ['Administrator'], // Only users in the 'Administrator' group can delete
 };
 
-// Define specific permission types
-export type PermissionType = 
-  | 'view_centralcash'
-  | 'view_centralcashdeposit'
-  | 'view_centralcashwithdrawal'
-  | 'create_centralcashdeposit'
-  | 'create_centralcashwithdrawal'
-  // Add more specific permissions as needed
-  | string; // Allow any string for flexibility
-
 export type ActionType = keyof typeof ACTION_GROUP_MAP;
+export type PermissionCodename = string; 
 
 interface AuthContextProps {
   user: User | null;
@@ -50,11 +44,10 @@ interface AuthContextProps {
   logout: () => Promise<void>;
   verifyAndRefreshToken: () => Promise<boolean>;
   userGroups: string[];
-  userPermissions: string[]; // Added this
+  userPermissions: string[]; 
   hasGroup: (groupName: string) => boolean;
   hasAnyGroup: (groupNames: string[]) => boolean;
-  can: (action: ActionType | PermissionType) => boolean;
-  hasPermission: (permission: PermissionType) => boolean;
+  can: (actionOrPermission: ActionType | PermissionCodename) => boolean;
 }
 
 const AuthContext = createContext<AuthContextProps | undefined>(undefined);
@@ -67,154 +60,141 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  // Extract group names from user data
-  const extractGroups = useCallback((userData: User): string[] => {
-    return userData.groups?.map(group => group.name) || [];
-  }, []);
-
-  // Extract permissions from user's groups
-  const extractPermissions = useCallback((userData: User): string[] => {
-    if (!userData.groups) return [];
+  /**
+   * Extracts group names and permission codenames from the nested User object structure.
+   */
+  const processUserData = useCallback((userData: User) => {
+    // Correctly handle group objects: { id: number, name: string, permissions: [] }
+    const groups = userData.groups?.map(g => (typeof g === 'string' ? g : g.name)) || [];
+    const permissions = new Set<string>();
     
-    // Get all permissions from all groups
-    const permissions: string[] = [];
-    userData.groups.forEach(group => {
-      if (group.permissions) {
-        group.permissions.forEach((permission: Permission) => {
-          // You can store either the codename or full name
-          permissions.push(permission.codename); // or permission.name
-        });
+    userData.groups?.forEach(group => {
+      if (typeof group !== 'string' && group.permissions) {
+        group.permissions.forEach((p: Permission) => permissions.add(p.codename));
       }
     });
-    
-    // Remove duplicates
-    return [...new Set(permissions)];
+
+    return { groups, permissions: Array.from(permissions) };
   }, []);
 
   const logout = useCallback(async () => {
     try {
       await authLogout();
+    } finally {
       setUser(null);
       setUserGroups([]);
       setUserPermissions([]);
       setIsAuthenticated(false);
+      setLoading(false);
       router.push('/login');
-    } catch (error) {
-      console.error('Error during logout:', error);
     }
   }, [router]);
 
-  const verifyAndRefreshToken = useCallback(async () => {
-    try {
-      const isRefreshTokenValid = await verifyRefreshToken();
-      if (!isRefreshTokenValid) {
-        await logout();
-        return false;
-      }
-      const newTokens = await refreshAccessToken();
-      return !!newTokens;
-    } catch (error) {
-      await logout();
-      return false;
-    }
-  }, [logout]);
-
-  const loadUserFromCookies = useCallback(async () => {
+  /**
+   * Loads user data and UI rules, handling the paginated 'results' format.
+   */
+  const loadUserSession = useCallback(async () => {
     setLoading(true);
     try {
-      const [userData, allRules] = await Promise.all([getUser(), getUIRules()]);
+      // 1. Fetch the raw data
+      const [userResponse, rulesResponse] = await Promise.all([getUser(), getUIRules()]);
 
-      if (userData && allRules) {
-        // Extract group names
-        const groups = extractGroups(userData);
+      // 2. Cast to 'any' to avoid the "Property results does not exist" TS error
+      // This allows us to check for the paginated structure at runtime.
+      const uRes = userResponse as any;
+      const rRes = rulesResponse as any;
+
+      // 3. Extract the actual data from the wrapper
+      // If the API returns { count, results: [...] }, grab results[0]. Otherwise use as-is.
+      const userData = uRes?.results ? uRes.results[0] : uRes;
+      
+      // If the API returns { count, results: [...] }, grab the array. Otherwise use as-is.
+      const allRules = rRes?.results ? rRes.results : rRes;
+
+      if (userData) {
+        // Now process the extracted single user object
+        const { groups, permissions } = processUserData(userData);
         setUserGroups(groups);
-        
-        // Extract permissions from groups
-        const permissions = extractPermissions(userData);
         setUserPermissions(permissions);
 
-        const userDepartment = userData.department?.department_name;
-        const firstGroup = userData.groups?.[0];
-        const userGroup = (typeof firstGroup === 'object' && firstGroup !== null) ? firstGroup.name : undefined;
+        const userDept = userData.department?.department_name;
+        
+        // Find matching UI access rules based on extracted allRules array
+        const matchingRule = Array.isArray(allRules) 
+          ? allRules.find((rule: UiRule) => rule.department_name === userDept && groups.includes(rule.group_name))
+          : null;
 
-        const matchingRule = allRules.find(
-          (rule: UiRule) => rule.department_name === userDepartment && rule.group_name === userGroup
-        );
-
-        const adaptedUser: User = {
+        setUser({
           ...userData,
           allowedRoutes: matchingRule ? matchingRule.route_patterns : [],
-        };
-
-        setUser(adaptedUser);
+        });
         setIsAuthenticated(true);
       } else {
         setIsAuthenticated(false);
-        setUser(null);
-        setUserGroups([]);
-        setUserPermissions([]);
       }
     } catch (error) {
-      console.error('Error loading user session:', error);
+      console.error('Auth Initialization Error:', error);
       setIsAuthenticated(false);
     } finally {
       setLoading(false);
     }
-  }, [extractGroups, extractPermissions]);
+  }, [processUserData]);
 
   useEffect(() => {
-    loadUserFromCookies();
-  }, [loadUserFromCookies]);
+    loadUserSession();
+  }, [loadUserSession]);
 
   const login = async (email: string, password: string) => {
     setLoading(true);
     try {
       await authLogin(email, password);
-      await loadUserFromCookies();
+      await loadUserSession();
       router.push('/');
     } catch (error) {
-      throw new Error('Login failed. Please check your credentials.');
+      throw error;
     } finally {
       setLoading(false);
     }
   };
 
-  const hasGroup = useCallback((groupName: string): boolean => {
-    return userGroups.includes(groupName);
-  }, [userGroups]);
-
-  const hasAnyGroup = useCallback((groupNames: string[]): boolean => {
-    return groupNames.some(group => userGroups.includes(group));
-  }, [userGroups]);
-
-  // Check for specific permission
-  const hasPermission = useCallback((permission: PermissionType): boolean => {
-    if (loading) return false;
-    if (user?.is_superuser) return true;
-    return userPermissions.includes(permission);
-  }, [user, loading, userPermissions]);
-
-  // Updated can function - handles both action types and specific permissions
-  const can = useCallback((action: ActionType | PermissionType): boolean => {
-    if (loading) return false;
-    if (user?.is_superuser) return true;
-
-    // Check if it's a specific permission (starts with 'view_', 'create_', etc.)
-    if (typeof action === 'string' && (
-        action.startsWith('view_') || 
-        action.startsWith('create_') || 
-        action.startsWith('edit_') || 
-        action.startsWith('delete_')
-    )) {
-      return hasPermission(action);
+  const verifyAndRefreshToken = useCallback(async () => {
+    try {
+      const isValid = await verifyRefreshToken();
+      if (!isValid) {
+        await logout();
+        return false;
+      }
+      return !!(await refreshAccessToken());
+    } catch {
+      await logout();
+      return false;
     }
+  }, [logout]);
 
-    // Otherwise, treat as generic action
-    const allowedGroups = ACTION_GROUP_MAP[action as ActionType];
-    if (!allowedGroups) return false;
+  const hasGroup = useCallback((name: string) => userGroups.includes(name), [userGroups]);
+  const hasAnyGroup = useCallback((names: string[]) => names.some(name => userGroups.includes(name)), [userGroups]);
+
+  /**
+   * Authorization Engine
+   * 1. Superusers bypass all checks.
+   * 2. Checks if the user has a specific Django Permission codename (e.g., 'add_invoice').
+   * 3. Checks if the user belongs to a group mapped to a generic action (e.g., 'delete').
+   */
+  const can = useCallback((target: ActionType | PermissionCodename): boolean => {
+    if (loading || !isAuthenticated) return false;
     
-    return hasAnyGroup(allowedGroups);
-  }, [user, loading, hasAnyGroup, hasPermission]);
+    // Superuser God Mode
+    if (user?.is_superuser) return true;
+
+    // Direct Permission Check (Django Codenames)
+    if (userPermissions.includes(target)) return true;
+
+    // Role-Based Group Check (ACTION_GROUP_MAP)
+    const requiredGroups = ACTION_GROUP_MAP[target as ActionType];
+    if (requiredGroups) return hasAnyGroup(requiredGroups);
+
+    return false;
+  }, [user, loading, isAuthenticated, userPermissions, hasAnyGroup]);
 
   return (
     <AuthContext.Provider value={{ 
@@ -225,11 +205,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       logout, 
       verifyAndRefreshToken,
       userGroups,
-      userPermissions, // Added this
+      userPermissions,
       hasGroup,
       hasAnyGroup,
-      can,
-      hasPermission
+      can
     }}>
       {children}
     </AuthContext.Provider>

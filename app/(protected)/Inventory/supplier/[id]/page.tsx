@@ -1,4 +1,3 @@
-// app/Inventory/supplier/[id]/page.tsx
 "use client";
 
 import { useState, useEffect, FC } from "react";
@@ -11,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"; 
-import { Handshake, MapPin, Phone, Calendar, User, Package, ArrowLeft, RefreshCw, Eye } from "lucide-react"; // Removed Edit icon
+import { Handshake, MapPin, Phone, Calendar, User, Package, ArrowLeft, RefreshCw, Eye, Building, Archive } from "lucide-react";
 import Link from "next/link";
 import { Supplier, PurchaseOrderHistoryItem, SupplierPaymentDetail } from "../types/SupplierTypes";
 import { getSupplier, getSupplierPurchaseOrders, getSupplierTransactionHistory } from "../actions/Supplieractions";
@@ -28,9 +27,12 @@ interface InfoItemProps {
     icon?: React.ReactNode;
     isBold?: boolean;
 }
+
 const InfoItem: FC<InfoItemProps> = ({ label, value, children, icon, isBold = false }) => (
     <div className="space-y-1">
-        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">{icon}{label}</label>
+        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+            {icon}{label}
+        </label>
         {value && <p className={`text-sm ${isBold ? 'font-semibold' : ''}`}>{value}</p>}
         {children}
     </div>
@@ -39,6 +41,7 @@ const InfoItem: FC<InfoItemProps> = ({ label, value, children, icon, isBold = fa
 interface PurchaseHistoryTabProps {
   supplierId: number;
 }
+
 const PurchaseHistoryTab: FC<PurchaseHistoryTabProps> = ({ supplierId }) => {
     const router = useRouter();
     const [orders, setOrders] = useState<PurchaseOrderHistoryItem[]>([]);
@@ -70,8 +73,13 @@ const PurchaseHistoryTab: FC<PurchaseHistoryTabProps> = ({ supplierId }) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Package className="h-5 w-5" />Purchase History</CardTitle>
-                <CardDescription>All purchase orders associated with this supplier.</CardDescription>
+                <CardTitle className="flex items-center gap-2">
+                    <Package className="h-5 w-5" />
+                    Purchase History
+                </CardTitle>
+                <CardDescription>
+                    All purchase orders associated with this supplier.
+                </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
                 <Table>
@@ -88,7 +96,9 @@ const PurchaseHistoryTab: FC<PurchaseHistoryTabProps> = ({ supplierId }) => {
                         {isLoading ? (
                             Array.from({ length: 5 }).map((_, i) => (
                                 <TableRow key={i}>
-                                    <TableCell colSpan={5}><Skeleton className="h-6 w-full" /></TableCell>
+                                    <TableCell colSpan={5}>
+                                        <Skeleton className="h-6 w-full" />
+                                    </TableCell>
                                 </TableRow>
                             ))
                         ) : orders.length > 0 ? (
@@ -100,42 +110,60 @@ const PurchaseHistoryTab: FC<PurchaseHistoryTabProps> = ({ supplierId }) => {
                                     <TableRow key={order.id}>
                                         <TableCell className="font-medium">{order.order_number}</TableCell>
                                         <TableCell>{new Date(order.order_date).toLocaleDateString('en-CA')}</TableCell>
-                                        <TableCell><Badge variant="outline">{order.status}</Badge></TableCell>
+                                        <TableCell>
+                                            <Badge variant="outline">{order.status}</Badge>
+                                        </TableCell>
                                         <TableCell className="text-right">{formatCurrency(totalOrderValue.toString())}</TableCell>
                                         <TableCell>
-                                        <Button variant="ghost" size="icon" onClick={() => router.push(`/Inventory/purchaseorder/${order.id}`)}>
-                                            <Eye className="h-4 w-4" />
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
+                                            <Button 
+                                                variant="ghost" 
+                                                size="icon" 
+                                                onClick={() => router.push(`/Inventory/purchaseorder/${order.id}`)}
+                                            >
+                                                <Eye className="h-4 w-4" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
                                 );
                             })
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={5} className="text-center text-muted-foreground py-6">
-                                  <Package className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                                  No purchase orders found for this supplier.
+                                    <Package className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                                    No purchase orders found for this supplier.
                                 </TableCell>
                             </TableRow>
                         )}
                     </TableBody>
                 </Table>
             </CardContent>
-             {totalPages > 1 && (
+            {totalPages > 1 && (
                 <CardFooter className="flex items-center justify-between border-t py-4">
                     <div className="text-xs text-muted-foreground">
-                        Showing <strong>{(currentPage - 1) * ITEMS_PER_PAGE + 1}-{Math.min(currentPage * ITEMS_PER_PAGE, totalOrders)}</strong> of <strong>{totalOrders}</strong> orders
+                        Showing <strong>
+                            {(currentPage - 1) * ITEMS_PER_PAGE + 1}-{Math.min(currentPage * ITEMS_PER_PAGE, totalOrders)}
+                        </strong> of <strong>{totalOrders}</strong> orders
                     </div>
                     <Pagination>
                         <PaginationContent>
                             <PaginationItem>
-                                <PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); handlePreviousPage(); }} aria-disabled={currentPage === 1} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} />
+                                <PaginationPrevious 
+                                    href="#" 
+                                    onClick={(e) => { e.preventDefault(); handlePreviousPage(); }} 
+                                    aria-disabled={currentPage === 1} 
+                                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} 
+                                />
                             </PaginationItem>
                             <PaginationItem>
                                 <PaginationLink>{currentPage}</PaginationLink>
                             </PaginationItem>
                             <PaginationItem>
-                                <PaginationNext href="#" onClick={(e) => { e.preventDefault(); handleNextPage(); }} aria-disabled={currentPage === totalPages} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} />
+                                <PaginationNext 
+                                    href="#" 
+                                    onClick={(e) => { e.preventDefault(); handleNextPage(); }} 
+                                    aria-disabled={currentPage === totalPages} 
+                                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} 
+                                />
                             </PaginationItem>
                         </PaginationContent>
                     </Pagination>
@@ -148,6 +176,7 @@ const PurchaseHistoryTab: FC<PurchaseHistoryTabProps> = ({ supplierId }) => {
 interface TransactionHistoryTabProps {
   supplierId: number;
 }
+
 const TransactionHistoryTab: FC<TransactionHistoryTabProps> = ({ supplierId }) => {
     const [transactions, setTransactions] = useState<SupplierPaymentDetail[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -181,6 +210,7 @@ const TransactionHistoryTab: FC<TransactionHistoryTabProps> = ({ supplierId }) =
             case 'returned': return <Badge variant="default" className="bg-yellow-500 hover:bg-yellow-600">Returned</Badge>;
             case 'refund': return <Badge variant="default" className="bg-blue-500 hover:bg-blue-600">Refund</Badge>;
             case 'exchanged': return <Badge variant="secondary">Exchanged</Badge>;
+            case 'cancelled': return <Badge variant="outline" className="bg-gray-500">Cancelled</Badge>;
             default: return <Badge variant="outline">{type}</Badge>
         }
     }
@@ -188,8 +218,13 @@ const TransactionHistoryTab: FC<TransactionHistoryTabProps> = ({ supplierId }) =
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><CustomCoinsIcon className="h-5 w-5" />Transaction History</CardTitle>
-                <CardDescription>Payment and transaction records with this supplier.</CardDescription>
+                <CardTitle className="flex items-center gap-2">
+                    <CustomCoinsIcon className="h-5 w-5" />
+                    Transaction History
+                </CardTitle>
+                <CardDescription>
+                    Payment and transaction records with this supplier.
+                </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
                 <Table>
@@ -204,20 +239,25 @@ const TransactionHistoryTab: FC<TransactionHistoryTabProps> = ({ supplierId }) =
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                         {isLoading ? (
+                        {isLoading ? (
                             Array.from({ length: 5 }).map((_, i) => (
                                 <TableRow key={i}>
-                                    <TableCell colSpan={6}><Skeleton className="h-6 w-full" /></TableCell>
+                                    <TableCell colSpan={6}>
+                                        <Skeleton className="h-6 w-full" />
+                                    </TableCell>
                                 </TableRow>
                             ))
                         ) : transactions.length > 0 ? (
                             transactions.map((tx) => (
                                 <TableRow key={tx.id}>
-                                    <TableCell>{formatDateTime(tx.payment_date)}</TableCell>
+                                    <TableCell>{formatDateTime(tx.created_at)}</TableCell> {/* Changed from payment_date */}
                                     <TableCell>{getTransactionTypeBadge(tx.transaction_type)}</TableCell>
                                     <TableCell>
                                         {tx.purchase_order ? (
-                                            <Link href={`/purchasing/purchase-orders/${tx.purchase_order.id}`} className="hover:underline text-blue-600">
+                                            <Link 
+                                                href={`/purchasing/purchase-orders/${tx.purchase_order.id}`} 
+                                                className="hover:underline text-blue-600"
+                                            >
                                                 {tx.purchase_order.order_number}
                                             </Link>
                                         ) : 'N/A'}
@@ -228,16 +268,17 @@ const TransactionHistoryTab: FC<TransactionHistoryTabProps> = ({ supplierId }) =
                                     <TableCell className="text-right">
                                         {formatCurrency(tx.amount_due)}
                                     </TableCell>
-                                     <TableCell>
-                                        {tx.return_reason || 'N/A'}
+                                    <TableCell>
+                                        {tx.return_reason || 
+                                         (tx.created_by_email ? `By: ${tx.created_by_email}` : 'N/A')}
                                     </TableCell>
                                 </TableRow>
                             ))
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={6} className="text-center text-muted-foreground py-6">
-                                  <CustomCoinsIcon className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                                  No financial transactions found for this supplier.
+                                    <CustomCoinsIcon className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                                    No financial transactions found for this supplier.
                                 </TableCell>
                             </TableRow>
                         )}
@@ -247,18 +288,30 @@ const TransactionHistoryTab: FC<TransactionHistoryTabProps> = ({ supplierId }) =
             {totalPages > 1 && (
                 <CardFooter className="flex items-center justify-between border-t py-4">
                     <div className="text-xs text-muted-foreground">
-                        Showing <strong>{(currentPage - 1) * ITEMS_PER_PAGE + 1}-{Math.min(currentPage * ITEMS_PER_PAGE, totalTransactions)}</strong> of <strong>{totalTransactions}</strong> transactions
+                        Showing <strong>
+                            {(currentPage - 1) * ITEMS_PER_PAGE + 1}-{Math.min(currentPage * ITEMS_PER_PAGE, totalTransactions)}
+                        </strong> of <strong>{totalTransactions}</strong> transactions
                     </div>
                     <Pagination>
                         <PaginationContent>
                             <PaginationItem>
-                                <PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); handlePreviousPage(); }} aria-disabled={currentPage === 1} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} />
+                                <PaginationPrevious 
+                                    href="#" 
+                                    onClick={(e) => { e.preventDefault(); handlePreviousPage(); }} 
+                                    aria-disabled={currentPage === 1} 
+                                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} 
+                                />
                             </PaginationItem>
                             <PaginationItem>
                                 <PaginationLink>{currentPage}</PaginationLink>
                             </PaginationItem>
                             <PaginationItem>
-                                <PaginationNext href="#" onClick={(e) => { e.preventDefault(); handleNextPage(); }} aria-disabled={currentPage === totalPages} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} />
+                                <PaginationNext 
+                                    href="#" 
+                                    onClick={(e) => { e.preventDefault(); handleNextPage(); }} 
+                                    aria-disabled={currentPage === totalPages} 
+                                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} 
+                                />
                             </PaginationItem>
                         </PaginationContent>
                     </Pagination>
@@ -365,6 +418,9 @@ export default function SupplierDetailPage() {
             <h1 className="text-3xl font-bold flex items-center gap-2">
               <Handshake className="h-8 w-8" />
               {supplier.supplier_name}
+              {!supplier.is_active && (
+                <Badge variant="secondary" className="ml-2">Archived</Badge>
+              )}
             </h1>
             <p className="text-muted-foreground mt-1">Supplier Details</p>
           </div>
@@ -375,13 +431,6 @@ export default function SupplierDetailPage() {
             <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
-          {/* Removed Edit Supplier Button */}
-          {/*
-          <Button size="sm">
-            <Edit className="h-4 w-4 mr-2" />
-            Edit Supplier
-          </Button>
-          */}
         </div>
       </div>
 
@@ -408,9 +457,22 @@ export default function SupplierDetailPage() {
                 <InfoItem label="Supplier Name" value={supplier.supplier_name} isBold />
                 <InfoItem label="Status">
                     <Badge variant={supplier.is_active ? "default" : "secondary"}>
-                    {supplier.is_active ? "Active" : "Inactive"}
+                      {supplier.is_active ? "Active" : "Archived"}
                     </Badge>
                 </InfoItem>
+                
+                {/* Branch Information - if available */}
+                {supplier.branch_details && (
+                  <InfoItem label="Branch" icon={<Building className="h-4 w-4" />}>
+                    <div>
+                      <p>{supplier.branch_details.name}</p>
+                      {supplier.branch_details.code && (
+                        <p className="text-xs text-muted-foreground">Code: {supplier.branch_details.code}</p>
+                      )}
+                    </div>
+                  </InfoItem>
+                )}
+                
                 <InfoItem label="Address" value={supplier.supplier_address} icon={<MapPin className="h-4 w-4" />} />
                 <InfoItem label="Telephone" value={supplier.supplier_telephone_number} icon={<Phone className="h-4 w-4" />} />
             </CardContent>
@@ -448,8 +510,14 @@ export default function SupplierDetailPage() {
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <InfoItem label="Created By" value={supplier.created_by_email || 'N/A'} />
-                <InfoItem label="Created At" value={formatDateTime(supplier.supplier_created_at)} />
-                <InfoItem label="Last Updated" value={formatDateTime(supplier.supplier_updated_at)} />
+                <InfoItem label="Created At" value={formatDateTime(supplier.created_at)} /> {/* Changed */}
+                <InfoItem label="Last Updated" value={formatDateTime(supplier.updated_at)} /> {/* Changed */}
+                
+                {/* Deleted At - if archived */}
+                {supplier.deleted_at && (
+                  <InfoItem label="Archived At" value={formatDateTime(supplier.deleted_at)} />
+                )}
+                
                 <InfoItem label="Supplier ID" value={<span className="font-mono">{supplier.id}</span>} />
             </CardContent>
           </Card>

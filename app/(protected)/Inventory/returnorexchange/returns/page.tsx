@@ -1,3 +1,4 @@
+// app/(protected)/Inventory/returnorexchange/returns/page.tsx
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
@@ -19,13 +20,19 @@ import { toast } from "sonner";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { formatDateTime } from "@/lib/utils/utils";
 
-
-const getStatusBadgeVariant = (status: PurchaseReturnStatus): "default" | "secondary" | "destructive" => {
+// FIXED: Added 'outline' to the return type and added PROCESSED case
+const getStatusBadgeVariant = (status: PurchaseReturnStatus): "default" | "secondary" | "destructive" | "outline" => {
   switch (status) {
-    case "approved": return "default";
-    case "pending_claim": return "secondary";
-    case "rejected": return "destructive";
-    default: return "secondary";
+    case PurchaseReturnStatus.APPROVED:
+      return "default";
+    case PurchaseReturnStatus.PENDING_CLAIM:
+      return "secondary";
+    case PurchaseReturnStatus.REJECTED:
+      return "destructive";
+    case PurchaseReturnStatus.PROCESSED:
+      return "outline"; // Added processed status with outline variant
+    default:
+      return "secondary";
   }
 };
 
@@ -171,6 +178,8 @@ export default function PurchaseReturnsPage() {
                 <SelectItem value="pending_claim">Pending Claim</SelectItem>
                 <SelectItem value="approved">Approved</SelectItem>
                 <SelectItem value="rejected">Rejected</SelectItem>
+                {/* FIXED: Added PROCESSED status to filter dropdown */}
+                <SelectItem value="processed">Refund Processed</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -178,33 +187,79 @@ export default function PurchaseReturnsPage() {
         <CardContent className="p-0">
           {isLoading && data.results.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" /><p className="mt-2 text-muted-foreground">Loading returns...</p>
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              <p className="mt-2 text-muted-foreground">Loading returns...</p>
             </div>
           ) : error ? (
             <div className="text-center h-64 flex flex-col justify-center items-center">
-              <CardTitle className="text-destructive">An Error Occurred</CardTitle><CardDescription className="text-destructive/80 mt-2">{error}</CardDescription>
+              <CardTitle className="text-destructive">An Error Occurred</CardTitle>
+              <CardDescription className="text-destructive/80 mt-2">{error}</CardDescription>
             </div>
           ) : (
             <Table>
               <TableHeader>
-                <TableRow><TableHead>Return ID</TableHead><TableHead>PO Number</TableHead><TableHead>Supplier</TableHead><TableHead>Return Date</TableHead><TableHead className="text-center">Status</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow>
+                <TableRow>
+                  <TableHead>Return ID</TableHead>
+                  <TableHead>PO Number</TableHead>
+                  <TableHead>Supplier</TableHead>
+                  <TableHead>Return Date</TableHead>
+                  <TableHead className="text-center">Status</TableHead>
+                  <TableHead><span className="sr-only">Actions</span></TableHead>
+                </TableRow>
               </TableHeader>
               <TableBody>
                 {data.results.length > 0 ? (
                   data.results.map((pr) => (
                     <TableRow key={pr.id}>
-                      <TableCell className="font-medium"><Link href={`/Inventory/returnorexchange/returns/${pr.id}`} className="hover:underline text-blue-600 dark:text-blue-400">#{pr.id}</Link></TableCell>
+                      <TableCell className="font-medium">
+                        <Link href={`/Inventory/returnorexchange/returns/${pr.id}`} className="hover:underline text-blue-600 dark:text-blue-400">
+                          #{pr.id}
+                        </Link>
+                      </TableCell>
                       <TableCell>{pr.order_number}</TableCell>
                       <TableCell>{pr.supplier_name}</TableCell>
-                      <TableCell>{formatDateTime(pr.return_date)}</TableCell>
-                      <TableCell className="text-center"><Badge variant={getStatusBadgeVariant(pr.status)} className="capitalize">{pr.status.replace(/_/g, " ")}</Badge></TableCell>
+                      {/* FIXED: Changed from pr.return_date to pr.created_at */}
+                      <TableCell>{formatDateTime(pr.created_at)}</TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant={getStatusBadgeVariant(pr.status)} className="capitalize">
+                          {pr.status.replace(/_/g, " ")}
+                        </Badge>
+                      </TableCell>
                       <TableCell className="text-right">
-                        <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuLabel>Actions</DropdownMenuLabel><DropdownMenuItem asChild><Link href={`/Inventory/returnorexchange/returns/${pr.id}`}>View Details</Link></DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(pr.id)}>Delete Claim</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem asChild>
+                              <Link href={`/Inventory/returnorexchange/returns/${pr.id}`}>
+                                View Details
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            {/* FIXED: Only allow deletion of non-processed returns */}
+                            {pr.status !== PurchaseReturnStatus.PROCESSED && (
+                              <DropdownMenuItem 
+                                className="text-destructive focus:text-destructive" 
+                                onClick={() => handleDelete(pr.id)}
+                              >
+                                Delete Claim
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   ))
                 ) : (
-                  <TableRow><TableCell colSpan={6} className="h-24 text-center">No Purchase Returns found.</TableCell></TableRow>
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-24 text-center">
+                      No Purchase Returns found.
+                    </TableCell>
+                  </TableRow>
                 )}
               </TableBody>
             </Table>
@@ -222,19 +277,44 @@ export default function PurchaseReturnsPage() {
             <Pagination>
               <PaginationContent>
                 <PaginationItem>
-                  <PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); if(currentPage > 1) handlePageNavigation(currentPage - 1); }} aria-disabled={currentPage === 1} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} />
+                  <PaginationPrevious 
+                    href="#" 
+                    onClick={(e) => { 
+                      e.preventDefault(); 
+                      if(currentPage > 1) handlePageNavigation(currentPage - 1); 
+                    }} 
+                    aria-disabled={currentPage === 1} 
+                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} 
+                  />
                 </PaginationItem>
                 {generatePageNumbers().map((page, index) => (
                   <PaginationItem key={index}>
                     {page === '...' ? (
                       <span className="px-4 py-2">...</span>
                     ) : (
-                      <PaginationLink href="#" isActive={currentPage === page} onClick={(e) => { e.preventDefault(); handlePageNavigation(page as number); }}>{page}</PaginationLink>
+                      <PaginationLink 
+                        href="#" 
+                        isActive={currentPage === page} 
+                        onClick={(e) => { 
+                          e.preventDefault(); 
+                          handlePageNavigation(page as number); 
+                        }}
+                      >
+                        {page}
+                      </PaginationLink>
                     )}
                   </PaginationItem>
                 ))}
                 <PaginationItem>
-                  <PaginationNext href="#" onClick={(e) => { e.preventDefault(); if(currentPage < totalPages) handlePageNavigation(currentPage + 1); }} aria-disabled={currentPage === totalPages} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} />
+                  <PaginationNext 
+                    href="#" 
+                    onClick={(e) => { 
+                      e.preventDefault(); 
+                      if(currentPage < totalPages) handlePageNavigation(currentPage + 1); 
+                    }} 
+                    aria-disabled={currentPage === totalPages} 
+                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} 
+                  />
                 </PaginationItem>
               </PaginationContent>
             </Pagination>

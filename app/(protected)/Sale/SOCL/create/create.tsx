@@ -1,8 +1,7 @@
-// FILE: app/(protected)/Sale/SOCL/create/page.tsx
-
+// app/(protected)/Sale/SOCL/create/create.tsx
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -13,22 +12,32 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Search, ArrowLeft, Send, Phone, FileText } from 'lucide-react';
+import { Loader2, Search, ArrowLeft, Send, Phone, FileText, Calendar, User, Package } from 'lucide-react';
 import { searchInvoicesForReturn, createBulkSaleReturn, getInvoiceForReturn } from '../actions/actions';
 import {
   Invoice,
   InvoiceForReturn,
   InvoiceItem,
   CreateReturnPayload,
-  RefundMethod
+  RefundMethod,
 } from '../types/types';
 import { toast } from 'sonner';
-import { formatCurrency } from '@/lib/utils/utils';
+import { formatCurrency, formatDate } from '@/lib/utils/utils';
+import { Separator } from '@/components/ui/separator';
 
-const REFUND_METHOD_CONFIG: Record<RefundMethod, string> = {
-  original: 'Original Method',
-  cash: 'Cash',
-  adjust_due: 'Adjust Due',
+const REFUND_METHOD_CONFIG: Record<RefundMethod, { label: string; description: string }> = {
+  original: {
+    label: 'Original Method',
+    description: 'Refund via original payment method (card, bank, etc.)'
+  },
+  cash: {
+    label: 'Cash',
+    description: 'Direct cash refund from cash drawer'
+  },
+  adjust_due: {
+    label: 'Adjust Due',
+    description: 'Credit adjusted against customer\'s due balance'
+  },
 };
 
 type ReturnItemState = CreateReturnPayload & { isSelected: boolean };
@@ -45,13 +54,39 @@ export default function CreateReturnPage() {
   const [isLoadingInvoice, setIsLoadingInvoice] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false); // Track if user has searched
+  const [hasSearched, setHasSearched] = useState(false);
+  const [summary, setSummary] = useState({
+    totalReturnValue: 0,
+    selectedCount: 0,
+  });
 
   // Auto-detect search type based on input
   const detectSearchType = (term: string): 'phone' | 'invoice' => {
+    // Invoice format: ABC123-001 (letters/numbers, hyphen, numbers)
     if (term.match(/^[A-Za-z0-9]+-\d+$/)) return 'invoice';
     return 'phone';
   };
+
+  // Update summary when selections change
+  useEffect(() => {
+    if (!selectedInvoice || !itemsToReturn) return;
+
+    let totalValue = 0;
+    let selectedCount = 0;
+
+    Object.values(itemsToReturn).forEach(item => {
+      if (item.isSelected) {
+        selectedCount++;
+        const originalItem = selectedInvoice.items.find(i => i.id === item.invoice_item_id);
+        if (originalItem) {
+          const pricePerUnit = parseFloat(originalItem.total_price) / originalItem.quantity;
+          totalValue += pricePerUnit * item.quantity;
+        }
+      }
+    });
+
+    setSummary({ totalReturnValue: totalValue, selectedCount });
+  }, [itemsToReturn, selectedInvoice]);
 
   const handleSearch = async () => {
     const trimmedTerm = searchTerm.trim();
@@ -113,7 +148,7 @@ export default function CreateReturnPage() {
         initialItemsState[item.id] = {
           isSelected: false,
           invoice_item_id: item.id,
-          quantity: 1,
+          quantity: Math.min(1, item.returnable_quantity),
           return_reason: '',
           refund_method: 'original',
           notes: '',
@@ -133,15 +168,51 @@ export default function CreateReturnPage() {
   const handleItemSelectionChange = (itemId: number, isSelected: boolean) => {
     setItemsToReturn(prev => ({
       ...prev,
-      [itemId]: { ...prev[itemId], isSelected },
+      [itemId]: {
+        ...prev[itemId],
+        isSelected,
+        // Auto-populate reason if not set
+        return_reason: prev[itemId]?.return_reason || (isSelected ? 'Customer requested return' : ''),
+      },
     }));
   };
 
-  const handleItemDetailChange = (itemId: number, field: keyof Omit<CreateReturnPayload, 'invoice_item_id'>, value: string | number | RefundMethod) => {
+  const handleItemDetailChange = (
+    itemId: number,
+    field: keyof Omit<CreateReturnPayload, 'invoice_item_id'>,
+    value: string | number | RefundMethod
+  ) => {
     setItemsToReturn(prev => ({
       ...prev,
       [itemId]: { ...prev[itemId], [field]: value },
     }));
+  };
+
+  const handleSelectAll = () => {
+    const newState = { ...itemsToReturn };
+    let allSelected = true;
+
+    // Check if all eligible items are already selected
+    Object.entries(newState).forEach(([id, item]) => {
+      const invoiceItem = selectedInvoice?.items.find(i => i.id === Number(id));
+      if (invoiceItem?.can_be_returned && !item.isSelected) {
+        allSelected = false;
+      }
+    });
+
+    // Toggle all eligible items
+    Object.entries(newState).forEach(([id, item]) => {
+      const invoiceItem = selectedInvoice?.items.find(i => i.id === Number(id));
+      if (invoiceItem?.can_be_returned) {
+        newState[Number(id)] = {
+          ...item,
+          isSelected: !allSelected,
+          return_reason: item.return_reason || (!allSelected ? 'Customer requested return' : ''),
+        };
+      }
+    });
+
+    setItemsToReturn(newState);
   };
 
   const handleSubmit = async () => {
@@ -175,8 +246,10 @@ export default function CreateReturnPage() {
 
     setIsSubmitting(true);
     try {
-      await createBulkSaleReturn(returnsToCreate);
-      toast.success("Return request(s) submitted successfully!");
+      const result = await createBulkSaleReturn(returnsToCreate);
+      toast.success(
+        `Successfully created ${result.length} return request${result.length > 1 ? 's' : ''}!`
+      );
       router.push('/Sale/SOCL');
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to submit return request.';
@@ -190,6 +263,8 @@ export default function CreateReturnPage() {
   const getSearchTypeDisplay = (type: 'phone' | 'invoice'): string => {
     return type === 'phone' ? 'Phone Number' : 'Invoice Number';
   };
+
+  const selectedCount = Object.values(itemsToReturn).filter(i => i.isSelected).length;
 
   return (
     <div className="container mx-auto py-6 space-y-6">
@@ -300,17 +375,23 @@ export default function CreateReturnPage() {
                             </div>
                             <div className="space-y-1 text-sm">
                               <p className="flex items-center gap-1">
+                                <User className="h-3 w-3" />
+                                {invoice.customer.customer_name}
+                              </p>
+                              <p className="flex items-center gap-1 text-muted-foreground">
                                 <Phone className="h-3 w-3" />
                                 {invoice.customer.phone_number1}
-                              </p>
-                              <p className="text-muted-foreground">
-                                {invoice.customer.customer_name}
                               </p>
                             </div>
                           </div>
                           <div className="text-right text-sm">
-                            <p>{new Date(invoice.invoice_date).toLocaleDateString()}</p>
-                            <p className="font-medium text-primary">{formatCurrency(invoice.total_amount)}</p>
+                            <div className="flex items-center gap-1 justify-end">
+                              <Calendar className="h-3 w-3" />
+                              <span>{formatDate(invoice.invoice_date)}</span>
+                            </div>
+                            <p className="font-medium text-primary mt-1">
+                              {formatCurrency(parseFloat(invoice.total_amount))}
+                            </p>
                           </div>
                         </div>
                       </div>
@@ -333,132 +414,238 @@ export default function CreateReturnPage() {
           ) : (
             <div className="space-y-4">
               {isLoadingInvoice ? (
-                 <div className="flex justify-center items-center py-12">
-                   <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                   <p className="ml-4 text-muted-foreground">Loading invoice items...</p>
-                 </div>
+                <div className="flex justify-center items-center py-12">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                  <p className="ml-4 text-muted-foreground">Loading invoice items...</p>
+                </div>
               ) : (
                 <>
                   {/* Invoice Header */}
                   <div className="bg-muted/50 p-4 rounded-lg">
                     <div className="flex justify-between items-start">
                       <div>
-                        <h3 className="font-semibold">Invoice #{selectedInvoice.invoice_number}</h3>
+                        <h3 className="font-semibold flex items-center gap-2">
+                          <Package className="h-4 w-4" />
+                          Invoice #{selectedInvoice.invoice_number}
+                        </h3>
                         <div className="space-y-1 text-sm mt-2">
                           <p className="flex items-center gap-1">
+                            <User className="h-3 w-3" />
+                            {selectedInvoice.customer?.customer_name}
+                          </p>
+                          <p className="flex items-center gap-1 text-muted-foreground">
                             <Phone className="h-3 w-3" />
                             {selectedInvoice.customer?.phone_number1}
-                          </p>
-                          <p className="text-muted-foreground">
-                            {selectedInvoice.customer?.customer_name}
                           </p>
                         </div>
                       </div>
                       <div className="text-right text-sm">
-                        <p>Date: {new Date(selectedInvoice.invoice_date).toLocaleDateString()}</p>
-                        <p>Status: <Badge variant={selectedInvoice.status === 'completed' ? 'default' : 'secondary'}>
+                        <div className="flex items-center gap-1 justify-end">
+                          <Calendar className="h-3 w-3" />
+                          <span>{formatDate(selectedInvoice.invoice_date)}</span>
+                        </div>
+                        <Badge variant={selectedInvoice.status === 'completed' ? 'default' : 'secondary'} className="mt-2">
                           {selectedInvoice.status}
-                        </Badge></p>
+                        </Badge>
                       </div>
                     </div>
                   </div>
 
-                  {/* Items Table */}
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-[50px]">Return</TableHead>
-                        <TableHead>Product</TableHead>
-                        <TableHead className="w-[120px]">Return Qty</TableHead>
-                        <TableHead>Reason</TableHead>
-                        <TableHead>Refund Method</TableHead>
-                        <TableHead>Notes</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {selectedInvoice.items.map((item: InvoiceItem) => {
-                        const currentItemState = itemsToReturn[item.id];
+                  {/* Select All Row */}
+                  {selectedInvoice.items.some(item => item.can_be_returned) && (
+                    <div className="flex items-center justify-between bg-muted/30 p-3 rounded-lg">
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          id="selectAll"
+                          checked={selectedCount > 0}
+                          onCheckedChange={handleSelectAll}
+                        />
+                        <label htmlFor="selectAll" className="text-sm font-medium cursor-pointer">
+                          {selectedCount === 0
+                            ? 'Select all returnable items'
+                            : `${selectedCount} item${selectedCount > 1 ? 's' : ''} selected`
+                          }
+                        </label>
+                      </div>
+                      {selectedCount > 0 && (
+                        <Badge variant="secondary">
+                          Total: {formatCurrency(summary.totalReturnValue)}
+                        </Badge>
+                      )}
+                    </div>
+                  )}
 
-                        return (
-                          <TableRow key={item.id} className={!item.can_be_returned ? 'bg-muted/50' : ''}>
-                            <TableCell>
-                              <Checkbox
-                                checked={item.can_be_returned && currentItemState?.isSelected}
-                                onCheckedChange={(checked) => handleItemSelectionChange(item.id, !!checked)}
-                                disabled={!item.can_be_returned}
-                                aria-label={`Select ${item.product.product_name} for return`}
-                              />
-                              {!item.can_be_returned && (
-                                <span className="text-xs text-muted-foreground ml-2 block">Returned</span>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              <p className="font-medium">{item.product.product_name}</p>
-                              <p className="text-sm text-muted-foreground">
-                                Purchased: {item.quantity} | Returnable: {item.returnable_quantity}
-                              </p>
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                type="number"
-                                min={1}
-                                max={item.returnable_quantity}
-                                value={currentItemState?.quantity || 1}
-                                onChange={(e) => {
-                                  let val = parseInt(e.target.value, 10);
-                                  if (isNaN(val) || val < 1) val = 1;
-                                  if (val > item.returnable_quantity) val = item.returnable_quantity;
-                                  handleItemDetailChange(item.id, 'quantity', val);
-                                }}
-                                disabled={!currentItemState?.isSelected || !item.can_be_returned}
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Textarea
-                                placeholder="Reason for return..."
-                                value={currentItemState?.return_reason || ''}
-                                onChange={(e) => handleItemDetailChange(item.id, 'return_reason', e.target.value)}
-                                disabled={!currentItemState?.isSelected || !item.can_be_returned}
-                                className="min-h-[60px]"
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Select
-                                value={currentItemState?.refund_method || 'original'}
-                                onValueChange={(value: RefundMethod) => handleItemDetailChange(item.id, 'refund_method', value)}
-                                disabled={!currentItemState?.isSelected || !item.can_be_returned}
-                              >
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Method" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {Object.entries(REFUND_METHOD_CONFIG).map(([key, label]) => (
-                                    <SelectItem key={key} value={key}>{label}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                placeholder="Optional notes..."
-                                value={currentItemState?.notes || ''}
-                                onChange={(e) => handleItemDetailChange(item.id, 'notes', e.target.value)}
-                                disabled={!currentItemState?.isSelected || !item.can_be_returned}
-                              />
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
+                  {/* Items Table */}
+                  <div className="border rounded-lg overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-muted/50">
+                          <TableHead className="w-[50px]">Return</TableHead>
+                          <TableHead>Product</TableHead>
+                          <TableHead className="w-[100px]">Return Qty</TableHead>
+                          <TableHead>Reason</TableHead>
+                          <TableHead className="w-[150px]">Refund Method</TableHead>
+                          <TableHead className="w-[150px]">Notes</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {selectedInvoice.items.map((item: InvoiceItem) => {
+                          const currentItemState = itemsToReturn[item.id];
+                          const returnableQty = item.returnable_quantity || 0;
+                          const canReturn = item.can_be_returned && returnableQty > 0;
+
+                          return (
+                            <TableRow
+                              key={item.id}
+                              className={!canReturn ? 'bg-muted/30 opacity-60' : ''}
+                            >
+                              <TableCell>
+                                <Checkbox
+                                  checked={canReturn && currentItemState?.isSelected}
+                                  onCheckedChange={(checked) => handleItemSelectionChange(item.id, !!checked)}
+                                  disabled={!canReturn}
+                                  aria-label={`Select ${item.product.product_name} for return`}
+                                />
+                                {!canReturn && (
+                                  <span className="text-xs text-muted-foreground ml-2 block">
+                                    {item.returned_quantity >= item.quantity
+                                      ? 'Fully returned'
+                                      : 'Not returnable'
+                                    }
+                                  </span>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                <div className="space-y-1">
+                                  <p className="font-medium">{item.product.product_name}</p>
+                                  <div className="flex gap-2 text-xs">
+                                    <Badge variant="outline" className="text-xs">
+                                      Purchased: {item.quantity}
+                                    </Badge>
+                                    {returnableQty > 0 && (
+                                      <Badge variant="secondary" className="text-xs bg-green-100">
+                                        Available: {returnableQty}
+                                      </Badge>
+                                    )}
+                                  </div>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  max={returnableQty}
+                                  value={currentItemState?.quantity || 1}
+                                  onChange={(e) => {
+                                    let val = parseInt(e.target.value, 10);
+                                    if (isNaN(val) || val < 1) val = 1;
+                                    if (val > returnableQty) val = returnableQty;
+                                    handleItemDetailChange(item.id, 'quantity', val);
+                                  }}
+                                  disabled={!currentItemState?.isSelected || !canReturn}
+                                  className="w-20"
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <Textarea
+                                  placeholder="Reason for return..."
+                                  value={currentItemState?.return_reason || ''}
+                                  onChange={(e) => handleItemDetailChange(item.id, 'return_reason', e.target.value)}
+                                  disabled={!currentItemState?.isSelected || !canReturn}
+                                  className="min-h-[60px] text-sm"
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <Select
+                                  value={currentItemState?.refund_method || 'original'}
+                                  onValueChange={(value: RefundMethod) =>
+                                    handleItemDetailChange(item.id, 'refund_method', value)
+                                  }
+                                  disabled={!currentItemState?.isSelected || !canReturn}
+                                >
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Method" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {Object.entries(REFUND_METHOD_CONFIG).map(([key, { label, description }]) => (
+                                      <SelectItem key={key} value={key}>
+                                        <div className="flex flex-col">
+                                          <span>{label}</span>
+                                          <span className="text-xs text-muted-foreground">
+                                            {description}
+                                          </span>
+                                        </div>
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </TableCell>
+                              <TableCell>
+                                <Input
+                                  placeholder="Optional notes..."
+                                  value={currentItemState?.notes || ''}
+                                  onChange={(e) => handleItemDetailChange(item.id, 'notes', e.target.value)}
+                                  disabled={!currentItemState?.isSelected || !canReturn}
+                                  className="text-sm"
+                                />
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* Summary Section */}
+                  {selectedCount > 0 && (
+                    <div className="bg-muted/30 p-4 rounded-lg space-y-2">
+                      <div className="flex justify-between items-center text-sm">
+                        <span className="text-muted-foreground">Items to return:</span>
+                        <span className="font-medium">{selectedCount}</span>
+                      </div>
+                      <div className="flex justify-between items-center text-sm">
+                        <span className="text-muted-foreground">Total return value:</span>
+                        <span className="font-medium text-red-600">
+                          {formatCurrency(summary.totalReturnValue)}
+                        </span>
+                      </div>
+                      <Separator className="my-2" />
+                      <div className="flex justify-between items-center">
+                        <span className="font-semibold">Refund method summary:</span>
+                        <Badge variant="outline">
+                          {(() => {
+                            const methods = Object.values(itemsToReturn)
+                              .filter(i => i.isSelected)
+                              .reduce((acc, item) => {
+                                acc[item.refund_method] = (acc[item.refund_method] || 0) + 1;
+                                return acc;
+                              }, {} as Record<string, number>);
+
+                            if (methods.original) return 'Original';
+                            if (methods.cash) return 'Cash';
+                            if (methods.adjust_due) return 'Adjust Due';
+                            return 'Mixed';
+                          })()}
+                        </Badge>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="flex justify-end gap-2">
                     <Button variant="ghost" onClick={() => setSelectedInvoice(null)}>
                       Back to Search
                     </Button>
-                    <Button onClick={handleSubmit} disabled={isSubmitting}>
-                      {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                      <span className="ml-2">Submit Return Request</span>
+                    <Button
+                      onClick={handleSubmit}
+                      disabled={isSubmitting || selectedCount === 0}
+                      size="lg"
+                    >
+                      {isSubmitting ? (
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      ) : (
+                        <Send className="h-4 w-4 mr-2" />
+                      )}
+                      Submit Return Request {selectedCount > 0 && `(${selectedCount})`}
                     </Button>
                   </div>
                 </>

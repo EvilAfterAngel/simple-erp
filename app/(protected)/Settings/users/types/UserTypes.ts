@@ -1,4 +1,4 @@
-// app/users/types/UserTypes.ts
+// app\(protected)\Settings\users\types\UserTypes.ts
 
 import { z } from 'zod';
 
@@ -7,6 +7,15 @@ export interface PaginatedResponse<T> {
     next: string | null;
     previous: string | null;
     results: T[];
+}
+export interface MinimalUser {
+  id: number;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  email: string;
+  emp_id?: string;
+  is_active: boolean; // Required field
 }
 
 export const userBranchSchema = z.object({
@@ -176,13 +185,11 @@ export const extractDepartmentId = (department: User['department']): number | un
 
 export const extractGroupIds = (groups: User['groups']): number[] => {
   if (!groups || groups.length === 0) return [];
-  
-  // Handle both array of numbers and array of objects
   return groups.map(group => {
     if (typeof group === 'number') {
       return group;
     } else {
-      return group.id; // group is an object with id property
+      return group.id;
     }
   });
 };

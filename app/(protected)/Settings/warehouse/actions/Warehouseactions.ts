@@ -13,7 +13,7 @@ async function handleApiError(response: Response): Promise<never> {
         const errorData = await response.json();
         if (response.status === 400 && typeof errorData === 'object' && errorData !== null) {
             errorMessage = Object.entries(errorData)
-                .map(([key, value]) => `${key}: Array.isArray(value) ? value.join(', ') : value}`)
+                .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`)
                 .join('; ');
         } else {
             errorMessage = errorData?.detail || JSON.stringify(errorData);
@@ -49,6 +49,8 @@ export type WarehouseListQueryParams = {
     page_size?: number;
     search?: string;
     ordering?: string;
+    branch?: number;
+    is_active?: boolean; // Add filter for active/inactive
 };
 
 export const getWarehouses = async (queryParams?: WarehouseListQueryParams): Promise<T.PaginatedWarehouseResponse> => {
@@ -65,58 +67,91 @@ export const getWarehouses = async (queryParams?: WarehouseListQueryParams): Pro
     return T.paginatedWarehouseSchema.parse(jsonData);
 }
 
-export const getAllWarehouses = async (): Promise<T.Warehouse[]> => {
+export const getAllWarehouses = async (params?: { branch?: number; is_active?: boolean }): Promise<T.Warehouse[]> => {
     let allResults: T.Warehouse[] = [];
     let nextUrl: string | null = WAREHOUSE_ENDPOINT;
+    
+    if (params) {
+        const queryParams = new URLSearchParams();
+        if (params.branch) queryParams.append('branch', params.branch.toString());
+        if (params.is_active !== undefined) queryParams.append('is_active', String(params.is_active));
+        if (queryParams.toString()) {
+            nextUrl = `${WAREHOUSE_ENDPOINT}?${queryParams.toString()}`;
+        }
+    }
 
     while (nextUrl) {
-        try {
-            const urlToFetch = nextUrl.startsWith(API_BASE_URL)
-                ? nextUrl.replace(API_BASE_URL, '')
-                : nextUrl;
-            const response = await apiFetch(urlToFetch);
-            const data: T.PaginatedWarehouseResponse = await response.json();
-
-            if (data && Array.isArray(data.results)) {
-                allResults = allResults.concat(data.results);
-            } else {
-                console.warn("Unexpected API response format for pagination:", data);
-                break;
-            }
-            nextUrl = data.next;
-        } catch (error) {
-            console.error(`Error fetching all paginated warehouses from ${nextUrl}:`, error);
-            throw error;
+        const urlToFetch = nextUrl.startsWith(API_BASE_URL)
+            ? nextUrl.replace(API_BASE_URL, '')
+            : nextUrl;
+        const response = await apiFetch(urlToFetch);
+        const data: T.PaginatedWarehouseResponse = await response.json();
+        
+        if (data && Array.isArray(data.results)) {
+            allResults = allResults.concat(data.results);
+        } else {
+            break;
         }
+        nextUrl = data.next;
     }
     return allResults;
 };
 
 export const createWarehouse = async (data: T.WarehousePayload): Promise<T.Warehouse> => {
     const validatedData = T.warehousePayloadSchema.parse(data);
+    
+    if (!validatedData.branch) {
+        throw new Error("Branch is required");
+    }
+    
     const response = await apiFetch(WAREHOUSE_ENDPOINT, {
         method: 'POST',
         body: JSON.stringify(validatedData),
     });
     const jsonData = await response.json();
-    revalidatePath('/inventory/warehouses');
+    revalidatePath('/Settings/warehouse');
     return T.warehouseApiSchema.parse(jsonData);
 };
 
 export const updateWarehouse = async (id: number, data: Partial<T.WarehousePayload>): Promise<T.Warehouse> => {
     const validatedData = T.warehousePayloadSchema.partial().parse(data);
+    
     const response = await apiFetch(`${WAREHOUSE_ENDPOINT}${id}/`, {
         method: 'PATCH',
         body: JSON.stringify(validatedData),
     });
     const jsonData = await response.json();
-    revalidatePath('/inventory/warehouses');
-    revalidatePath(`/inventory/warehouses/${id}`);
+    revalidatePath('/Settings/warehouse');
+    return T.warehouseApiSchema.parse(jsonData);
+};
+
+// ADD THESE TWO FUNCTIONS (they match your backend's soft_delete and restore methods)
+export const softDeleteWarehouse = async (id: number): Promise<T.Warehouse> => {
+    const formattedEndpoint = ensureTrailingSlash(WAREHOUSE_ENDPOINT);
+    const response = await apiFetch(`${formattedEndpoint}${id}/soft_delete/`, {
+        method: 'POST',
+    });
+    const jsonData = await response.json();
+    revalidatePath('/Settings/warehouse');
+    return T.warehouseApiSchema.parse(jsonData);
+};
+
+export const restoreWarehouse = async (id: number): Promise<T.Warehouse> => {
+    const formattedEndpoint = ensureTrailingSlash(WAREHOUSE_ENDPOINT);
+    const response = await apiFetch(`${formattedEndpoint}${id}/restore/`, {
+        method: 'POST',
+    });
+    const jsonData = await response.json();
+    revalidatePath('/Settings/warehouse');
     return T.warehouseApiSchema.parse(jsonData);
 };
 
 export const deleteWarehouse = async (id: number): Promise<void> => {
     const formattedEndpoint = ensureTrailingSlash(WAREHOUSE_ENDPOINT);
     await apiFetch(`${formattedEndpoint}${id}/`, { method: 'DELETE' });
-    revalidatePath('/inventory/warehouses');
+    revalidatePath('/Settings/warehouse');
+};
+
+export const getWarehousesByBranch = async (branchId: number): Promise<T.Warehouse[]> => {
+    return getAllWarehouses({ branch: branchId });
 };

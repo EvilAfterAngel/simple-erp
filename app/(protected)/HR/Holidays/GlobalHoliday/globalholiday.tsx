@@ -7,39 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { 
-  ArrowLeft, 
-  Search, 
-  XCircle, 
-  ChevronLeft, 
-  ChevronRight, 
-  ChevronsLeft, 
-  ChevronsRight,
-  Calendar,
-  Plus,
-  Edit,
-  Trash2,
-  ArrowUpDown,
-  ShieldX,
-  Loader2
-} from "lucide-react";
+import { ArrowLeft, Search, XCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Calendar, Plus, Edit, Trash2, ArrowUpDown, ShieldX, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDebouncedCallback } from "use-debounce";
 import { useAuth } from "@/context/AuthContext";
-
-import { GlobalHoliday, GlobalHolidayFormData, PaginatedGlobalHolidayResponse } from "./types/GlobalHolidayTypes";
-import {
-  fetchGlobalHolidays,
-  fetchGlobalHolidayById,
-  createGlobalHoliday,
-  updateGlobalHoliday,
-  deleteGlobalHoliday
-} from "./actions/GlobalHolidayActions";
+import { GlobalHoliday, GlobalHolidayFormData, PaginatedGlobalHolidayResponse } from '@/app/(protected)/HR/types/HRtypes';
+import { fetchGlobalHolidays, fetchGlobalHolidayById, createGlobalHoliday, updateGlobalHoliday, deleteGlobalHoliday } from '@/app/(protected)/HR/actions/HRactions';
 
 const ITEMS_PER_PAGE = 10;
 

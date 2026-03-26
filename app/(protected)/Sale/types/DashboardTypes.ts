@@ -1,4 +1,4 @@
-// types/DashboardTypes.ts
+// app/(protected)/Sale/types/DashboardTypes.ts
 
 export interface MonthlySalesData {
   month: string;
@@ -33,7 +33,7 @@ export interface UserData {
   email: string;
   is_active: boolean;
   is_staff: boolean;
-  is_superuser: boolean; // Add this line
+  is_superuser: boolean;
   first_name: string;
   last_name: string;
   date_joined: string;
@@ -42,9 +42,10 @@ export interface UserData {
     id: number;
     department_name: string;
   } | null;
-  groups: Array<{
+  groups: UserGroup[];
+  branch?: {
+    // ✅ ADD THIS - from your backend
     id: number;
     name: string;
-  }>;
-  // Add any other user properties your backend returns
+  } | null;
 }

@@ -1,3 +1,4 @@
+// app\(protected)\Inventory\grn\GoodsReceiptNotesList.tsx
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
@@ -25,7 +26,7 @@ const getStatusBadgeVariant = (
   status: GRNStatus
 ): "default" | "secondary" | "destructive" | "outline" | null | undefined => {
   switch (status) {
-    case "pending": return "destructive";
+    case "pending": return "default"; // Changed from "destructive" to "default" for pending
     case "reviewed": return "secondary";
     case "approved": return "outline";
     default: return "secondary";
@@ -43,7 +44,8 @@ export default function GoodsReceiptNotesList() {
   const [totalCount, setTotalCount] = useState(0);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<GRNStatus | "all">("all");
-  const [ordering, setOrdering] = useState<string>("-received_at");
+  // Updated default ordering to match backend field name
+  const [ordering, setOrdering] = useState<string>("-created_at");
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
   const { can, loading } = useAuth();
 
@@ -80,7 +82,6 @@ export default function GoodsReceiptNotesList() {
       setCurrentPage(1);
     }
   }, [debouncedSearchTerm, statusFilter, ordering]);
-
 
   const handleReviewClick = (grnId: number) => {
     if (!can('review_grn')) {
@@ -124,7 +125,15 @@ export default function GoodsReceiptNotesList() {
     const toastId = toast.loading("Approving GRN...");
     try {
       const result = await approveGRN(selectedGrnId, { createReturnForDiscrepancies: createReturn });
-      const description = result.return_claim_created ? "A return claim was auto-generated for discrepancies." : "Stock levels have been updated.";
+      
+      // Better success message based on response
+      let description = "Stock levels have been updated.";
+      if (result.return_claim_created) {
+        description = "A return claim was auto-generated for discrepancies.";
+      } else if (result.discrepancies_found) {
+        description = "Discrepancies were noted but no return claim was created.";
+      }
+      
       toast.success("GRN approved successfully!", { id: toastId, description });
       fetchGrns();
     } catch (error: any) {
@@ -145,8 +154,9 @@ export default function GoodsReceiptNotesList() {
   const generatePageNumbers = () => {
     const pages = [];
     const maxVisiblePages = 5;
-    if (totalPages <= maxVisiblePages) { for (let i = 1; i <= totalPages; i++) pages.push(i); } 
-    else {
+    if (totalPages <= maxVisiblePages) { 
+      for (let i = 1; i <= totalPages; i++) pages.push(i); 
+    } else {
       pages.push(1);
       let start = Math.max(2, currentPage - 1);
       let end = Math.min(totalPages - 1, currentPage + 1);
@@ -234,7 +244,8 @@ export default function GoodsReceiptNotesList() {
                     </Button>
                 </TableHead>
                 <TableHead>
-                    <Button variant="ghost" className="px-1" onClick={() => handleSort('received_at')}>
+                    {/* CHANGED: Updated to sort by created_at instead of received_at */}
+                    <Button variant="ghost" className="px-1" onClick={() => handleSort('created_at')}>
                         Received At <ArrowUpDown className="ml-2 h-4 w-4" />
                     </Button>
                 </TableHead>
@@ -257,18 +268,33 @@ export default function GoodsReceiptNotesList() {
                   <TableRow key={grn.id}>
                     <TableCell className="font-medium">
                       <Link href={`/Inventory/grn/${grn.id}`} className="hover:underline text-blue-600 dark:text-blue-400">
-                        {grn.purchase_order.order_number}
+                        {grn.purchase_order?.order_number || grn.purchase_order_number || "N/A"}
                       </Link>
                     </TableCell>
-                    <TableCell>{grn.supplier.supplier_name || "N/A"}</TableCell>
-                    <TableCell>{formatDate(grn.estimated_delivery_date)}</TableCell>
-                    <TableCell>{formatDate(grn.received_at)}</TableCell>
+                    <TableCell>
+                      {/* CHANGED: Use supplier_name from serializer or fallback to nested supplier */}
+                      {grn.supplier_name || grn.purchase_order?.supplier?.supplier_name || "N/A"}
+                    </TableCell>
+                    <TableCell>
+                      {/* CHANGED: Get estimated delivery date from purchase_order */}
+                      {formatDate(grn.purchase_order?.estimated_delivery_date)}
+                    </TableCell>
+                    <TableCell>
+                      {/* CHANGED: Use created_at instead of received_at */}
+                      {formatDate(grn.created_at)}
+                    </TableCell>
                     <TableCell className="text-center">
-                      <Badge variant={getStatusBadgeVariant(grn.status)} className="capitalize">{grn.status}</Badge>
+                      <Badge variant={getStatusBadgeVariant(grn.status)} className="capitalize">
+                        {grn.status}
+                      </Badge>
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
-                        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuLabel>Actions</DropdownMenuLabel>
                           <DropdownMenuItem asChild>
@@ -277,12 +303,22 @@ export default function GoodsReceiptNotesList() {
                             </Link>
                           </DropdownMenuItem>
                           {grn.status === "pending" && can('review_grn') && (
-                            <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleReviewClick(grn.id); }}>
+                            <DropdownMenuItem 
+                              onSelect={(e) => { 
+                                e.preventDefault(); 
+                                handleReviewClick(grn.id); 
+                              }}
+                            >
                               Mark as Reviewed
                             </DropdownMenuItem>
                           )}
                           {grn.status === "reviewed" && can('approve_grn') && (
-                            <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleApproveClick(grn.id); }}>
+                            <DropdownMenuItem 
+                              onSelect={(e) => { 
+                                e.preventDefault(); 
+                                handleApproveClick(grn.id); 
+                              }}
+                            >
                               Approve
                             </DropdownMenuItem>
                           )}
@@ -309,47 +345,103 @@ export default function GoodsReceiptNotesList() {
             <Pagination>
               <PaginationContent>
                 <PaginationItem>
-                  <PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); if (currentPage > 1) setCurrentPage(p => p - 1); }} aria-disabled={currentPage === 1} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} />
+                  <PaginationPrevious 
+                    href="#" 
+                    onClick={(e) => { 
+                      e.preventDefault(); 
+                      if (currentPage > 1) setCurrentPage(p => p - 1); 
+                    }} 
+                    aria-disabled={currentPage === 1} 
+                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} 
+                  />
                 </PaginationItem>
                 {generatePageNumbers().map((page, index) => (
                   <PaginationItem key={index}>
                     {page === '...' ? (
                       <span className="px-4 py-2">...</span>
                     ) : (
-                      <PaginationLink href="#" isActive={currentPage === page} onClick={(e) => { e.preventDefault(); setCurrentPage(page as number); }}>{page}</PaginationLink>
+                      <PaginationLink 
+                        href="#" 
+                        isActive={currentPage === page} 
+                        onClick={(e) => { 
+                          e.preventDefault(); 
+                          setCurrentPage(page as number); 
+                        }}
+                      >
+                        {page}
+                      </PaginationLink>
                     )}
                   </PaginationItem>
                 ))}
                 <PaginationItem>
-                  <PaginationNext href="#" onClick={(e) => { e.preventDefault(); if (currentPage < totalPages) setCurrentPage(p => p + 1); }} aria-disabled={currentPage === totalPages} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} />
+                  <PaginationNext 
+                    href="#" 
+                    onClick={(e) => { 
+                      e.preventDefault(); 
+                      if (currentPage < totalPages) setCurrentPage(p => p + 1); 
+                    }} 
+                    aria-disabled={currentPage === totalPages} 
+                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} 
+                  />
                 </PaginationItem>
               </PaginationContent>
             </Pagination>
           </CardFooter>
         )}
       </Card>
+
+      {/* Approval Modal */}
       <AlertDialog open={isApproveAlertOpen} onOpenChange={setIsApproveAlertOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Approve this Goods Receipt?</AlertDialogTitle>
-            <AlertDialogDescription>This will update stock levels. If there are any damaged or missing items, do you want to automatically create a return claim for the supplier?</AlertDialogDescription>
+            <AlertDialogDescription>
+              This will finalize the receipt and update stock levels. 
+              {selectedGrnId && grns.find(g => g.id === selectedGrnId)?.status === "reviewed" && (
+                <span className="block mt-2 text-sm">
+                  The GRN must be in "Reviewed" status before approval.
+                </span>
+              )}
+              If there are any damaged or missing items, you can choose to create a return claim.
+            </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setSelectedGrnId(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => confirmApprove(false)} className="bg-secondary text-secondary-foreground hover:bg-secondary/80">Approve Only</AlertDialogAction>
-            <AlertDialogAction onClick={() => confirmApprove(true)}>Approve & Create Return Claim</AlertDialogAction>
+          <AlertDialogFooter className="flex flex-col sm:flex-row gap-2">
+            <AlertDialogCancel onClick={() => setSelectedGrnId(null)}>
+              Cancel
+            </AlertDialogCancel>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <AlertDialogAction 
+                onClick={() => confirmApprove(false)} 
+                className="bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              >
+                Approve Only
+              </AlertDialogAction>
+              <AlertDialogAction onClick={() => confirmApprove(true)}>
+                Approve & Create Return Claim
+              </AlertDialogAction>
+            </div>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Review Modal */}
       <AlertDialog open={isReviewAlertOpen} onOpenChange={setIsReviewAlertOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Mark this Goods Receipt as Reviewed?</AlertDialogTitle>
-            <AlertDialogDescription>This action confirms that goods have been physically checked and quantities are accurate. The GRN will then be ready for final approval.</AlertDialogDescription>
+            <AlertDialogDescription>
+              This action confirms that goods have been physically checked and
+              quantities are accurate. The GRN will then be ready for final
+              approval.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setSelectedGrnId(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmReview}>Mark as Reviewed</AlertDialogAction>
+            <AlertDialogCancel onClick={() => setSelectedGrnId(null)}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={confirmReview}>
+              Mark as Reviewed
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

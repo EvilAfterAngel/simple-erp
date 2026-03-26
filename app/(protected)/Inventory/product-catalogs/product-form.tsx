@@ -1,4 +1,3 @@
-// e.g., @/components/inventory/product-form.tsx
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -8,9 +7,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ImageManager } from '@/components/inventory/image-manager';
-import { AttributeManager, Attribute } from '@/components/inventory/attribute-manager';
+
+import { Attribute } from './components/inventory/types';
 import { formatCurrency } from "@/lib/utils/utils";
+import { Switch } from "@/components/ui/switch";
+import { Separator } from "@/components/ui/separator";
+import { AlertCircle } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AttributeManager } from './components/inventory/attribute-manager'; // Fixed import order
+import { ImageManager } from './components/inventory/image-manager'; // Fixed import order
 
 type ProductFormData = {
     product_name: string;
@@ -21,6 +26,7 @@ type ProductFormData = {
     unit_cost?: string;
     product_price?: string;
     effective_date?: string;
+    is_active?: boolean; // Add for soft delete toggle
 };
 
 export interface ImageActions {
@@ -44,6 +50,8 @@ interface ProductFormProps {
     isSubmitting: boolean;
     onCancel: () => void;
     onSubmit: (payload: FormSubmitPayload) => void;
+    onSoftDelete?: () => void; // New prop for soft delete
+    onRestore?: () => void; // New prop for restore
 }
 
 const getInitialFormData = (product?: Product): ProductFormData => {
@@ -54,6 +62,7 @@ const getInitialFormData = (product?: Product): ProductFormData => {
             product_description: product.product_description || '',
             product_brand_id: String(product.product_brand.id),
             product_category_id: String(product.product_category.id),
+            is_active: product.is_active ?? true, // Handle active status
         };
     }
     return {
@@ -65,25 +74,48 @@ const getInitialFormData = (product?: Product): ProductFormData => {
         unit_cost: '',
         product_price: '',
         effective_date: new Date().toISOString().split('T')[0],
+        is_active: true, // New products are active by default
     };
 };
 
-export function ProductForm({ initialData, brands, categories, isSubmitting, onCancel, onSubmit }: ProductFormProps) {
+// Helper function to filter active images
+const getActiveImages = (images: ProductImageType[] = []): ProductImageType[] => {
+    return images.filter(img => img.is_active !== false);
+};
+
+export function ProductForm({ 
+    initialData, 
+    brands, 
+    categories, 
+    isSubmitting, 
+    onCancel, 
+    onSubmit,
+    onSoftDelete,
+    onRestore 
+}: ProductFormProps) {
     const isEditMode = !!initialData;
     const [formData, setFormData] = useState<ProductFormData>(() => getInitialFormData(initialData));
     const [imageActions, setImageActions] = useState<ImageActions>({ newFiles: [], mainImageIdentifier: null, toDelete: [] });
     const [specifications, setSpecifications] = useState<Attribute[]>([]);
     const [accordionItems, setAccordionItems] = useState<Attribute[]>([]);
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [margin, setMargin] = useState<number | null>(null);
+    
+    // Get active images from initialData
+    const activeImages = initialData ? getActiveImages(initialData.images) : [];
 
     useEffect(() => {
         setFormData(getInitialFormData(initialData));
 
         if (initialData) {
-            const mainImg = initialData.images.find(img => img.is_main);
+            // Only consider active images for the main image
+            const activeImgs = getActiveImages(initialData.images);
+            const mainImg = activeImgs.find(img => img.is_main);
+            
             setImageActions({
                 newFiles: [],
                 toDelete: [],
-                mainImageIdentifier: mainImg ? mainImg.id : (initialData.images[0]?.id || null)
+                mainImageIdentifier: mainImg ? mainImg.id : (activeImgs[0]?.id || null)
             });
             setSpecifications(initialData.attributes.filter(attr => attr.is_specification));
             setAccordionItems(initialData.attributes.filter(attr => !attr.is_specification));
@@ -94,6 +126,22 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
         }
     }, [initialData]);
 
+    // Calculate margin when both prices are available
+    useEffect(() => {
+        if (formData.unit_cost && formData.product_price) {
+            const cost = Number(formData.unit_cost);
+            const price = Number(formData.product_price);
+            if (cost > 0 && price > 0) {
+                const marginValue = ((price - cost) / price) * 100;
+                setMargin(marginValue);
+            } else {
+                setMargin(null);
+            }
+        } else {
+            setMargin(null);
+        }
+    }, [formData.unit_cost, formData.product_price]);
+
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
         setFormData(prev => ({ ...prev, [name]: value }));
@@ -103,8 +151,26 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
       setFormData(prev => ({ ...prev, [name]: value }));
     };
 
+    const handleSwitchChange = (checked: boolean) => {
+        setFormData(prev => ({ ...prev, is_active: checked }));
+    };
+
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+
+        // Validate required fields
+        if (!formData.product_name) {
+            console.error("Product name is required");
+            return;
+        }
+        if (!formData.product_brand_id) {
+            console.error("Brand is required");
+            return;
+        }
+        if (!formData.product_category_id) {
+            console.error("Category is required");
+            return;
+        }
 
         const payload: FormSubmitPayload = {
             ...formData,
@@ -113,6 +179,7 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
         };
 
         if (!isEditMode) {
+            // Validate price fields for new products
             if (!payload.unit_cost || payload.unit_cost === '') {
                 console.error("Unit cost is required for new products.");
                 return;
@@ -125,7 +192,21 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
                 console.error("Effective date is required for new products.");
                 return;
             }
+            
+            // Validate price formats
+            const costNum = Number(payload.unit_cost);
+            const priceNum = Number(payload.product_price);
+            
+            if (isNaN(costNum) || costNum <= 0) {
+                console.error("Unit cost must be a positive number");
+                return;
+            }
+            if (isNaN(priceNum) || priceNum <= 0) {
+                console.error("Selling price must be a positive number");
+                return;
+            }
         }
+        
         onSubmit(payload);
     };
     
@@ -133,10 +214,13 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
         setImageActions(currentActions => {
             const newToDelete = Array.from(new Set([...currentActions.toDelete, idToDelete]));
             let newMainIdentifier = currentActions.mainImageIdentifier;
+            
+            // Only consider active images for recalculating main image
             if (currentActions.mainImageIdentifier === idToDelete) {
-                const remainingImages = initialData?.images?.filter(
+                const remainingImages = activeImages.filter(
                     (img) => !newToDelete.includes(img.id)
-                ) || [];
+                );
+                
                 if (remainingImages.length > 0) {
                     newMainIdentifier = remainingImages[0].id;
                 } 
@@ -156,17 +240,66 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
         });
     };
 
+    const handleSoftDelete = () => {
+        if (onSoftDelete) {
+            onSoftDelete();
+        }
+    };
+
+    const handleRestore = () => {
+        if (onRestore) {
+            onRestore();
+        }
+    };
+
     return (
       <form onSubmit={handleSubmit} className="space-y-8">
+            {/* Active Status Toggle - Only show in edit mode */}
+            {isEditMode && (
+                <>
+                    <div className="flex items-center justify-between p-4 border rounded-lg bg-muted/50">
+                        <div className="space-y-0.5">
+                            <Label htmlFor="active-status" className="text-base">Product Status</Label>
+                            <p className="text-sm text-muted-foreground">
+                                {formData.is_active 
+                                    ? "Product is active and visible in catalog" 
+                                    : "Product is archived and hidden from catalog"}
+                            </p>
+                        </div>
+                        <Switch
+                            id="active-status"
+                            checked={formData.is_active}
+                            onCheckedChange={handleSwitchChange}
+                            disabled={isSubmitting}
+                        />
+                    </div>
+                    
+                    {/* Warning for inactive products */}
+                    {!formData.is_active && (
+                        <Alert variant="destructive">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertTitle>Archived Product</AlertTitle>
+                            <AlertDescription>
+                                This product is archived and won't appear in the main catalog. 
+                                You can restore it at any time.
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                    <Separator />
+                </>
+            )}
+
+            {/* Basic Information */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="product_name">Product Name</Label>
+                <Label htmlFor="product_name">Product Name *</Label>
                 <Input
                   id="product_name"
                   name="product_name"
                   value={formData.product_name}
                   onChange={handleInputChange}
                   required
+                  disabled={isSubmitting}
                 />
               </div>
               <div className="space-y-2">
@@ -176,19 +309,21 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
                   name="product_sku"
                   value={formData.product_sku}
                   onChange={handleInputChange}
-                  required
+                  disabled={isSubmitting}
                 />
               </div>
             </div>
 
+            {/* Brand and Category */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Brand</Label>
+                <Label>Brand *</Label>
                 <Select
                   name="product_brand_id"
                   value={formData.product_brand_id}
                   onValueChange={(v) => handleSelectChange('product_brand_id', v)}
                   required
+                  disabled={isSubmitting}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select brand" />
@@ -203,12 +338,13 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Category</Label>
+                <Label>Category *</Label>
                 <Select
                   name="product_category_id"
                   value={formData.product_category_id}
                   onValueChange={(v) => handleSelectChange('product_category_id', v)}
                   required
+                  disabled={isSubmitting}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select category" />
@@ -224,6 +360,7 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
               </div>
             </div>
 
+            {/* Description */}
             <div className="space-y-2">
               <Label htmlFor="product_description">Description</Label>
               <Textarea
@@ -232,76 +369,187 @@ export function ProductForm({ initialData, brands, categories, isSubmitting, onC
                 value={formData.product_description}
                 onChange={handleInputChange}
                 rows={4}
+                disabled={isSubmitting}
               />
             </div>
 
+            {/* Price Fields - Only for new products */}
             {!isEditMode && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Buying Price (TK)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    name="unit_cost"
-                    value={formData.unit_cost || ''}
-                    onChange={handleInputChange}
-                    required
-                  />
+              <>
+                <Separator />
+                <div className="space-y-4">
+                    <h3 className="text-lg font-medium">Pricing Information</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                        <Label>Buying Price (TK) *</Label>
+                        <Input
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            name="unit_cost"
+                            value={formData.unit_cost || ''}
+                            onChange={handleInputChange}
+                            required
+                            disabled={isSubmitting}
+                            placeholder="0.00"
+                        />
+                        </div>
+                        <div className="space-y-2">
+                        <Label>Selling Price (TK) *</Label>
+                        <Input
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            name="product_price"
+                            value={formData.product_price || ''}
+                            onChange={handleInputChange}
+                            required
+                            disabled={isSubmitting}
+                            placeholder="0.00"
+                        />
+                        </div>
+                    </div>
+                    
+                    {/* Price Summary */}
+                    {(formData.unit_cost || formData.product_price) && (
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-muted rounded-lg">
+                            {formData.unit_cost && (
+                                <div>
+                                    <Label className="text-xs text-muted-foreground">Buying Price</Label>
+                                    <p className="font-medium">{formatCurrency(Number(formData.unit_cost))}</p>
+                                </div>
+                            )}
+                            {formData.product_price && (
+                                <div>
+                                    <Label className="text-xs text-muted-foreground">Selling Price</Label>
+                                    <p className="font-medium">{formatCurrency(Number(formData.product_price))}</p>
+                                </div>
+                            )}
+                            {margin !== null && (
+                                <div>
+                                    <Label className="text-xs text-muted-foreground">Margin</Label>
+                                    <p className={`font-medium ${margin >= 20 ? 'text-green-600' : margin >= 10 ? 'text-yellow-600' : 'text-red-600'}`}>
+                                        {margin.toFixed(1)}%
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    <div className="space-y-2">
+                        <Label>Effective Date *</Label>
+                        <Input
+                            type="date"
+                            name="effective_date"
+                            value={formData.effective_date || ''}
+                            onChange={handleInputChange}
+                            required
+                            disabled={isSubmitting}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            Date from which these prices become effective
+                        </p>
+                    </div>
                 </div>
-                <div className="space-y-2">
-                  <Label>Selling Price (TK)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    name="product_price"
-                    value={formData.product_price || ''}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </div>
-              </div>
-            )}
-            {!isEditMode && formData.unit_cost && (
-              <div className="space-y-2">
-                <Label>Formatted Buying Price</Label>
-                <Input
-                  type="text"
-                  value={formatCurrency(Number(formData.unit_cost))}
-                  readOnly
-                  disabled
-                />
-              </div>
-            )}
-            {!isEditMode && formData.product_price && (
-              <div className="space-y-2">
-                <Label>Formatted Selling Price</Label>
-                <Input
-                  type="text"
-                  value={formatCurrency(Number(formData.product_price))}
-                  readOnly
-                  disabled
-                />
-              </div>
+              </>
             )}
 
-            <AttributeManager title="Specifications" attributes={specifications} setAttributes={setSpecifications} isSpecification={true} />
-            <AttributeManager title="Accordion Sections" attributes={accordionItems} setAttributes={setAccordionItems} isSpecification={false} />
+            {/* Attributes */}
+            <Separator />
+            <AttributeManager 
+                title="Specifications" 
+                attributes={specifications} 
+                setAttributes={setSpecifications} 
+                isSpecification={true} 
+                disabled={isSubmitting}
+            />
+            
+            <AttributeManager 
+                title="Accordion Sections" 
+                attributes={accordionItems} 
+                setAttributes={setAccordionItems} 
+                isSpecification={false} 
+                disabled={isSubmitting}
+            />
 
+            {/* Images - Pass only active images to ImageManager */}
+            <Separator />
             <ImageManager
-                existingImages={initialData?.images}
+                existingImages={activeImages} // Pass only active images
                 toDeleteIds={imageActions.toDelete}
                 onNewFiles={(f) => setImageActions(p => ({ ...p, newFiles: f }))}
                 onSetMain={(id) => setImageActions(p => ({ ...p, mainImageIdentifier: id }))}
                 onDeleteExisting={handleImageDeletion}
                 mainImageIdentifier={imageActions.mainImageIdentifier}
+                disabled={isSubmitting}
             />
 
-            <div className="flex justify-end gap-2 pt-4">
-                <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-                <Button type="submit" disabled={isSubmitting}>
-                    {isSubmitting ? 'Saving...' : (isEditMode ? 'Update Product' : 'Save Product')}
-                </Button>
+            {/* Form Actions */}
+            <div className="flex justify-between items-center pt-4 border-t">
+                <div>
+                    {isEditMode && onSoftDelete && formData.is_active && (
+                        <Button 
+                            type="button" 
+                            variant="destructive" 
+                            onClick={() => setShowDeleteConfirm(true)}
+                            disabled={isSubmitting}
+                        >
+                            Archive Product
+                        </Button>
+                    )}
+                    {isEditMode && onRestore && !formData.is_active && (
+                        <Button 
+                            type="button" 
+                            variant="outline" 
+                            onClick={handleRestore}
+                            disabled={isSubmitting}
+                            className="text-green-600 border-green-600 hover:bg-green-50"
+                        >
+                            Restore Product
+                        </Button>
+                    )}
+                </div>
+                <div className="flex gap-2">
+                    <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" disabled={isSubmitting}>
+                        {isSubmitting ? 'Saving...' : (isEditMode ? 'Update Product' : 'Create Product')}
+                    </Button>
+                </div>
             </div>
+
+            {/* Delete Confirmation Dialog */}
+            {showDeleteConfirm && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                    <div className="bg-background p-6 rounded-lg max-w-md">
+                        <h3 className="text-lg font-semibold mb-2">Archive Product?</h3>
+                        <p className="text-muted-foreground mb-4">
+                            This product will be archived and won't appear in the main catalog. 
+                            You can restore it later if needed.
+                        </p>
+                        <div className="flex justify-end gap-2">
+                            <Button 
+                                variant="outline" 
+                                onClick={() => setShowDeleteConfirm(false)}
+                                disabled={isSubmitting}
+                            >
+                                Cancel
+                            </Button>
+                            <Button 
+                                variant="destructive" 
+                                onClick={() => {
+                                    handleSoftDelete();
+                                    setShowDeleteConfirm(false);
+                                }}
+                                disabled={isSubmitting}
+                            >
+                                Archive
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </form>
     );
 }

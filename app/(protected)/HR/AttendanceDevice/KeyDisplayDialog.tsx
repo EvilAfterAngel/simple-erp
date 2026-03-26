@@ -1,4 +1,4 @@
-// app/attendance/AttendanceDevice/KeyDisplayDialog.tsx
+// app\(protected)\HR\AttendanceDevice\KeyDisplayDialog.tsx
 'use client';
 
 import React from 'react';

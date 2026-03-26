@@ -1,3 +1,4 @@
+// app\(protected)\Inventory\Inventory-Adjustment\InventoryAdjustment.tsx
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -10,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { PlusCircle, Search, Calendar, Package, Warehouse as WarehouseIcon, ChevronsUpDown, Loader2, ShieldX } from "lucide-react";
+import { PlusCircle, Search, Calendar, Package, Warehouse as WarehouseIcon, ChevronsUpDown, Loader2, ShieldX, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -21,6 +22,7 @@ import { InventoryAdjustment, ProductForSelect, WarehouseForSelect, CreateInvent
 import { getInventoryAdjustments, createInventoryAdjustment, searchProducts, getAllWarehouses } from "./actions/audits-adjustment";
 import { CommandLoading } from "cmdk";
 import { useAuth } from "@/context/AuthContext";
+import { Badge } from "@/components/ui/badge";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -155,7 +157,13 @@ export default function InventoryAdjustmentPage() {
     }
   };
 
-  const formatDate = (dateString: string) => new Date(dateString).toLocaleString();
+  const formatDate = (dateString: string) => {
+    try {
+      return new Date(dateString).toLocaleString();
+    } catch {
+      return dateString;
+    }
+  };
 
   const handlePreviousPage = () => {
     if (currentPage > 1) {
@@ -398,25 +406,28 @@ export default function InventoryAdjustmentPage() {
                   <TableHead className="text-center">Quantity</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead>Reason</TableHead>
+                  <TableHead>Created By</TableHead>
                   <TableHead>Date</TableHead>
+                  <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {pageLoading ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8">
-                      Loading adjustments...
+                    <TableCell colSpan={9} className="text-center py-8">
+                      <Loader2 className="h-6 w-6 animate-spin mx-auto" />
+                      <span className="ml-2">Loading adjustments...</span>
                     </TableCell>
                   </TableRow>
                 ) : adjustments.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8">
+                    <TableCell colSpan={9} className="text-center py-8">
                       {searchTerm ? "No results found." : "No adjustments have been made yet."}
                     </TableCell>
                   </TableRow>
                 ) : (
                   adjustments.map((adj, index) => (
-                    <TableRow key={adj.id}>
+                    <TableRow key={adj.id} className={!adj.is_active ? "opacity-60 bg-gray-50" : ""}>
                       <TableCell className="text-center font-medium">
                         {startIndex + index + 1}
                       </TableCell>
@@ -438,17 +449,30 @@ export default function InventoryAdjustmentPage() {
                         </div>
                       </TableCell>
                       <TableCell className={`text-center font-bold ${adj.quantity < 0 ? 'text-red-600' : 'text-green-600'}`}>
-                        {adj.quantity}
+                        {adj.quantity > 0 ? `+${adj.quantity}` : adj.quantity}
                       </TableCell>
                       <TableCell>
                         {ADJUSTMENT_TYPE_CHOICES.find(c => c.value === adj.adjustment_type)?.label || adj.adjustment_type}
                       </TableCell>
-                      <TableCell className="max-w-xs truncate">{adj.reason}</TableCell>
+                      <TableCell className="max-w-xs truncate" title={adj.reason}>
+                        {adj.reason}
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm">{adj.created_by_email || 'N/A'}</span>
+                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <Calendar className="h-4 w-4 text-muted-foreground" />
-                          <span>{formatDate(adj.adjustment_date)}</span>
+                          <span>{formatDate(adj.created_at)}</span>
                         </div>
+                      </TableCell>
+                      <TableCell>
+                        {!adj.is_active && (
+                          <Badge variant="outline" className="border-red-200 bg-red-50 text-red-600">
+                            <Trash2 className="h-3 w-3 mr-1" />
+                            Deleted
+                          </Badge>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))

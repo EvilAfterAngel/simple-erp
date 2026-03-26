@@ -1,3 +1,4 @@
+//app\(protected)\HR\EmployeeSchedule\EmployeeList\[id]\page.tsx
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -7,30 +8,11 @@ import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-
-// Import your real API functions and types
-import { 
-  getEmployeeById, 
-  getEmployeeSchedules, 
-  createEmployeeSchedule, 
-  updateEmployeeSchedule, 
-  deleteEmployeeSchedule 
-} from "@/app/HR-Department/EmployeeSchedule/actions/EmployeeScheduleAction";
-import { 
-  Employee, 
-  EmployeeSchedule, 
-  CreateEmployeeScheduleRequest, 
-  UpdateEmployeeScheduleRequest,
-  DayOfWeek
-} from "@/app/HR-Department/EmployeeSchedule/types/EmployeeScheduleTypes";
+import { getEmployeeById, getEmployeeSchedules, createEmployeeSchedule, updateEmployeeSchedule, deleteEmployeeSchedule } from '@/app/(protected)/HR/actions/HRactions';
+import { Employee } from '@/app/(protected)/HR/types/HRtypes';
+import { EmployeeSchedule, CreateEmployeeScheduleRequest, UpdateEmployeeScheduleRequest, DayOfWeek } from '@/app/(protected)/HR/actions/HRschema';
 
 const dayNames = [
   "Monday",
@@ -64,7 +46,7 @@ const parseDateTime = (dateString: string): Date => {
   if (dateString.includes('+') || dateString.includes('Z')) {
     return new Date(dateString);
   }
-  
+
   // Handle other formats
   return new Date(dateString);
 };
@@ -95,7 +77,7 @@ export default function EmployeeDetailPage() {
   const [schedules, setSchedules] = useState<EmployeeSchedule[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+
   // Form states
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -115,7 +97,7 @@ export default function EmployeeDetailPage() {
     try {
       const fetchedEmployee = await getEmployeeById(Number(employeeId));
       setEmployee(fetchedEmployee);
-      
+
       const scheduleResponse = await getEmployeeSchedules({ employee: Number(employeeId) });
       setSchedules(scheduleResponse.results);
     } catch (err) {
@@ -149,43 +131,43 @@ export default function EmployeeDetailPage() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
-  e.preventDefault();
-  
-  try {
-    if (editingId !== null) {
-      // For update, use UpdateEmployeeScheduleRequest type
-      const updateData: UpdateEmployeeScheduleRequest = {
-        employee: Number(employeeId),
-        day_of_week: formData.day_of_week,
-        start_time: formData.start_time,
-        end_time: formData.end_time,
-        effective_start_date: formData.effective_start_date || null,
-        effective_end_date: formData.effective_end_date || null,
-      };
-      await updateEmployeeSchedule(editingId, updateData);
-      toast.success("Schedule updated successfully!");
-    } else {
-      // For create, use CreateEmployeeScheduleRequest type
-      const createData: CreateEmployeeScheduleRequest = {
-        employee: Number(employeeId),
-        day_of_week: formData.day_of_week,
-        start_time: formData.start_time,
-        end_time: formData.end_time,
-        effective_start_date: formData.effective_start_date || null,
-        effective_end_date: formData.effective_end_date || null,
-      };
-      await createEmployeeSchedule(createData);
-      toast.success("Schedule added successfully!");
+    e.preventDefault();
+
+    try {
+      if (editingId !== null) {
+        // For update, use UpdateEmployeeScheduleRequest type
+        const updateData: UpdateEmployeeScheduleRequest = {
+          employee: Number(employeeId),
+          day_of_week: formData.day_of_week,
+          start_time: formData.start_time,
+          end_time: formData.end_time,
+          effective_start_date: formData.effective_start_date || null,
+          effective_end_date: formData.effective_end_date || null,
+        };
+        await updateEmployeeSchedule(editingId, updateData);
+        toast.success("Schedule updated successfully!");
+      } else {
+        // For create, use CreateEmployeeScheduleRequest type
+        const createData: CreateEmployeeScheduleRequest = {
+          employee: Number(employeeId),
+          day_of_week: formData.day_of_week,
+          start_time: formData.start_time,
+          end_time: formData.end_time,
+          effective_start_date: formData.effective_start_date || null,
+          effective_end_date: formData.effective_end_date || null,
+        };
+        await createEmployeeSchedule(createData);
+        toast.success("Schedule added successfully!");
+      }
+
+      // Refresh data
+      await fetchEmployeeDetails();
+      cancelForm();
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : "An unknown error occurred.";
+      toast.error(`Error saving schedule: ${errorMessage}`);
     }
-    
-    // Refresh data
-    await fetchEmployeeDetails();
-    cancelForm();
-  } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : "An unknown error occurred.";
-    toast.error(`Error saving schedule: ${errorMessage}`);
-  }
-};
+  };
 
   const handleEdit = (schedule: EmployeeSchedule) => {
     setFormData({
@@ -415,7 +397,7 @@ export default function EmployeeDetailPage() {
                             )}
                           </p>
                           <p className="text-xs text-muted-foreground mt-1">
-                            Created: {formatDateTime(schedule.created_at)} | 
+                            Created: {formatDateTime(schedule.created_at)} |
                             Updated: {formatDateTime(schedule.updated_at)}
                           </p>
                         </div>
@@ -455,11 +437,10 @@ export default function EmployeeDetailPage() {
             return (
               <div
                 key={index}
-                className={`rounded-lg border p-4 text-center ${
-                  schedule
+                className={`rounded-lg border p-4 text-center ${schedule
                     ? "border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950"
                     : "border-gray-200 dark:border-gray-700 bg-blue-50 dark:bg-gray-800"
-                }`}
+                  }`}
               >
                 <p className="font-medium">{day.substring(0, 3)}</p>
                 {schedule ? (

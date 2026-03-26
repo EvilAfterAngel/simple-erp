@@ -1,4 +1,4 @@
-// app/(protected)/HR/types/dashboardTypes.ts
+// app\(protected)\HR\types\dashboardTypes.ts
 import { z } from 'zod';
 
 // ============================================================================

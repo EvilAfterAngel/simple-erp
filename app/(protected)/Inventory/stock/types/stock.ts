@@ -1,4 +1,4 @@
-// app\v2\stock\types\stock.ts
+// app\(protected)\Inventory\stock\types\stock.ts
 
 export interface Product {
   id: number;
@@ -16,40 +16,54 @@ export interface Warehouse {
   address?: string | null;
   city?: string | null;
   country?: string | null;
+  branch?: {
+    id: number;
+    branch_name: string;
+  };
   [key: string]: any;
 }
 
 export interface Stock {
   id: number;
-  product: Product;
-  warehouse: Warehouse;
+  product: number; // This is the ID
+  product_name: string; // From serializer
+  product_sku: string; // From serializer
+  warehouse: number; // This is the ID
+  warehouse_name: string; // From serializer
   quantity: number;
   minimum_quantity: number;
   reorder_quantity: number;
   incoming_stock: number;
   pre_sold_stock: number;
   available_for_sale: number;
-  [key: string]: any;
+  stock_status: 'in_stock' | 'low_stock' | 'out_of_stock';
+  
+  // Audit fields
+  is_active: boolean;
+  created_by?: number;
+  created_by_email?: string;
+  updated_by?: number;
+  updated_by_email?: string;
+  created_at?: string;
+  created_at_local?: string;
+  updated_at?: string;
+  updated_at_local?: string;
 }
 
+// Since the viewset is read-only, we don't need Create/Update DTOs
+// But keep them if you have other views that modify stock
 export interface StockCreateDto {
-  product_id: number;
-  warehouse_id: number;
+  product: number;
+  warehouse: number;
   quantity: number;
   minimum_quantity?: number;
   reorder_quantity?: number;
-  incoming_stock?: number;
-  pre_sold_stock?: number;
-  available_for_sale?: number;
 }
 
 export interface StockUpdateDto {
   quantity?: number;
   minimum_quantity?: number;
   reorder_quantity?: number;
-  incoming_stock?: number;
-  pre_sold_stock?: number;
-  available_for_sale?: number;
 }
 
 export interface PaginatedResponse<T> {
@@ -59,31 +73,52 @@ export interface PaginatedResponse<T> {
   results: T[];
 }
 
-export interface StockTransfer {
-    id?: number;
-    transfer_date: string;
-    quantity: number;
-    product: Product;
-    from_warehouse: Warehouse;
-    to_warehouse: Warehouse;
-    created_by_email?: string;
+export interface StockFilters {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  warehouse?: string;
+  product?: string;
+  is_active?: string;
+  min_quantity?: string;
+  max_quantity?: string;
+  ordering?: string;
 }
 
-export interface StockTransferCreateDto {
-  product_id: number;
-  from_warehouse_id: number;
-  to_warehouse_id: number;
+// Stock Transfer types remain the same
+export interface StockTransfer {
+  id?: number;
+  transfer_date: string;
+  items: StockTransferItem[];
+  from_warehouse: Warehouse;
+  to_warehouse: Warehouse;
+  is_active: boolean;
+  created_by_email?: string;
+  created_at?: string;
+  updated_at?: string;
+  deleted_at?: string | null;
+}
+
+export interface StockTransferItem {
+  id: number;
+  product: Product;
   quantity: number;
 }
 
-export interface StockTransferUpdateDto {
-    from_warehouse_id?: number;
-    to_warehouse_id?: number;
-    product_id?: number;
-    quantity?: number;
+export interface StockTransferCreateDto {
+  from_warehouse_id: number;
+  to_warehouse_id: number;
+  items: {
+    product_id: number;
+    quantity: number;
+  }[];
 }
 
-interface StockTransferListProps {
-  openForm: () => void;
-  refreshKey?: number;
+export interface StockTransferUpdateDto {
+  from_warehouse_id?: number;
+  to_warehouse_id?: number;
+  items?: {
+    product_id: number;
+    quantity: number;
+  }[];
 }

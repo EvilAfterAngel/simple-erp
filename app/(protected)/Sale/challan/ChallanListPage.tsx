@@ -1,3 +1,4 @@
+// app\(protected)\Sale\challan\ChallanListPage.tsx
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';

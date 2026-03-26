@@ -6,7 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "fetch-timezones": "tsx lib/scripts/fetchTimezones.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.1",
@@ -41,6 +42,7 @@
     "html5-qrcode": "^2.3.8",
     "jose": "^6.1.0",
     "lucide-react": "^0.542.0",
+    "moment-timezone": "^0.6.0",
     "next": "^15.5.9",
     "next-themes": "^0.4.6",
     "path-to-regexp": "^8.3.0",
@@ -54,19 +56,21 @@
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.3.1",
     "use-debounce": "^10.0.5",
-    "zod": "^4.1.8"
+    "zod": "^4.3.6"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
     "@types/crypto-js": "^4.2.2",
-    "@types/node": "^20",
+    "@types/moment-timezone": "^0.5.13",
+    "@types/node": "^20.19.37",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/react-pdf": "^5.0.7",
     "eslint": "^9",
     "eslint-config-next": "15.5.2",
     "tailwindcss": "^4",
+    "tsx": "^4.21.0",
     "tw-animate-css": "^1.3.7",
     "typescript": "^5"
   }

@@ -1,4 +1,4 @@
-// app/Inventory/purchaseorder/create/page.tsx
+// app\(protected)\Inventory\purchaseorder\create\POCreatePage.tsx
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -6,13 +6,13 @@ import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Loader2, Search, Package, X, ArrowLeft, ShieldX } from "lucide-react"; // FIXED: Added ShieldX
+import { Loader2, Search, Package, X, ArrowLeft, ShieldX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Form, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Card } from "@/components/ui/card"; // FIXED: Added Card for the Access Denied message
+import { Card } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/utils/utils";
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -104,27 +104,34 @@ const POCreatePage: React.FC = () => {
     }, [warehouseSearch]);
 
     useEffect(() => {
-    const fetchProducts = async () => {
-        if (productSearch.trim().length < 2) { 
-            setProductResults([]); 
-            return; 
-        }
-        setIsProductLoading(true);
-        try {
-            const params = { search: productSearch, page_size: 10 };
-            const response = await getProducts(params);
-            setProductResults(response.results || []);
-        } catch (error) { 
-            toast.error("Could not fetch products."); 
-        } finally { 
-            setIsProductLoading(false); 
-        }
-    };
-    const debounceTimer = setTimeout(() => fetchProducts(), 300);
-    return () => clearTimeout(debounceTimer);
-}, [productSearch]);
+        const fetchProducts = async () => {
+            if (productSearch.trim().length < 2) { 
+                setProductResults([]); 
+                return; 
+            }
+            setIsProductLoading(true);
+            try {
+                const params = { search: productSearch, page_size: 10 };
+                const response = await getProducts(params);
+                setProductResults(response.results || []);
+            } catch (error) { 
+                toast.error("Could not fetch products."); 
+            } finally { 
+                setIsProductLoading(false); 
+            }
+        };
+        const debounceTimer = setTimeout(() => fetchProducts(), 300);
+        return () => clearTimeout(debounceTimer);
+    }, [productSearch]);
 
-    useEffect(() => { if (selectedProduct) { setAddQuantity(1); setAddDiscount(0); setAddTax(0); setAddVat(0); } }, [selectedProduct]);
+    useEffect(() => { 
+        if (selectedProduct) { 
+            setAddQuantity(1); 
+            setAddDiscount(0); 
+            setAddTax(0); 
+            setAddVat(0); 
+        } 
+    }, [selectedProduct]);
 
     const watchedDetails = form.watch("details");
 
@@ -180,30 +187,27 @@ const POCreatePage: React.FC = () => {
 
     const addProductToOrder = () => {
         if (!selectedProduct) return;
-        append({ product: selectedProduct.id, quantity: addQuantity, discount: addDiscount, tax: addTax, vat: addVat });
+        append({ 
+            product: selectedProduct.id, 
+            quantity: addQuantity, 
+            discount: addDiscount, 
+            tax: addTax, 
+            vat: addVat 
+        });
         setSelectedProduct(null);
     };
     
     const onSubmit: SubmitHandler<FormData> = async (data) => {
         const payload: CreatePurchaseOrderPayload = {
-            ...data,
-            status: 'draft',
-            details: data.details.map(d => {
-                const unitPrice = getProductBuyingPrice(d.product);
-                const lineSubtotal = unitPrice * d.quantity;
-                const discountAmount = lineSubtotal * (d.discount / 100);
-                const priceAfterDiscount = lineSubtotal - discountAmount;
-                const taxAmount = priceAfterDiscount * (d.tax / 100);
-                const vatAmount = priceAfterDiscount * (d.vat / 100);
-
-                return {
-                    product: d.product,
-                    quantity: d.quantity,
-                    discount: discountAmount,
-                    tax: taxAmount,
-                    vat: vatAmount,
-                };
-            })
+            supplier_id: data.supplier_id,
+            warehouse_id: data.warehouse_id,
+            details: data.details.map(d => ({
+                product: d.product,
+                quantity: d.quantity,
+                discount: d.discount,
+                tax: d.tax,
+                vat: d.vat,
+            }))
         };
 
         const toastId = toast.loading("Creating purchase order...");
@@ -224,6 +228,7 @@ const POCreatePage: React.FC = () => {
             </div>
         );
     }
+    
     if (!can('add')) {
         return (
             <div className="container mx-auto p-6 text-center">
@@ -242,114 +247,311 @@ const POCreatePage: React.FC = () => {
             </div>
         );
     }
+    
     return (
         <div className="container mx-auto p-6 space-y-6">
             <div className="flex items-center space-x-4">
                 <Link href="/Inventory/purchaseorder">
-                    <Button variant="outline" size="icon"><ArrowLeft className="h-4 w-4" /></Button>
+                    <Button variant="outline" size="icon">
+                        <ArrowLeft className="h-4 w-4" />
+                    </Button>
                 </Link>
                 <h1 className="text-3xl font-bold flex items-center gap-2">
                     <Package className="h-8 w-8 text-primary" />
                     Create Purchase Order
                 </h1>
             </div>
+            
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        {/* Left Column - Order Items Table */}
                         <div className="lg:col-span-2 space-y-6">
                             <div className="border rounded-lg p-6 bg-background">
                                 <h3 className="text-lg font-semibold mb-4">Order Items</h3>
                                 <div className="border rounded-lg overflow-hidden">
                                     <Table>
-                                    <TableHeader className="bg-muted">
-                                        <TableRow>
-                                            <TableHead className="w-[30%]">Product</TableHead>
-                                            <TableHead>Price</TableHead>
-                                            <TableHead>Qty</TableHead>
-                                            <TableHead>Discount (%)</TableHead>
-                                            <TableHead className="text-right">Total</TableHead>
-                                            <TableHead className="w-[50px]">Action</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {fields.length > 0 ? fields.map((item, index) => {
-                                            const product = allProducts.find(p => p.id === watchedDetails[index]?.product);
-                                            if (!product) return null;
-                                            const price = getProductBuyingPrice(watchedDetails[index].product);
-                                            const quantity = Number(watchedDetails[index].quantity || 1);
-                                            const discountPercent = Number(watchedDetails[index].discount || 0);
-                                            const total = (price * quantity) * (1 - (discountPercent / 100));
-                                            return (
-                                                <TableRow key={item.id}>
-                                                    <TableCell>{product.product_name}</TableCell>
-                                                    <TableCell>{formatCurrency(price)}</TableCell>
-                                                    <TableCell><Input type="number" {...form.register(`details.${index}.quantity`, { valueAsNumber: true })} className="w-20" min="1"/></TableCell>
-                                                    <TableCell>{discountPercent}%</TableCell>
-                                                    <TableCell className="text-right font-medium">{formatCurrency(total)}</TableCell>
-                                                    <TableCell><Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}><X className="h-4 w-4 text-destructive" /></Button></TableCell>
+                                        <TableHeader className="bg-muted">
+                                            <TableRow>
+                                                <TableHead className="w-[30%]">Product</TableHead>
+                                                <TableHead>Price</TableHead>
+                                                <TableHead>Qty</TableHead>
+                                                <TableHead>Discount (%)</TableHead>
+                                                <TableHead className="text-right">Total</TableHead>
+                                                <TableHead className="w-[50px]">Action</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {fields.length > 0 ? (
+                                                fields.map((item, index) => {
+                                                    const product = allProducts.find(p => p.id === watchedDetails[index]?.product);
+                                                    if (!product) return null;
+                                                    const price = getProductBuyingPrice(watchedDetails[index].product);
+                                                    const quantity = Number(watchedDetails[index].quantity || 1);
+                                                    const discountPercent = Number(watchedDetails[index].discount || 0);
+                                                    const total = (price * quantity) * (1 - (discountPercent / 100));
+                                                    return (
+                                                        <TableRow key={item.id}>
+                                                            <TableCell>{product.product_name}</TableCell>
+                                                            <TableCell>{formatCurrency(price)}</TableCell>
+                                                            <TableCell>
+                                                                <Input 
+                                                                    type="number" 
+                                                                    {...form.register(`details.${index}.quantity`, { valueAsNumber: true })} 
+                                                                    className="w-20" 
+                                                                    min="1"
+                                                                />
+                                                            </TableCell>
+                                                            <TableCell>{discountPercent}%</TableCell>
+                                                            <TableCell className="text-right font-medium">
+                                                                {formatCurrency(total)}
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                <Button 
+                                                                    type="button" 
+                                                                    variant="ghost" 
+                                                                    size="icon" 
+                                                                    onClick={() => remove(index)}
+                                                                >
+                                                                    <X className="h-4 w-4 text-destructive" />
+                                                                </Button>
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    );
+                                                })
+                                            ) : (
+                                                <TableRow>
+                                                    <TableCell colSpan={6} className="text-center h-32">
+                                                        No products added yet.
+                                                    </TableCell>
                                                 </TableRow>
-                                            );
-                                        }) : <TableRow><TableCell colSpan={6} className="text-center h-32">No products added yet.</TableCell></TableRow>}
-                                    </TableBody>
+                                            )}
+                                        </TableBody>
                                     </Table>
                                 </div>
                             </div>
                         </div>
+
+                        {/* Right Column - Forms and Summary */}
                         <div className="space-y-6">
+                            {/* Supplier & Warehouse Selection */}
                             <div className="border rounded-lg p-6 bg-background">
                                 <h3 className="text-lg font-semibold mb-4">Supplier & Warehouse</h3>
                                 <div className="space-y-4">
-                                    <FormField control={form.control} name="supplier_id" render={() => (
-                                        <FormItem>
-                                            <FormLabel>Supplier *</FormLabel>
-                                            <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search supplier..." value={supplierSearch} onChange={(e) => setSupplierSearch(e.target.value)} className="pl-10" /></div>
-                                            {supplierSearch && <div className="absolute z-20 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto mt-1">{isSupplierLoading ? <div className="p-4 text-center">Loading...</div> : supplierResults.map((s) => (<div key={s.id} className="p-3 hover:bg-muted cursor-pointer" onClick={() => handleSupplierSelect(s)}>{s.supplier_name}</div>))}</div>}
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}/>
-                                    {selectedSupplier && <div className="p-4 rounded-lg bg-muted/50"><p className="font-medium">{selectedSupplier.supplier_name}</p><p className="text-sm text-primary">{selectedSupplier.supplier_telephone_number}</p></div>}
-                                    <FormField control={form.control} name="warehouse_id" render={() => (
-                                        <FormItem>
-                                            <FormLabel>Deliver to Warehouse *</FormLabel>
-                                            <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search warehouse..." value={warehouseSearch} onChange={(e) => setWarehouseSearch(e.target.value)} className="pl-10" /></div>
-                                            {warehouseSearch && <div className="absolute z-20 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto mt-1">{isWarehouseLoading ? <div className="p-4 text-center">Loading...</div> : warehouseResults.map((w) => (<div key={w.id} className="p-3 hover:bg-muted cursor-pointer" onClick={() => handleWarehouseSelect(w)}>{w.warehouse_name}</div>))}</div>}
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}/>
-                                    {selectedWarehouse && <div className="p-4 rounded-lg bg-muted/50"><p className="font-medium">{selectedWarehouse.warehouse_name}</p><p className="text-sm text-primary">{selectedWarehouse.warehouse_telephone_number}</p></div>}
+                                    <FormField 
+                                        control={form.control} 
+                                        name="supplier_id" 
+                                        render={() => (
+                                            <FormItem>
+                                                <FormLabel>Supplier *</FormLabel>
+                                                <div className="relative">
+                                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                                    <Input 
+                                                        placeholder="Search supplier..." 
+                                                        value={supplierSearch} 
+                                                        onChange={(e) => setSupplierSearch(e.target.value)} 
+                                                        className="pl-10" 
+                                                    />
+                                                </div>
+                                                {supplierSearch && (
+                                                    <div className="absolute z-20 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto mt-1">
+                                                        {isSupplierLoading ? (
+                                                            <div className="p-4 text-center">Loading...</div>
+                                                        ) : (
+                                                            supplierResults.map((s) => (
+                                                                <div 
+                                                                    key={s.id} 
+                                                                    className="p-3 hover:bg-muted cursor-pointer" 
+                                                                    onClick={() => handleSupplierSelect(s)}
+                                                                >
+                                                                    {s.supplier_name}
+                                                                </div>
+                                                            ))
+                                                        )}
+                                                    </div>
+                                                )}
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                    
+                                    {selectedSupplier && (
+                                        <div className="p-4 rounded-lg bg-muted/50">
+                                            <p className="font-medium">{selectedSupplier.supplier_name}</p>
+                                            <p className="text-sm text-primary">{selectedSupplier.supplier_telephone_number}</p>
+                                        </div>
+                                    )}
+                                    
+                                    <FormField 
+                                        control={form.control} 
+                                        name="warehouse_id" 
+                                        render={() => (
+                                            <FormItem>
+                                                <FormLabel>Deliver to Warehouse *</FormLabel>
+                                                <div className="relative">
+                                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                                    <Input 
+                                                        placeholder="Search warehouse..." 
+                                                        value={warehouseSearch} 
+                                                        onChange={(e) => setWarehouseSearch(e.target.value)} 
+                                                        className="pl-10" 
+                                                    />
+                                                </div>
+                                                {warehouseSearch && (
+                                                    <div className="absolute z-20 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto mt-1">
+                                                        {isWarehouseLoading ? (
+                                                            <div className="p-4 text-center">Loading...</div>
+                                                        ) : (
+                                                            warehouseResults.map((w) => (
+                                                                <div 
+                                                                    key={w.id} 
+                                                                    className="p-3 hover:bg-muted cursor-pointer" 
+                                                                    onClick={() => handleWarehouseSelect(w)}
+                                                                >
+                                                                    {w.warehouse_name}
+                                                                </div>
+                                                            ))
+                                                        )}
+                                                    </div>
+                                                )}
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                    
+                                    {selectedWarehouse && (
+                                        <div className="p-4 rounded-lg bg-muted/50">
+                                            <p className="font-medium">{selectedWarehouse.warehouse_name}</p>
+                                            <p className="text-sm text-primary">{selectedWarehouse.warehouse_telephone_number}</p>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
+
+                            {/* Add Products Section */}
                             <div className="border rounded-lg p-6 bg-background">
-                                 <h3 className="text-lg font-semibold mb-4">Add Products</h3>
-                                 <div className="space-y-4">
-                                    <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search product..." value={productSearch} onChange={(e) => setProductSearch(e.target.value)} className="pl-10" /></div>
-                                    {productSearch && <div className="absolute z-20 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto mt-1">{isProductLoading ? <div className="p-4 text-center">Loading...</div> : productResults.map((p) => (<div key={p.id} className="p-3 hover:bg-muted cursor-pointer" onClick={() => handleProductSelect(p)}>{p.product_name}</div>))}</div>}
+                                <h3 className="text-lg font-semibold mb-4">Add Products</h3>
+                                <div className="space-y-4">
+                                    <div className="relative">
+                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                        <Input 
+                                            placeholder="Search product..." 
+                                            value={productSearch} 
+                                            onChange={(e) => setProductSearch(e.target.value)} 
+                                            className="pl-10" 
+                                        />
+                                    </div>
+                                    
+                                    {productSearch && (
+                                        <div className="absolute z-20 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto mt-1">
+                                            {isProductLoading ? (
+                                                <div className="p-4 text-center">Loading...</div>
+                                            ) : (
+                                                productResults.map((p) => (
+                                                    <div 
+                                                        key={p.id} 
+                                                        className="p-3 hover:bg-muted cursor-pointer" 
+                                                        onClick={() => handleProductSelect(p)}
+                                                    >
+                                                        {p.product_name}
+                                                    </div>
+                                                ))
+                                            )}
+                                        </div>
+                                    )}
+                                    
                                     {selectedProduct && (
                                         <div className="p-4 rounded-lg bg-muted/50 space-y-4">
                                             <p className="font-medium">{selectedProduct.product_name}</p>
                                             <div className="grid grid-cols-2 gap-3">
-                                                <div><Label>Qty</Label><Input type="number" value={addQuantity} onChange={e => setAddQuantity(Number(e.target.value) || 1)} min="1" /></div>
-                                                <div><Label>Discount (%)</Label><Input type="number" value={addDiscount} onChange={e => setAddDiscount(Number(e.target.value) || 0)} min="0" max="100"/></div>
-                                                <div><Label>Tax (%)</Label><Input type="number" value={addTax} onChange={e => setAddTax(Number(e.target.value) || 0)} min="0" max="100"/></div>
-                                                <div><Label>VAT (%)</Label><Input type="number" value={addVat} onChange={e => setAddVat(Number(e.target.value) || 0)} min="0" max="100"/></div>
+                                                <div>
+                                                    <Label>Qty</Label>
+                                                    <Input 
+                                                        type="number" 
+                                                        value={addQuantity} 
+                                                        onChange={e => setAddQuantity(Number(e.target.value) || 1)} 
+                                                        min="1" 
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <Label>Discount (%)</Label>
+                                                    <Input 
+                                                        type="number" 
+                                                        value={addDiscount} 
+                                                        onChange={e => setAddDiscount(Number(e.target.value) || 0)} 
+                                                        min="0" 
+                                                        max="100"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <Label>Tax (%)</Label>
+                                                    <Input 
+                                                        type="number" 
+                                                        value={addTax} 
+                                                        onChange={e => setAddTax(Number(e.target.value) || 0)} 
+                                                        min="0" 
+                                                        max="100"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <Label>VAT (%)</Label>
+                                                    <Input 
+                                                        type="number" 
+                                                        value={addVat} 
+                                                        onChange={e => setAddVat(Number(e.target.value) || 0)} 
+                                                        min="0" 
+                                                        max="100"
+                                                    />
+                                                </div>
                                             </div>
-                                            <Button type="button" onClick={addProductToOrder} className="w-full">Add to Order</Button>
+                                            <Button 
+                                                type="button" 
+                                                onClick={addProductToOrder} 
+                                                className="w-full"
+                                            >
+                                                Add to Order
+                                            </Button>
                                         </div>
                                     )}
-                                 </div>
+                                </div>
                             </div>
+
+                            {/* Order Summary */}
                             <div className="border rounded-lg p-6 bg-background">
                                 <h3 className="text-lg font-semibold mb-4">Order Summary</h3>
                                 <div className="space-y-1">
-                                    <div className="flex justify-between"><span>Subtotal:</span><span className="font-medium">{formatCurrency(finalTotals.subtotal)}</span></div>
-                                    <div className="flex justify-between"><span>Total Discount:</span><span className="font-medium text-destructive">{formatCurrency(finalTotals.discount)}</span></div>
-                                    <div className="flex justify-between font-bold text-lg pt-2 border-t"><span>Grand Total:</span><span>{formatCurrency(finalTotals.grandTotal)}</span></div>
+                                    <div className="flex justify-between">
+                                        <span>Subtotal:</span>
+                                        <span className="font-medium">{formatCurrency(finalTotals.subtotal)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span>Total Discount:</span>
+                                        <span className="font-medium text-destructive">{formatCurrency(finalTotals.discount)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span>Tax:</span>
+                                        <span className="font-medium">{formatCurrency(finalTotals.tax)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span>VAT:</span>
+                                        <span className="font-medium">{formatCurrency(finalTotals.vat)}</span>
+                                    </div>
+                                    <div className="flex justify-between font-bold text-lg pt-2 border-t">
+                                        <span>Grand Total:</span>
+                                        <span>{formatCurrency(finalTotals.grandTotal)}</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </div>
+
+                    {/* Form Actions */}
                     <div className="flex gap-4 justify-end">
-                        <Link href="/Inventory/purchaseorder"><Button type="button" variant="outline" disabled={form.formState.isSubmitting}>Cancel</Button></Link>
+                        <Link href="/Inventory/purchaseorder">
+                            <Button type="button" variant="outline" disabled={form.formState.isSubmitting}>
+                                Cancel
+                            </Button>
+                        </Link>
                         <Button type="submit" disabled={!form.formState.isValid || form.formState.isSubmitting}>
                             {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Create Purchase Order

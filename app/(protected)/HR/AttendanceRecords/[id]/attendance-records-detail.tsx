@@ -1,3 +1,4 @@
+// app\(protected)\HR\AttendanceRecords\[id]\attendance-records-detail.tsx
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -5,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Edit, Save, X, Trash2, Plus, Calendar as CalendarIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
-import { IAttendance, IPunch } from "../types/attendance-records-types";
+import { IAttendance, IPunch } from '@/app/(protected)/HR/actions/HRschema';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState, useEffect } from "react";
 import { Input } from "@/components/ui/input";
-import { updateAttendanceRecord } from "../actions/attendance-records-actions";
+import { updateAttendanceRecord } from '@/app/(protected)/HR/actions/HRactions';
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 

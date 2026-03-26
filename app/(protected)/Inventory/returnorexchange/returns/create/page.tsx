@@ -1,3 +1,4 @@
+// app\(protected)\Inventory\returnorexchange\returns\create\page.tsx
 "use client";
 
 import React, { useState, useEffect } from "react";
@@ -164,7 +165,8 @@ export default function PurchaseReturnCreatePage() {
       description: `Return claim #${newReturn.id} has been created.`,
     });
 
-    router.push(`/Inventory/returnorexchange`);
+    // IMPROVED: Redirect to the detail page instead of the list
+    router.push(`/Inventory/returnorexchange/returns/${newReturn.id}`);
     
   } catch (err: any) {
     const errorMsg = err.message || "An unknown error occurred.";

@@ -1,4 +1,4 @@
-// app/users/actions/userActions.ts
+// app\(protected)\Settings\users\actions\userActions.ts
 
 'use server';
 
@@ -6,18 +6,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import {
-    User,
-    userApiSchema,
-    paginatedUserSchema,
-    userCreatePayloadSchema,
-    userUpdatePayloadSchema,
-    userChangePasswordPayloadSchema,
-    UserCreatePayload,
-    UserUpdatePayload,
-    UserChangePasswordPayload,
-    PaginatedResponse,
-} from '../types/UserTypes';
+import {User,userApiSchema,paginatedUserSchema,userCreatePayloadSchema,userUpdatePayloadSchema,userChangePasswordPayloadSchema,UserCreatePayload,UserUpdatePayload,UserChangePasswordPayload,PaginatedResponse,} from '../types/UserTypes';
 
 // Make this function async
 export const ensureTrailingSlash = async (url: string): Promise<string> => {
@@ -80,7 +69,7 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}): Pro
 
 export async function fetchPaginatedData<T>(
     endpoint: string,
-    schema: z.ZodType<PaginatedResponse<T>>, // Expecting the schema for the paginated response
+    schema: z.ZodType<PaginatedResponse<T>>,
     params?: URLSearchParams
 ): Promise<PaginatedResponse<T>> {
     const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
@@ -90,17 +79,17 @@ export async function fetchPaginatedData<T>(
 
 export async function fetchAllPaginatedData<T>(
     endpoint: string,
-    schema: z.ZodType<PaginatedResponse<T>>, // Expecting the schema for the paginated response
+    schema: z.ZodType<PaginatedResponse<T>>,
     initialParams?: URLSearchParams
 ): Promise<T[]> {
     let allResults: T[] = [];
     let nextUrl: string | null = endpoint + (initialParams ? `?${initialParams.toString()}` : '');
 
-    while (nextUrl) {
+    while (nextUrl) { 
         const nextEndpoint = nextUrl.replace(API_BASE_URL, '');
         const response = await apiFetch(nextEndpoint);
         const jsonData = await response.json();
-        const data = schema.parse(jsonData); // Validate the entire paginated response
+        const data = schema.parse(jsonData);
 
         allResults = allResults.concat(data.results);
         nextUrl = data.next;
@@ -184,18 +173,23 @@ export async function deleteItem(
 const USER_ENDPOINT = 'users/';
 const USER_REVALIDATION_PATHS = ['/users', '/dashboard'];
 
-export const getUsers = async (queryParams?: { [key: string]: string | number }): Promise<{ results: User[]; count: number }> => {
-    const params = new URLSearchParams();
-    if (queryParams) {
-        Object.entries(queryParams).forEach(([key, value]) => {
-            params.append(key, String(value));
+export const getUsers = async (params?: Record<string, string | number>): Promise<{ results: User[]; count: number; next: string | null }> => {
+    const searchParams = new URLSearchParams();
+    searchParams.append('page_size', '10');
+    if (params) {
+        Object.entries(params).forEach(([key, value]) => {
+            searchParams.append(key, String(value));
         });
     }
-
     try {
-        // Here, we are correctly passing paginatedUserSchema to fetchPaginatedData
-        const paginatedResponse = await fetchPaginatedData(USER_ENDPOINT, paginatedUserSchema, params);
-        return { results: paginatedResponse.results, count: paginatedResponse.count };
+        const response = await apiFetch(`${USER_ENDPOINT}?${searchParams.toString()}`);
+        const data = await response.json();
+        
+        return {
+            results: data.results,
+            count: data.count,
+            next: data.next
+        };
     } catch (error) {
         console.error("getUsers - Error:", error);
         throw error;
@@ -203,7 +197,6 @@ export const getUsers = async (queryParams?: { [key: string]: string | number })
 };
 
 export const getAllUsers = async (): Promise<User[]> => {
-    // Here, we are correctly passing paginatedUserSchema to fetchAllPaginatedData
     return fetchAllPaginatedData(USER_ENDPOINT, paginatedUserSchema);
 };
 

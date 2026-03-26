@@ -1,4 +1,4 @@
-// app\v2\stock\types\stock.ts
+// app\(protected)\Sale\stock\types\stock.ts
 
 export interface Product {
   id: number;
@@ -30,4 +30,11 @@ export interface Stock {
   pre_sold_stock: number;
   available_for_sale: number;
   [key: string]: any;
+}
+
+export interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
 }

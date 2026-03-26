@@ -1,3 +1,4 @@
+//app\(protected)\HR\EmployeeAttendance\EmployeeAttendance.tsx
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -9,8 +10,8 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getEmployeeAttendances } from "./actions/employee-attendance-actions";
-import { EmployeeListItem } from "./types/employee-attendance-types";
+import { getEmployeeAttendances } from '@/app/(protected)/HR/actions/HRactions';
+import { EmployeeListItem } from '@/app/(protected)/HR/types/HRtypes';
 import { getAllBranches } from '@/app/(protected)/Settings/branch/actions/Branchactions';
 import { Branch } from '@/app/(protected)/Settings/branch/types/branchtypes';
 

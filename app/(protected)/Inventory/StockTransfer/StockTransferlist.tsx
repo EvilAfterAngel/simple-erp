@@ -1,4 +1,4 @@
-// FILE: app/Inventory/StockTransfer/StockTransferlist.tsx
+// app\(protected)\Inventory\StockTransfer\StockTransferlist.tsx
 "use client";
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,6 +12,7 @@ import { getStockTransfers } from "@/app/(protected)/Inventory/stock/actions/sto
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext, PaginationLink } from "@/components/ui/pagination";
+import React from "react";
 
 interface StockTransferListProps {
   openForm: () => void;
@@ -206,29 +207,48 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {stockTransfers.map((transfer) => (
-                  <TableRow key={transfer.id}>
-                    <TableCell className="font-medium">#{transfer.id}</TableCell>
-                    <TableCell>{transfer.product.product_name}</TableCell>
-                    <TableCell>{transfer.product.product_sku}</TableCell>
-                    <TableCell>{transfer.quantity}</TableCell>
-                    <TableCell>
-                      <div className="font-medium">
-                        {transfer.from_warehouse.warehouse_name}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="font-medium">
-                        {transfer.to_warehouse.warehouse_name}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {new Date(transfer.transfer_date).toLocaleDateString()}
-                    </TableCell>
-                    <TableCell>{transfer.created_by_email}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
+  {stockTransfers.map((transfer) => (
+    <React.Fragment key={transfer.id}>
+      {/* First item row with transfer details */}
+      <TableRow className="border-b-0">
+        <TableCell className="font-medium align-top" rowSpan={transfer.items.length}>
+          #{transfer.id}
+        </TableCell>
+        <TableCell>
+          <div className="font-medium">{transfer.items[0]?.product.product_name}</div>
+          {transfer.items.length > 1 && (
+            <span className="text-xs text-muted-foreground">
+              +{transfer.items.length - 1} more items
+            </span>
+          )}
+        </TableCell>
+        <TableCell>{transfer.items[0]?.product.product_sku || '-'}</TableCell>
+        <TableCell>{transfer.items[0]?.quantity}</TableCell>
+        <TableCell className="align-top" rowSpan={transfer.items.length}>
+          <div className="font-medium">{transfer.from_warehouse.warehouse_name}</div>
+        </TableCell>
+        <TableCell className="align-top" rowSpan={transfer.items.length}>
+          <div className="font-medium">{transfer.to_warehouse.warehouse_name}</div>
+        </TableCell>
+        <TableCell className="align-top" rowSpan={transfer.items.length}>
+          {new Date(transfer.transfer_date).toLocaleDateString()}
+        </TableCell>
+        <TableCell className="align-top" rowSpan={transfer.items.length}>
+          {transfer.created_by_email}
+        </TableCell>
+      </TableRow>
+      
+      {/* Additional items if any */}
+      {transfer.items.slice(1).map((item, index) => (
+        <TableRow key={`${transfer.id}-${index}`}>
+          <TableCell>{item.product.product_name}</TableCell>
+          <TableCell>{item.product.product_sku || '-'}</TableCell>
+          <TableCell>{item.quantity}</TableCell>
+        </TableRow>
+      ))}
+    </React.Fragment>
+  ))}
+</TableBody>
             </Table>
           </div>
         )}

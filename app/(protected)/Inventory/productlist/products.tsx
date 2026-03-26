@@ -1,4 +1,4 @@
-// path: app/Inventory/products/page.tsx
+// app\(protected)\Inventory\productlist\products.tsx
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -18,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Switch } from "@/components/ui/switch";
 import { MoreHorizontal, Trash2, Plus, X, Search, UploadCloud, Star, CheckCircle, ArrowUpDown, Loader2, ShieldX } from "lucide-react";
 import { getProducts, updateProduct, deleteProduct, createProduct, uploadProductImage, deleteProductImage, updateProductImage, createProductPrice, updateProductPrice, getProductPriceById } from "../product-catalogs/actions/products";
 import { getAllBrands } from '../brand/actions/Brandsactions';
@@ -37,6 +38,7 @@ const initialFormData: T.ProductCreatePayload & { attributes: T.ProductAttribute
     unit_cost: "",
     product_price: "",
     effective_date: new Date().toISOString().split('T')[0],
+    is_active: true, // Default to active for new products
     attributes: []
 };
 
@@ -50,6 +52,7 @@ interface EditFormState {
     unit_cost: string;
     product_price: string;
     product_price_id: number | null;
+    is_active: boolean; // Add this field
     attributes: T.ProductAttributePayload[];
 }
 
@@ -70,7 +73,19 @@ export default function ProductsPage() {
     const [addImages, setAddImages] = useState<File[]>([]);
     const [addImagePreviews, setAddImagePreviews] = useState<string[]>([]);
     const [addMainImageFileName, setAddMainImageFileName] = useState<string | null>(null);
-    const [editFormData, setEditFormData] = useState<EditFormState>({ id: 0, product_sku: "", product_name: "", product_brand_id: 0, product_category_id: 0, product_description: "", unit_cost: "", product_price: "", product_price_id: null, attributes: [] });
+    const [editFormData, setEditFormData] = useState<EditFormState>({ 
+        id: 0, 
+        product_sku: "", 
+        product_name: "", 
+        product_brand_id: 0, 
+        product_category_id: 0, 
+        product_description: "", 
+        unit_cost: "", 
+        product_price: "", 
+        product_price_id: null, 
+        is_active: true, // Add this field
+        attributes: [] 
+    });
     const [editNewImages, setEditNewImages] = useState<File[]>([]);
     const [editNewImagePreviews, setEditNewImagePreviews] = useState<string[]>([]);
     const [editExistingImages, setEditExistingImages] = useState<T.ProductImage[]>([]);
@@ -92,7 +107,18 @@ export default function ProductsPage() {
                     getAllCategories()
                 ]);
                 setBrands(brandsData);
-                setCategories(categoriesData);
+                const transformedCategories = categoriesData.map(category => ({
+                    ...category,
+                    created_at_local: category.created_at_local ?? undefined,
+                    updated_at_local: category.updated_at_local ?? undefined,
+                    deleted_at: category.deleted_at ?? undefined,
+                    created_by: category.created_by ?? undefined,
+                    created_by_email: category.created_by_email ?? undefined,
+                    updated_by: category.updated_by ?? undefined,
+                    updated_by_email: category.updated_by_email ?? undefined,
+                }));
+
+                setCategories(transformedCategories);
             } catch (error) {
                 toast.error("Failed to load brands and categories");
             }
@@ -246,8 +272,17 @@ export default function ProductsPage() {
 
     const resetEditForm = () => {
         setEditFormData({
-            id: 0, product_sku: "", product_name: "", product_brand_id: 0, product_category_id: 0,
-            product_description: "", unit_cost: "", product_price: "", product_price_id: null, attributes: []
+            id: 0, 
+            product_sku: "", 
+            product_name: "", 
+            product_brand_id: 0, 
+            product_category_id: 0,
+            product_description: "", 
+            unit_cost: "", 
+            product_price: "", 
+            product_price_id: null, 
+            is_active: true, // Add this field
+            attributes: []
         });
         setEditNewImages([]);
         editNewImagePreviews.forEach(URL.revokeObjectURL);
@@ -272,6 +307,7 @@ export default function ProductsPage() {
             unit_cost: product.current_buying_price || "0.00",
             product_price: product.current_selling_price || "0.00",
             product_price_id: product.product_price_id || null,
+            is_active: product.is_active ?? true, // Add this field with fallback
             attributes: product.attributes.map(attr => ({ ...attr, id: attr.id }))
         });
         setEditExistingImages(product.images);
@@ -387,11 +423,13 @@ export default function ProductsPage() {
                 product_brand_id: editFormData.product_brand_id,
                 product_category_id: editFormData.product_category_id,
                 product_description: editFormData.product_description,
+                is_active: editFormData.is_active, // Add this line
                 attributes: editFormData.attributes,
             });
 
             toast.info("Updating product details...");
             await updateProduct(productId, productUpdatePayload);
+            
             const currentBuyingPrice = parseFloat(originalProduct?.current_buying_price || "0.00").toFixed(2);
             const currentSellingPrice = parseFloat(originalProduct?.current_selling_price || "0.00").toFixed(2);
 
@@ -533,14 +571,14 @@ export default function ProductsPage() {
             pages.push(1);
             let start = Math.max(2, currentPage - 1);
             let end = Math.min(totalPages - 1, currentPage + 1);
-            
+
             if (currentPage <= 2) {
                 end = 4;
             }
             if (currentPage >= totalPages - 1) {
                 start = totalPages - 3;
             }
-            
+
             if (start > 2) {
                 pages.push('...');
             }
@@ -557,7 +595,7 @@ export default function ProductsPage() {
         return pages;
     };
 
-    // Sorting functionality (optional - same as invoice pattern)
+    // Sorting functionality
     const toggleSortOrder = (field: string) => {
         let newOrdering = ordering === field ? `-${field}` : field;
         setOrdering(newOrdering);
@@ -649,6 +687,23 @@ export default function ProductsPage() {
                                                 <Label htmlFor="product_description">Description</Label>
                                                 <Textarea id="product_description" name="product_description" value={addFormData.product_description || ''} onChange={handleAddInputChange} className="mt-1 h-32" />
                                             </div>
+                                            
+                                            {/* Add Status Switch for Add Form */}
+                                            <div className="flex items-center justify-between pt-2">
+                                                <Label htmlFor="add_is_active">Active Status</Label>
+                                                <div className="flex items-center space-x-2">
+                                                    <Switch
+                                                        id="add_is_active"
+                                                        checked={addFormData.is_active ?? true}
+                                                        onCheckedChange={(checked) => 
+                                                            setAddFormData(prev => ({ ...prev, is_active: checked }))
+                                                        }
+                                                    />
+                                                    <span className="text-sm text-muted-foreground">
+                                                        {addFormData.is_active ? 'Active' : 'Inactive'}
+                                                    </span>
+                                                </div>
+                                            </div>
                                         </div>
                                         <div className="space-y-6">
                                             <div>
@@ -734,8 +789,8 @@ export default function ProductsPage() {
                             <TableRow>
                                 <TableHead className="font-semibold text-foreground py-3 w-16">SL#</TableHead>
                                 <TableHead className="font-semibold text-foreground py-3">
-                                    <Button 
-                                        variant="ghost" 
+                                    <Button
+                                        variant="ghost"
                                         onClick={() => toggleSortOrder('product_name')}
                                         className="px-1 font-semibold"
                                     >
@@ -745,9 +800,20 @@ export default function ProductsPage() {
                                 </TableHead>
                                 <TableHead className="font-semibold text-foreground py-3">Brand</TableHead>
                                 <TableHead className="font-semibold text-foreground py-3">Category</TableHead>
+                                {/* Status column */}
                                 <TableHead className="font-semibold text-foreground py-3">
-                                    <Button 
-                                        variant="ghost" 
+                                    <Button
+                                        variant="ghost"
+                                        onClick={() => toggleSortOrder('is_active')}
+                                        className="px-1 font-semibold"
+                                    >
+                                        Status
+                                        <ArrowUpDown className="ml-2 h-4 w-4" />
+                                    </Button>
+                                </TableHead>
+                                <TableHead className="font-semibold text-foreground py-3">
+                                    <Button
+                                        variant="ghost"
                                         onClick={() => toggleSortOrder('current_selling_price')}
                                         className="px-1 font-semibold"
                                     >
@@ -761,13 +827,13 @@ export default function ProductsPage() {
                         <TableBody>
                             {pageLoading ? (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="text-center py-8">
+                                    <TableCell colSpan={7} className="text-center py-8">
                                         Loading...
                                     </TableCell>
                                 </TableRow>
                             ) : products.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
+                                    <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
                                         {searchTerm ? "No products match your search." : "No products found."}
                                     </TableCell>
                                 </TableRow>
@@ -783,6 +849,16 @@ export default function ProductsPage() {
                                         </TableCell>
                                         <TableCell className="py-4">{product.product_brand.brand_name}</TableCell>
                                         <TableCell className="py-4">{product.product_category.category_name}</TableCell>
+                                        {/* Status cell with badge */}
+                                        <TableCell className="py-4">
+                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                                product.is_active
+                                                    ? 'bg-green-100 text-green-800'
+                                                    : 'bg-red-100 text-red-800'
+                                                }`}>
+                                                {product.is_active ? 'Active' : 'Inactive'}
+                                            </span>
+                                        </TableCell>
                                         <TableCell className="py-4">TK {product.current_selling_price || "0.00"}</TableCell>
                                         <TableCell className="py-4 text-right">
                                             <DropdownMenu>
@@ -847,9 +923,9 @@ export default function ProductsPage() {
                                         {page === '...' ? (
                                             <span className="px-4 py-2">...</span>
                                         ) : (
-                                            <PaginationLink 
-                                                href="#" 
-                                                isActive={currentPage === page} 
+                                            <PaginationLink
+                                                href="#"
+                                                isActive={currentPage === page}
                                                 onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}
                                             >
                                                 {page}
@@ -918,6 +994,23 @@ export default function ProductsPage() {
                                 <div>
                                     <Label htmlFor="edit_product_description">Description</Label>
                                     <Textarea id="edit_product_description" name="product_description" value={editFormData.product_description || ''} onChange={handleEditInputChange} className="mt-1 h-32" />
+                                </div>
+                                
+                                {/* Add Status Switch for Edit Form */}
+                                <div className="flex items-center justify-between pt-2">
+                                    <Label htmlFor="edit_is_active">Active Status</Label>
+                                    <div className="flex items-center space-x-2">
+                                        <Switch
+                                            id="edit_is_active"
+                                            checked={editFormData.is_active ?? true}
+                                            onCheckedChange={(checked) => 
+                                                setEditFormData(prev => ({ ...prev, is_active: checked }))
+                                            }
+                                        />
+                                        <span className="text-sm text-muted-foreground">
+                                            {editFormData.is_active ? 'Active' : 'Inactive'}
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
                             <div className="space-y-6">

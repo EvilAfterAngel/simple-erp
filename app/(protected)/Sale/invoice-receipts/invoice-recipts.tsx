@@ -1,4 +1,4 @@
-// app/(protected)/Sale/invoice-receipts/page.tsx
+// app\(protected)\Sale\invoice-receipts\invoice-recipts.tsx
 
 "use client";
 

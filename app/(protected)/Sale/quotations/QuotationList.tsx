@@ -1,370 +1,549 @@
+// app/(protected)/Sale/quotations/QuotationCreatePage.tsx
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, useEffect } from 'react';
+import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
+import { Loader2, Search, ShoppingCart, User, Package, Receipt, X, ArrowLeft, Calendar as CalendarIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Toaster, toast } from "sonner";
-import { MoreHorizontal, Eye, Trash2, PlusCircle, Search, ArrowUpDown, ThumbsUp, XCircle, FileCheck2 } from "lucide-react";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Textarea } from "@/components/ui/textarea";
-import { Skeleton } from "@/components/ui/skeleton";
-import { getQuotations, deleteQuotation, convertQuotationToInvoice, approveQuotation, rejectQuotation } from "./actions/quotationActions";
-import { Quotation, QuotationStatus } from "./types/quotationType";
-import { formatCurrency, formatDate } from "@/lib/utils/utils";
-import { useDebounce } from "use-debounce";
-import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext, PaginationLink } from "@/components/ui/pagination";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { Product } from "@/app/(protected)/Inventory/product-catalogs/ProductTypes/ProductType";
+import { Customer } from "@/app/(protected)/Sale/customers/types/CustomerTypes";
+import { createQuotation } from './actions/quotationActions';
+import { CreateQuotationWithItemsPayload } from './types/quotationType';
+import { useAuth } from '@/context/AuthContext';
+import { getCustomers } from '@/app/(protected)/Sale/customers/actions/customers';
+import { getProducts } from '@/app/(protected)/Inventory/product-catalogs/actions/products';
+import Link from 'next/link';
+import { formatDate, formatCurrency } from '@/lib/utils/utils';
+import { cn } from '@/lib/utils';
 
+// Fixed Zod schema - proper date validation and discount type
+const formSchema = z.object({
+  customer_id: z.number().min(1, "Customer is required."),
+  date_issued: z.date().refine((date) => date instanceof Date && !isNaN(date.getTime()), {
+    message: "Issue date is required.",
+  }),
+  valid_until: z.date().refine((date) => date instanceof Date && !isNaN(date.getTime()), {
+    message: "Valid until date is required.",
+  }),
+  items: z.array(z.object({
+    product_id: z.number().min(1, "Product is required."),
+    quantity: z.number().int().positive("Quantity must be positive."),
+    unit_cost: z.number().min(0, "Unit cost must be non-negative."),
+    discount: z.number().min(0).max(100),
+  })).min(1, "You must add at least one product."),
+}).refine(data => {
+  return data.valid_until >= data.date_issued;
+}, {
+  message: "Valid until date must be on or after the issue date.",
+  path: ["valid_until"],
+});
 
-const ITEMS_PER_PAGE = 10;
+type FormData = z.infer<typeof formSchema>;
 
-const getStatusColor = (status: QuotationStatus | 'EXPIRED') => {
-  switch (status) {
-    case "APPROVED":
-      return "bg-green-100 text-green-800 border-green-200";
-    case "PENDING":
-    case "DRAFT":
-      return "bg-yellow-100 text-yellow-800 border-yellow-200";
-    case "CONVERTED":
-      return "bg-blue-100 text-blue-800 border-blue-200";
-    case "REJECTED":
-    case "EXPIRED":
-      return "bg-red-100 text-red-800 border-red-200";
-    default:
-      return "bg-gray-100 text-gray-800 border-gray-200";
-  }
-};
-
-const TableRowSkeleton = () => (
-  <TableRow>
-    <TableCell><Skeleton className="h-5 w-8 mx-auto" /></TableCell>
-    <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-    <TableCell><Skeleton className="h-5 w-32" /></TableCell>
-    <TableCell><Skeleton className="h-5 w-28" /></TableCell>
-    <TableCell><Skeleton className="h-5 w-28" /></TableCell>
-    <TableCell><Skeleton className="h-7 w-24 rounded-full" /></TableCell>
-    <TableCell className="text-right"><Skeleton className="h-5 w-20 ml-auto" /></TableCell>
-    <TableCell className="text-center"><Skeleton className="h-8 w-8 rounded-full mx-auto" /></TableCell>
-  </TableRow>
-);
-
-const QuotationListSkeleton = () => (
-    <div className="w-full max-w-7xl mx-auto mt-8 animate-pulse p-6">
-        <div className="flex items-center justify-between mb-6">
-            <Skeleton className="h-10 w-48" />
-            <Skeleton className="h-10 w-36" />
-        </div>
-        <Card>
-            <CardHeader>
-                <Skeleton className="h-8 w-64" />
-                <Skeleton className="h-10 w-full mt-4" />
-            </CardHeader>
-            <CardContent className="p-0">
-                 <Table>
-                    <TableHeader>
-                        <TableRow>
-                            {[...Array(8)].map((_, i) => <TableHead key={i}><Skeleton className="h-6 w-full" /></TableHead>)}
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {[...Array(ITEMS_PER_PAGE)].map((_, i) => <TableRowSkeleton key={i} />)}
-                    </TableBody>
-                </Table>
-            </CardContent>
-        </Card>
-    </div>
-);
-
-const QuotationList: React.FC = () => {
-  const [quotations, setQuotations] = useState<Quotation[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const [ordering, setOrdering] = useState<string>('-date_issued');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
+const QuotationCreatePage: React.FC = () => {
+  const { user } = useAuth();
   const router = useRouter();
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [productSearch, setProductSearch] = useState('');
+  const [customerResults, setCustomerResults] = useState<Customer[]>([]);
+  const [productResults, setProductResults] = useState<Product[]>([]);
+  const [isCustomerLoading, setIsCustomerLoading] = useState(false);
+  const [isProductLoading, setIsProductLoading] = useState(false);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
 
-  // State for the rejection dialog
-  const [rejectionReason, setRejectionReason] = useState("");
+  // State for the product adding form
+  const [addQuantity, setAddQuantity] = useState(1);
+  const [addUnitCost, setAddUnitCost] = useState(0);
+  const [addDiscount, setAddDiscount] = useState(0);
 
-  const fetchQuotations = useCallback(async (page: number, order: string, search: string) => {
-    setIsLoading(true);
-    try {
-      const queryParams: { [key: string]: string | number } = {
-        page: page,
-        page_size: ITEMS_PER_PAGE,
-      };
-
-      if (order) queryParams.ordering = order;
-      if (search) queryParams.search = search;
-
-      const response = await getQuotations(queryParams);
-      setQuotations(response.results);
-      setTotalCount(response.count);
-      setTotalPages(Math.ceil(response.count / ITEMS_PER_PAGE));
-    } catch (error) {
-      toast.error(`Failed to fetch quotations: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    } finally {
-      setIsLoading(false);
+  // Fixed form initialization with explicit type
+  const form = useForm<FormData>({
+    resolver: zodResolver(formSchema),
+    mode: 'onChange',
+    defaultValues: {
+      customer_id: 0,
+      items: [],
+      date_issued: new Date(),
+      valid_until: new Date(new Date().setDate(new Date().getDate() + 30)),
     }
-  }, []);
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "items"
+  });
 
   useEffect(() => {
-    fetchQuotations(currentPage, ordering, debouncedSearchTerm);
-  }, [currentPage, ordering, debouncedSearchTerm, fetchQuotations]);
+    const fetchCustomers = async () => {
+      if (customerSearch.trim().length < 2) {
+        setCustomerResults([]); return;
+      }
+      setIsCustomerLoading(true);
+      try {
+        const response = await getCustomers({ search: customerSearch, page_size: 10 });
+        setCustomerResults(response.results);
+      } catch (error) { toast.error("Could not fetch customers."); }
+      finally { setIsCustomerLoading(false); }
+    };
+    const debounceTimer = setTimeout(() => fetchCustomers(), 300);
+    return () => clearTimeout(debounceTimer);
+  }, [customerSearch]);
 
-  const toggleSortOrder = (field: string) => {
-    setOrdering(ordering === field ? `-${field}` : field);
-    setCurrentPage(1); // Reset to first page on sort change
-  };
-
-  const handleDeleteQuotation = async (id: number) => {
-    const toastId = toast.loading("Deleting quotation...");
-    try {
-      await deleteQuotation(id);
-      toast.success("Quotation deleted successfully.", { id: toastId });
-      fetchQuotations(currentPage, ordering, debouncedSearchTerm);
-    } catch (error: any) {
-      toast.error("Failed to delete quotation.", { id: toastId, description: error.message });
-    }
-  };
-  
-  const handleApproveQuotation = async (id: number, number: string) => {
-    const toastId = toast.loading(`Approving Quotation #${number}...`);
-    try {
-        await approveQuotation(id);
-        toast.success(`Quotation #${number} approved successfully.`, { id: toastId });
-        fetchQuotations(currentPage, ordering, debouncedSearchTerm);
-    } catch (error: any) {
-        toast.error(`Failed to approve quotation.`, { id: toastId, description: error.message });
-    }
-  };
-
-  const handleRejectQuotation = async (id: number, number: string) => {
-    if (!rejectionReason.trim()) {
-        toast.error("Rejection reason cannot be empty.");
-        return;
-    }
-    const toastId = toast.loading(`Rejecting Quotation #${number}...`);
-    try {
-        await rejectQuotation(id, rejectionReason);
-        toast.success(`Quotation #${number} has been rejected.`, { id: toastId });
-        setRejectionReason("");
-        fetchQuotations(currentPage, ordering, debouncedSearchTerm);
-        // Dialog will close automatically if this function is called from AlertDialogAction's onClick
-    } catch (error: any) {
-        toast.error(`Failed to reject quotation.`, { id: toastId, description: error.message });
-    }
-  };
-
-  const handleConvertToInvoice = async (id: number, number: string) => {
-    const toastId = toast.loading(`Converting Quotation #${number} to Invoice...`);
-    try {
-        const newInvoice = await convertQuotationToInvoice(id);
-        toast.success(`Successfully converted to Invoice #${newInvoice.invoice_number}`, { 
-            id: toastId,
-            action: {
-                label: 'View Invoice',
-                onClick: () => router.push(`/Sale/invoice/${newInvoice.id}`),
-            },
+  useEffect(() => {
+    const fetchProducts = async () => {
+      if (productSearch.trim().length < 2) {
+        setProductResults([]); return;
+      }
+      setIsProductLoading(true);
+      try {
+        const response = await getProducts({ search: productSearch, page_size: 10 });
+        setProductResults(response.results);
+        setAllProducts(prev => {
+          const existingIds = new Set(prev.map(p => p.id));
+          const newProducts = response.results.filter(p => !existingIds.has(p.id));
+          return [...prev, ...newProducts];
         });
-        fetchQuotations(currentPage, ordering, debouncedSearchTerm);
+      } catch (error) { toast.error("Could not fetch products."); }
+      finally { setIsProductLoading(false); }
+    };
+    const debounceTimer = setTimeout(() => fetchProducts(), 300);
+    return () => clearTimeout(debounceTimer);
+  }, [productSearch]);
+
+  const resetForm = () => {
+    form.reset({
+      customer_id: 0,
+      items: [],
+      date_issued: new Date(),
+      valid_until: new Date(new Date().setDate(new Date().getDate() + 30))
+    });
+    setSelectedCustomer(null);
+    setSelectedProduct(null);
+    setCustomerSearch('');
+    setProductSearch('');
+  };
+
+  const handleCustomerSelect = (customer: Customer) => {
+    setSelectedCustomer(customer);
+    form.setValue('customer_id', customer.id, { shouldValidate: true });
+    setCustomerSearch('');
+    setCustomerResults([]);
+  };
+
+  const handleProductSelect = (product: Product) => {
+    setSelectedProduct(product);
+    const price = parseFloat(product.current_selling_price || '0');
+    setAddUnitCost(price);
+    setAddQuantity(1);
+    setAddDiscount(0);
+    if (!allProducts.find(p => p.id === product.id)) {
+      setAllProducts(prev => [...prev, product]);
+    }
+    setProductSearch('');
+    setProductResults([]);
+  };
+
+  const addProductToQuotation = () => {
+    if (!selectedProduct) return;
+    append({
+      product_id: selectedProduct.id,
+      quantity: addQuantity,
+      unit_cost: addUnitCost,
+      discount: addDiscount,
+    });
+    setSelectedProduct(null);
+    setProductSearch('');
+  };
+
+  const watchedItems = form.watch("items");
+  const finalTotal = watchedItems.reduce((acc, item) => {
+    const lineSubtotal = item.unit_cost * item.quantity;
+    const discountAmount = lineSubtotal * (item.discount / 100);
+    return acc + (lineSubtotal - discountAmount);
+  }, 0);
+
+  // Fixed onSubmit with proper form submission and type conversion
+  const onSubmit: SubmitHandler<FormData> = async (data) => {
+    if (!user?.branch?.id) {
+      toast.error("Your account is not assigned to a branch.");
+      return;
+    }
+
+    // Additional validation
+    if (!data.date_issued || !data.valid_until) {
+      toast.error("Please select both issue date and valid until date.");
+      return;
+    }
+
+    if (data.valid_until < data.date_issued) {
+      toast.error("Valid until date must be on or after the issue date.");
+      return;
+    }
+
+    const toastId = toast.loading("Creating quotation...");
+    try {
+      // ✅ FIX: Convert numbers to strings with .toFixed(2) to match the expected type
+      const itemsPayload = data.items.map(item => ({
+        product_id: item.product_id,
+        quantity: item.quantity,
+        unit_cost: item.unit_cost.toFixed(2), // Convert number to string
+        discount: ((item.unit_cost * item.quantity) * (item.discount / 100)).toFixed(2) // Convert number to string
+      }));
+
+      const finalPayload: CreateQuotationWithItemsPayload = {
+        customer_id: data.customer_id,
+        branch_id: user.branch.id,
+        date_issued: formatDate(data.date_issued, "yyyy-MM-dd"),
+        valid_until: formatDate(data.valid_until, "yyyy-MM-dd"),
+        items: itemsPayload, // Now matches the expected type (string[])
+      };
+
+      const newQuotation = await createQuotation(finalPayload);
+      toast.success(`Quotation #${newQuotation.quotation_number} created successfully!`, { id: toastId });
+      router.push(`/Sale/quotations/${newQuotation.id}`);
+
     } catch (error: any) {
-        toast.error(`Failed to convert quotation.`, { id: toastId, description: error.message });
+      // Better error reporting for 400 errors
+      let errorMessage = "Failed to create quotation.";
+      if (error.response && error.response.data) {
+        const errors = error.response.data;
+        // Format DRF errors for readability
+        errorMessage = Object.keys(errors).map(key => `${key}: ${errors[key]}`).join('; ');
+      }
+      toast.error(errorMessage, { id: toastId, description: error.message });
     }
   };
-
-  const handlePageChange = (page: number) => {
-    if (page >= 1 && page <= totalPages) {
-        setCurrentPage(page);
-    }
-  };
-
-  if (isLoading && quotations.length === 0) {
-    return <QuotationListSkeleton />;
-  }
 
   return (
-    <div className="w-full max-w-7xl mx-auto mt-8 p-6">
-      <Toaster richColors position="top-right" />
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-bold">Quotations</h1>
-        <Link href="/Sale/quotations/create">
-            <Button><PlusCircle className="mr-2 h-4 w-4" /> New Quotation</Button>
-        </Link>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Quotation List ({totalCount})</CardTitle>
-          <div className="relative mt-4">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-            <Input
-              placeholder="Search by number, customer, status..."
-              className="pl-10"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+    <div className="container mx-auto p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center space-x-4">
+          <Link href="/Sale/quotations">
+            <Button variant="outline" size="icon">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          </Link>
+          <div>
+            <h1 className="text-3xl font-bold flex items-center gap-2">
+              <Receipt className="h-8 w-8 text-primary" />
+              Create New Quotation
+            </h1>
           </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>SL#</TableHead>
-                <TableHead>
-                    <Button variant="ghost" onClick={() => toggleSortOrder('quotation_number')}>
-                        Quotation #<ArrowUpDown className="ml-2 h-4 w-4" />
-                    </Button>
-                </TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>
-                    <Button variant="ghost" onClick={() => toggleSortOrder('date_issued')}>
-                        Date Issued<ArrowUpDown className="ml-2 h-4 w-4" />
-                    </Button>
-                </TableHead>
-                <TableHead>Valid Until</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Total Value</TableHead>
-                <TableHead className="text-center">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                  [...Array(ITEMS_PER_PAGE)].map((_, i) => <TableRowSkeleton key={i} />)
-              ) : quotations.length > 0 ? (
-                quotations.map((quotation, index) => {
-                    // Client-side check to display 'EXPIRED' status if the valid_until date has passed
-                    // and the quotation is not already in a final state.
-                    const isExpired = new Date(quotation.valid_until) < new Date() && !['CONVERTED', 'REJECTED', 'EXPIRED'].includes(quotation.status);
-                    const displayStatus = isExpired ? 'EXPIRED' : quotation.status;
+        </div>
+        <Button variant="outline" onClick={resetForm} disabled={form.formState.isSubmitting}>
+          Reset Form
+        </Button>
+      </div>
 
-                    return (
-                    <TableRow key={quotation.id}>
-                        <TableCell>{(currentPage - 1) * ITEMS_PER_PAGE + index + 1}</TableCell>
-                        <TableCell>
-                            <Link href={`/Sale/quotations/${quotation.id}`} className="hover:underline font-medium text-blue-600">
-                                {quotation.quotation_number}
-                            </Link>
-                        </TableCell>
-                        <TableCell>{quotation.customer.customer_name}</TableCell>
-                        <TableCell>{formatDate(quotation.date_issued)}</TableCell>
-                        <TableCell>{formatDate(quotation.valid_until)}</TableCell>
-                        <TableCell>
-                        <span className={`px-3 py-1 rounded-full text-xs font-medium border capitalize ${getStatusColor(displayStatus)}`}>
-                            {displayStatus.replace(/_/g, ' ').toLowerCase()}
-                        </span>
-                        </TableCell>
-                        <TableCell className="text-right font-medium">{formatCurrency(parseFloat(quotation.total_amount))}</TableCell>
-                        <TableCell className="text-center">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                <DropdownMenuItem asChild><Link href={`/Sale/quotations/${quotation.id}`}><Eye className="mr-2 h-4 w-4" />View Details</Link></DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                
-                                {quotation.status === 'DRAFT' && !isExpired && (
-                                    <DropdownMenuItem onSelect={() => handleApproveQuotation(quotation.id, quotation.quotation_number)} className="text-blue-600 focus:text-blue-600">
-                                        <ThumbsUp className="mr-2 h-4 w-4" /><span>Approve</span>
-                                    </DropdownMenuItem>
-                                )}
-                                
-                                {quotation.status === 'APPROVED' && !isExpired && (
-                                    <DropdownMenuItem onSelect={() => handleConvertToInvoice(quotation.id, quotation.quotation_number)} className="text-green-600 focus:text-green-600">
-                                        <FileCheck2 className="mr-2 h-4 w-4" /><span>Convert to Invoice</span>
-                                    </DropdownMenuItem>
-                                )}
-
-                                {['DRAFT', 'APPROVED'].includes(quotation.status) && !isExpired && (
-                                    <AlertDialog onOpenChange={(open) => !open && setRejectionReason('')}>
-                                        <AlertDialogTrigger asChild>
-                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-orange-600 focus:text-orange-600">
-                                                <XCircle className="mr-2 h-4 w-4" />Reject
-                                            </DropdownMenuItem>
-                                        </AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader>
-                                                <AlertDialogTitle>Reject Quotation #{quotation.quotation_number}?</AlertDialogTitle>
-                                                <AlertDialogDescription>
-                                                    Please provide a reason for rejecting this quotation. This action cannot be undone.
-                                                </AlertDialogDescription>
-                                            </AlertDialogHeader>
-                                            <Textarea 
-                                                placeholder="Enter reason here..." 
-                                                value={rejectionReason}
-                                                onChange={(e) => setRejectionReason(e.target.value)}
-                                            />
-                                            <AlertDialogFooter>
-                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                <AlertDialogAction onClick={() => handleRejectQuotation(quotation.id, quotation.quotation_number)} className="bg-orange-600 hover:bg-orange-700">Confirm Reject</AlertDialogAction>
-                                            </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
-                                )}
-                                
-                                {quotation.status !== 'CONVERTED' && (
-                                  <>
-                                    <DropdownMenuSeparator />
-                                    <AlertDialog>
-                                        <AlertDialogTrigger asChild><DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-red-600 focus:text-red-600"><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem></AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                        <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete quotation <strong>{quotation.quotation_number}</strong>.</AlertDialogDescription></AlertDialogHeader>
-                                        <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDeleteQuotation(quotation.id)} className="bg-red-600 hover:bg-red-700">Confirm Delete</AlertDialogAction></AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
-                                  </>
-                                )}
-
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                        </TableCell>
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 space-y-6">
+              <div className="border rounded-lg p-6 bg-background">
+                <h3 className="text-lg font-semibold mb-4">Quotation Items</h3>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Product</TableHead>
+                      <TableHead>Qty</TableHead>
+                      <TableHead>Unit Cost</TableHead>
+                      <TableHead>Discount (%)</TableHead>
+                      <TableHead className="text-right">Total</TableHead>
+                      <TableHead>Action</TableHead>
                     </TableRow>
-                    )
-                })
+                  </TableHeader>
+                  <TableBody>
+                    {fields.length > 0 ? fields.map((item, index) => {
+                      const product = allProducts.find(p => p.id === watchedItems[index]?.product_id);
+                      const total = (watchedItems[index].unit_cost * watchedItems[index].quantity) * (1 - (watchedItems[index].discount / 100));
+                      return (
+                        <TableRow key={item.id}>
+                          <TableCell>{product?.product_name || 'Loading...'}</TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              {...form.register(`items.${index}.quantity`, { valueAsNumber: true })}
+                              className="w-20"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              {...form.register(`items.${index}.unit_cost`, { valueAsNumber: true })}
+                              className="w-24"
+                              step="0.01"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              {...form.register(`items.${index}.discount`, { valueAsNumber: true })}
+                              className="w-20"
+                            />
+                          </TableCell>
+                          <TableCell className="text-right font-medium">
+                            {formatCurrency(total)}
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => remove(index)}
+                            >
+                              <X className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    }) : (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center h-24">
+                          No products added.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              <div className="border rounded-lg p-6 bg-background">
+                <h3 className="text-lg font-semibold mb-4">Details</h3>
+                <div className="space-y-4">
+                  <FormField
+                    control={form.control}
+                    name="customer_id"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Customer *</FormLabel>
+                        <div className="relative">
+                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            placeholder="Search name/phone..."
+                            value={customerSearch}
+                            onChange={(e) => setCustomerSearch(e.target.value)}
+                            className="pl-10"
+                          />
+                          {customerSearch && (
+                            <div className="absolute z-20 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto top-full mt-1">
+                              {isCustomerLoading ? (
+                                <p className="p-4 text-center">Searching...</p>
+                              ) : customerResults.length > 0 ? (
+                                customerResults.map(c => (
+                                  <div
+                                    key={c.id}
+                                    className="p-3 hover:bg-muted cursor-pointer"
+                                    onClick={() => handleCustomerSelect(c)}
+                                  >
+                                    <p className="font-medium">{c.customer_name}</p>
+                                    <p className="text-sm text-muted-foreground">{c.phone_number1}</p>
+                                  </div>
+                                ))
+                              ) : (
+                                <p className="p-4 text-center">No customers found.</p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+
+                  {selectedCustomer && (
+                    <div className="p-3 rounded-lg bg-muted/50">
+                      <p className="font-medium">{selectedCustomer.customer_name}</p>
+                      <p className="text-sm text-primary">{selectedCustomer.phone_number1}</p>
+                    </div>
+                  )}
+
+                  <FormField
+                    control={form.control}
+                    name="date_issued"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Date Issued</FormLabel>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
+                              >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {field.value ? formatDate(field.value, "PPP") : <span>Pick a date</span>}
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar
+                              mode="single"
+                              selected={field.value}
+                              onSelect={(date) => date && field.onChange(date)}
+                              initialFocus
+                            />
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+
+                  <FormField
+                    control={form.control}
+                    name="valid_until"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Valid Until</FormLabel>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
+                              >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {field.value ? formatDate(field.value, "PPP") : <span>Pick a date</span>}
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar
+                              mode="single"
+                              selected={field.value}
+                              onSelect={(date) => date && field.onChange(date)}
+                              initialFocus
+                            />
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                </div>
+              </div>
+
+              <div className="border rounded-lg p-6 bg-background">
+                <h3 className="text-lg font-semibold mb-4">Add Product</h3>
+                <div className="space-y-4">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search name/SKU..."
+                      value={productSearch}
+                      onChange={(e) => setProductSearch(e.target.value)}
+                      className="pl-10"
+                    />
+                    {productSearch && (
+                      <div className="absolute z-20 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto top-full mt-1">
+                        {isProductLoading ? (
+                          <p className="p-4 text-center">Searching...</p>
+                        ) : productResults.length > 0 ? (
+                          productResults.map(p => (
+                            <div
+                              key={p.id}
+                              className="p-3 hover:bg-muted cursor-pointer"
+                              onClick={() => handleProductSelect(p)}
+                            >
+                              <p className="font-medium">{p.product_name}</p>
+                              <p className="text-sm text-muted-foreground">SKU: {p.product_sku}</p>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="p-4 text-center">No products found.</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {selectedProduct && (
+                    <div className="p-4 rounded-lg bg-muted/50 space-y-4">
+                      <p className="font-medium">{selectedProduct.product_name}</p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <Label>Qty</Label>
+                          <Input
+                            type="number"
+                            value={addQuantity}
+                            onChange={e => setAddQuantity(Number(e.target.value))}
+                            min="1"
+                          />
+                        </div>
+                        <div>
+                          <Label>Unit Cost</Label>
+                          <Input
+                            type="number"
+                            value={addUnitCost}
+                            onChange={e => setAddUnitCost(Number(e.target.value))}
+                            step="0.01"
+                          />
+                        </div>
+                        <div>
+                          <Label>Discount (%)</Label>
+                          <Input
+                            type="number"
+                            value={addDiscount}
+                            onChange={e => setAddDiscount(Number(e.target.value))}
+                            min="0"
+                            max="100"
+                          />
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        onClick={addProductToQuotation}
+                        className="w-full"
+                      >
+                        <ShoppingCart className="mr-2 h-4 w-4" />
+                        Add to Quotation
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="border rounded-lg p-6 bg-background mt-6">
+            <h3 className="text-lg font-semibold mb-4">Quotation Summary</h3>
+            <div className="flex justify-end font-bold text-xl pt-2 border-t">
+              <span>Grand Total: {formatCurrency(finalTotal)}</span>
+            </div>
+          </div>
+
+          <div className="flex gap-4 justify-end">
+            <Link href="/Sale/quotations">
+              <Button type="button" variant="outline" disabled={form.formState.isSubmitting}>
+                Cancel
+              </Button>
+            </Link>
+            <Button
+              type="submit"
+              disabled={!form.formState.isValid || form.formState.isSubmitting}
+              className="min-w-[160px]"
+            >
+              {form.formState.isSubmitting ? (
+                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating...</>
               ) : (
-                <TableRow><TableCell colSpan={8} className="h-24 text-center">No quotations found.</TableCell></TableRow>
+                'Create Quotation'
               )}
-            </TableBody>
-          </Table>
-        </CardContent>
-        {totalPages > 1 && (
-            <CardFooter className="flex justify-center pt-4">
-                <Pagination>
-                    <PaginationContent>
-                        <PaginationItem>
-                            <PaginationPrevious 
-                                href="#" 
-                                onClick={(e) => { e.preventDefault(); currentPage > 1 && handlePageChange(currentPage - 1); }} 
-                                className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
-                            />
-                        </PaginationItem>
-                        {[...Array(totalPages)].map((_, i) => (
-                             <PaginationItem key={i}>
-                                <PaginationLink href="#" onClick={(e) => { e.preventDefault(); handlePageChange(i + 1); }} isActive={currentPage === i + 1}>
-                                    {i + 1}
-                                </PaginationLink>
-                            </PaginationItem>
-                        ))}
-                        <PaginationItem>
-                            <PaginationNext 
-                                href="#" 
-                                onClick={(e) => { e.preventDefault(); currentPage < totalPages && handlePageChange(currentPage + 1); }} 
-                                className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
-                            />
-                        </PaginationItem>
-                    </PaginationContent>
-                </Pagination>
-            </CardFooter>
-        )}
-      </Card>
+            </Button>
+          </div>
+        </form>
+      </Form>
     </div>
   );
 };
 
-export default QuotationList;
+export default QuotationCreatePage;

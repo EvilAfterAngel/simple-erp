@@ -1,4 +1,4 @@
-// app/(protected)/Sale/invoice-receipts/payment-receipts/[id]/payment-receipts-details-client.tsx
+// app\(protected)\Sale\invoice-receipts\[id]\payment-receipts-details-client.tsx
 "use client";
 
 import { notFound } from 'next/navigation'

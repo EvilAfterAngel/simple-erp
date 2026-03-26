@@ -1,4 +1,4 @@
-// app\v1\customers\customercreate.tsx
+// app\(protected)\Sale\customers\customercreate.tsx
 "use client";
 
 import { useForm } from "react-hook-form";
@@ -7,33 +7,35 @@ import { z } from "zod";
 import { createCustomer } from "./actions/customers";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Form,FormControl,FormField,FormItem,FormLabel,FormMessage,} from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue,} from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Phone, MapPin } from "lucide-react";
-import { customerCreateSchema, CreateCustomerPayload } from "./types/CustomerTypes";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Phone, MapPin, Home, Hash, User as UserIcon } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 
-// Fix: Define the form values manually to ensure exact type matching
-type CustomerFormValues = {
-  title: string | null;
-  customer_name: string;
-  phone_number1: string;
-  phone_number2: string | null;
-  address: string;
-  post_code: string | null;
-  city: string | null;
-  house_or_flat_no: string | null;
-  is_active: boolean;
-};
+// Define the schema locally to ensure exact type matching
+const customerCreateSchema = z.object({
+  title: z.string().nullable(),
+  customer_name: z.string().min(1, 'Customer name is required'),
+  phone_number1: z.string().min(1, 'Primary phone number is required'),
+  phone_number2: z.string().nullable(),
+  address: z.string().min(1, 'Address is required'),
+  post_code: z.string().nullable(),
+  city: z.string().nullable(),
+  house_or_flat_no: z.string().nullable(),
+  is_active: z.boolean(), // Remove .default() to make it explicitly required
+});
+
+// Infer type from schema
+type CustomerFormValues = z.infer<typeof customerCreateSchema>;
 
 export default function CustomerCreate() {
   const router = useRouter();
   
-  // Fix: Use manual type instead of inferred type
   const form = useForm<CustomerFormValues>({
-    resolver: zodResolver(customerCreateSchema as any), // Use 'as any' to bypass type issues
+    resolver: zodResolver(customerCreateSchema),
     defaultValues: {
       title: null,
       customer_name: "",
@@ -43,36 +45,44 @@ export default function CustomerCreate() {
       post_code: null,
       city: null,
       house_or_flat_no: null,
-      is_active: true,
+      is_active: true, // Set default here instead of in schema
     },
   });
 
+  const { isSubmitting } = form.formState;
+
   const onSubmit = async (data: CustomerFormValues) => {
     try {
-      // The data now matches CreateCustomerPayload exactly
       await createCustomer(data);
       toast.success("Customer created successfully");
       router.push("/Sale/customers");
-    } catch (error) {
-      toast.error("Failed to create customer");
+      router.refresh();
+    } catch (error: any) {
+      toast.error("Failed to create customer", {
+        description: error?.message || "Please try again"
+      });
       console.error("Error creating customer:", error);
     }
   };
 
-  const handleInputChange = (field: any) => (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleNullableChange = (field: any) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     field.onChange(value === "" ? null : value);
   };
 
   return (
-    <Card className="max-w-2xl mx-auto">
+    <Card className="max-w-3xl mx-auto mt-8">
       <CardHeader>
-        <CardTitle>Create New Customer</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          <UserIcon className="h-5 w-5" />
+          Create New Customer
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Title Field */}
               <FormField
                 control={form.control}
                 name="title"
@@ -85,7 +95,7 @@ export default function CustomerCreate() {
                     >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select title" />
+                          <SelectValue placeholder="Select title (optional)" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -100,20 +110,24 @@ export default function CustomerCreate() {
                 )}
               />
 
+              {/* Customer Name */}
               <FormField
                 control={form.control}
                 name="customer_name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Full Name *</FormLabel>
+                    <FormLabel className="flex items-center gap-2">
+                      <UserIcon className="h-4 w-4" /> Full Name *
+                    </FormLabel>
                     <FormControl>
-                      <Input placeholder="Customer name" {...field} />
+                      <Input placeholder="Enter customer name" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
 
+              {/* Primary Phone */}
               <FormField
                 control={form.control}
                 name="phone_number1"
@@ -123,13 +137,14 @@ export default function CustomerCreate() {
                       <Phone className="h-4 w-4" /> Primary Phone *
                     </FormLabel>
                     <FormControl>
-                      <Input placeholder="Phone number" {...field} />
+                      <Input placeholder="e.g., 01712345678" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
 
+              {/* Secondary Phone */}
               <FormField
                 control={form.control}
                 name="phone_number2"
@@ -140,9 +155,9 @@ export default function CustomerCreate() {
                     </FormLabel>
                     <FormControl>
                       <Input
-                        placeholder="Alternative phone"
+                        placeholder="Alternative number (optional)"
                         value={field.value || ""}
-                        onChange={handleInputChange(field)}
+                        onChange={handleNullableChange(field)}
                       />
                     </FormControl>
                     <FormMessage />
@@ -150,17 +165,37 @@ export default function CustomerCreate() {
                 )}
               />
 
+              {/* Address */}
+              <FormField
+                control={form.control}
+                name="address"
+                render={({ field }) => (
+                  <FormItem className="md:col-span-2">
+                    <FormLabel className="flex items-center gap-2">
+                      <MapPin className="h-4 w-4" /> Address *
+                    </FormLabel>
+                    <FormControl>
+                      <Input placeholder="Full street address" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* House/Flat No */}
               <FormField
                 control={form.control}
                 name="house_or_flat_no"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>House/Flat No</FormLabel>
+                    <FormLabel className="flex items-center gap-2">
+                      <Home className="h-4 w-4" /> House/Flat No
+                    </FormLabel>
                     <FormControl>
                       <Input 
-                        placeholder="House number" 
+                        placeholder="e.g., House #123" 
                         value={field.value || ""}
-                        onChange={handleInputChange(field)}
+                        onChange={handleNullableChange(field)}
                       />
                     </FormControl>
                     <FormMessage />
@@ -168,22 +203,7 @@ export default function CustomerCreate() {
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name="address"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4" /> Address *
-                    </FormLabel>
-                    <FormControl>
-                      <Input placeholder="Full address" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
+              {/* City */}
               <FormField
                 control={form.control}
                 name="city"
@@ -192,9 +212,9 @@ export default function CustomerCreate() {
                     <FormLabel>City</FormLabel>
                     <FormControl>
                       <Input 
-                        placeholder="City" 
+                        placeholder="e.g., Dhaka" 
                         value={field.value || ""}
-                        onChange={handleInputChange(field)}
+                        onChange={handleNullableChange(field)}
                       />
                     </FormControl>
                     <FormMessage />
@@ -202,17 +222,20 @@ export default function CustomerCreate() {
                 )}
               />
 
+              {/* Postal Code */}
               <FormField
                 control={form.control}
                 name="post_code"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Postal Code</FormLabel>
+                    <FormLabel className="flex items-center gap-2">
+                      <Hash className="h-4 w-4" /> Postal Code
+                    </FormLabel>
                     <FormControl>
                       <Input 
-                        placeholder="Post code" 
+                        placeholder="e.g., 1207" 
                         value={field.value || ""}
-                        onChange={handleInputChange(field)}
+                        onChange={handleNullableChange(field)}
                       />
                     </FormControl>
                     <FormMessage />
@@ -220,36 +243,41 @@ export default function CustomerCreate() {
                 )}
               />
 
+              {/* Active Status */}
               <FormField
                 control={form.control}
                 name="is_active"
                 render={({ field }) => (
-                  <FormItem className="flex items-center space-x-2 space-y-0">
+                  <FormItem className="flex items-center space-x-2 space-y-0 pt-2">
                     <FormControl>
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={field.value}
-                        onChange={field.onChange}
-                        className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                        onCheckedChange={field.onChange}
+                        id="is_active"
                       />
                     </FormControl>
-                    <FormLabel className="!mt-0">Active Customer</FormLabel>
+                    <FormLabel htmlFor="is_active" className="!mt-0 cursor-pointer">
+                      Active Customer
+                    </FormLabel>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             </div>
 
-            <div className="flex justify-end gap-4">
+            <CardFooter className="flex justify-end gap-4 px-0">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => router.push("/Sale/customers")}
+                disabled={isSubmitting}
               >
                 Cancel
               </Button>
-              <Button type="submit">Create Customer</Button>
-            </div>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Creating..." : "Create Customer"}
+              </Button>
+            </CardFooter>
           </form>
         </Form>
       </CardContent>

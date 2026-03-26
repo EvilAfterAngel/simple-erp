@@ -1,4 +1,4 @@
-// app/Inventory/purchasechallan/[id]/PurchaseChallanDetailPage.tsx
+// app\(protected)\Inventory\purchasechallan\[id]\PurchaseChallanDetailPage.tsx
 
 "use client";
 

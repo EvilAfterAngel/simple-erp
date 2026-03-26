@@ -1,9 +1,14 @@
-// FILE: app/(protected)/Sale/Exchange/types/types.ts
+// app/(protected)/Sale/Exchange/types/types.ts
 
-// --- Base Types ---
+import { MinimalUser } from "@/app/(protected)/Settings/users/types/UserTypes";
+import { Product as InventoryProduct } from "@/app/(protected)/Inventory/product-catalogs/ProductTypes/ProductType";
+
+
+// ============= BASE TYPES =============
 
 export interface BaseModel {
   id: number;
+  created_by?: number;
   created_by_email?: string;
   created_at?: string;
   updated_at?: string;
@@ -17,10 +22,18 @@ export interface MinimalCustomer {
   total_due: string;
 }
 
+export interface MinimalBranch {
+  id: number;
+  name: string;
+  phone_number: string;
+  address: string;
+}
+
 export interface SimpleProduct {
   id: number;
   product_name: string;
   product_sku: string;
+  current_selling_price?: number;
 }
 
 export interface SimpleInvoice {
@@ -29,7 +42,7 @@ export interface SimpleInvoice {
   customer: MinimalCustomer;
 }
 
-// --- Invoice and Product Types ---
+// ============= INVOICE AND PRODUCT TYPES =============
 
 export interface InvoiceItem extends BaseModel {
   invoice: SimpleInvoice;
@@ -45,50 +58,67 @@ export interface InvoiceItem extends BaseModel {
   challan_item_status: string;
   can_be_returned: boolean;
   returnable_quantity: number;
+  notes?: string;
 }
 
-// Represents an invoice in a search list.
+// Represents an invoice in a search list
 export interface InvoiceForExchange {
   id: number;
   invoice_number: string;
   invoice_date: string;
   customer: MinimalCustomer;
-  total_amount: string; 
+  total_amount: string;
+  status?: string;
 }
 
-// Represents a full, detailed invoice object.
+// Represents a full, detailed invoice object
 export interface Invoice extends InvoiceForExchange {
-    items: InvoiceItem[];
-    is_amendable: boolean; // The flag to switch between Amend and Exchange UI
+  branch: MinimalBranch;
+  items: InvoiceItem[];
+  is_amendable: boolean; // The flag to switch between Amend and Exchange UI
+  grand_total?: string;
+  paid_amount?: string;
+  due_amount?: string;
+  delivery_status?: string;
+  delivery_charge?: string;
+  delivery_charge_paid?: string;
 }
 
-// Represents a product for selection in the search modal.
-export interface Product {
-    id: number;
-    product_name: string;
-    product_sku: string;
-    current_selling_price: number;
-    total_stock_quantity: number;
+// Represents a product for selection in the search modal
+export interface Product extends Omit<
+  InventoryProduct,
+  "current_selling_price"
+> {
+  current_selling_price: string | null; // Change from string to string | null
+  total_stock_quantity: number;
 }
 
+// ============= EXCHANGE FEATURE TYPES =============
 
-// --- Exchange Feature Types ---
-
-export type ExchangeStatus = 'pending_approval' | 'approved' | 'rejected' | 'processed';
+export type ExchangeStatus =
+  | "pending_approval"
+  | "approved"
+  | "rejected"
+  | "processed";
 
 export interface Exchange extends BaseModel {
   invoice: SimpleInvoice;
+  invoice_id?: number;
   returned_item: InvoiceItem;
+  returned_item_id?: number;
   returned_quantity: number;
   new_product: SimpleProduct;
+  new_product_id?: number;
   new_quantity: number;
   notes: string | null;
   status: ExchangeStatus;
   status_display: string;
   price_difference: string;
+  approved_by?: number;
   approved_by_email: string | null;
   approved_at: string | null;
   rejection_reason: string | null;
+  branch?: MinimalBranch;
 }
 
 export interface ExchangeListResponse {
@@ -121,25 +151,25 @@ export interface ProcessExchangePayload {
 
 export interface ExchangeActionResponse {
   status: string;
+  message?: string;
+  data?: Exchange;
 }
 
-
-// --- Amend Order Feature Types ---
+// ============= AMEND ORDER FEATURE TYPES =============
 
 export interface AmendInvoiceItemPayload {
-    id?: number; // Present for existing items, absent for new ones
-    product_id: number;
-    quantity: number;
-    discount: string;
+  id?: number; // Present for existing items, absent for new ones
+  product_id: number;
+  quantity: number;
+  discount: string;
 }
 
 export interface AmendPayload {
-    items: AmendInvoiceItemPayload[];
-    items_to_delete: number[];
+  items: AmendInvoiceItemPayload[];
+  items_to_delete: number[];
 }
 
-
-// --- Shared Payment-related Types ---
+// ============= PAYMENT-RELATED TYPES =============
 
 export interface PaymentType {
   id: number;
@@ -150,6 +180,11 @@ export interface BankAccount {
   id: number;
   account_name: string;
   account_number: string;
+  bank_name?: string;
+  bank_details?: {
+    id: number;
+    name: string;
+  };
 }
 
 export interface MFSAccount {
@@ -160,5 +195,19 @@ export interface MFSAccount {
 
 export interface CashAccount {
   id: number;
+  balance: string;
   branch_name: string;
+  branch_details?: {
+    id: number;
+    name: string;
+  };
+}
+
+// ============= RESPONSE WRAPPERS =============
+
+export interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
 }

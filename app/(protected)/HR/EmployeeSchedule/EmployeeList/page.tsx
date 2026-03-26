@@ -1,25 +1,16 @@
+//app\(protected)\HR\EmployeeSchedule\EmployeeList\page.tsx
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useDebouncedCallback } from "use-debounce";
-import { 
-  Search, 
-  ArrowLeft, 
-  XCircle,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  ArrowUpDown,
-  User
-} from "lucide-react";
-
+import { Search, ArrowLeft, XCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ArrowUpDown, User } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { getEmployees } from "../actions/EmployeeScheduleAction";
-import { Employee, PaginatedEmployeeResponse } from '../types/EmployeeScheduleTypes';
+import { getEmployees } from '@/app/(protected)/HR/actions/HRactions';
+import { Employee } from '@/app/(protected)/HR/types/HRtypes';
+import { PaginatedEmployeeResponse } from '@/app/(protected)/HR/actions/HRschema';
 
 const ITEMS_PER_PAGE = 10;
 

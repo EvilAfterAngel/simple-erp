@@ -1,84 +1,100 @@
-// app/Sale/branchexpense/actions/branchexpense.ts
-'use server';
+// app\(protected)\Sale\branchexpense\actions\branchexpense.ts
+"use server";
 
-import { z } from 'zod';
-import { revalidatePath } from 'next/cache';
-import { API_BASE_URL } from '@/config/defaults';
-import { getValidAccessToken } from '@/lib/auth';
-import * as T from '../types/branchexpenseTypes';
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { API_BASE_URL } from "@/config/defaults";
+import { getValidAccessToken } from "@/lib/auth";
+import * as T from "../types/branchexpenseTypes";
 
+// --- Constants ---
+const pettyCashExpensesEndpoint = "branch/petty-cash-expenses/";
+const pettyCashAccountsEndpoint = "transactions/petty-cash-accounts/";
+const pettyCashExpensesPath = "/Sale/branchexpense";
+
+// --- Helper Functions (exactly like Accounts.ts) ---
 const ensureTrailingSlash = (url: string) =>
-  url.endsWith('/') ? url : `${url.endsWith('/') ? '' : '/'}`;
+  url.endsWith("/") ? url : `${url}/`;
 
 async function handleApiError(response: Response): Promise<never> {
-    let errorMessage = `API Error: ${response.status} ${response.statusText}`;
-    try {
-        const errorData = await response.json();
-        if (response.status === 400 && typeof errorData === 'object' && errorData !== null) {
-            errorMessage = Object.entries(errorData)
-                .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`)
-                .join('; ');
-        } else {
-            errorMessage = errorData?.detail || JSON.stringify(errorData);
-        }
-        console.error("API Error:", response.status, errorMessage, errorData);
-
-        switch (response.status) {
-            case 401:
-                window.location.href = "/login";
-                throw new Error("Authentication required. Redirecting to login.");
-            case 403:
-                throw new Error("You don't have permission to perform this action.");
-            case 404:
-                throw new Error("Resource not found.");
-            case 500:
-                throw new Error("An unexpected error occurred. Please try again later.");
-            default:
-                throw new Error(errorMessage);
-        }
-    } catch (e) {
-        console.error("Non-JSON API Error:", response.status, response.statusText);
-        throw new Error(errorMessage);
+  let errorMessage = `API Error: ${response.status} ${response.statusText}`;
+  try {
+    const errorData = await response.json();
+    if (
+      response.status === 400 &&
+      typeof errorData === "object" &&
+      errorData !== null
+    ) {
+      errorMessage = Object.entries(errorData)
+        .map(
+          ([key, value]) =>
+            `${key}: ${Array.isArray(value) ? value.join(", ") : value}`,
+        )
+        .join("; ");
+    } else if (errorData?.error) {
+      errorMessage = errorData.error;
+      if (errorData.details) errorMessage += ` (${errorData.details})`;
+    } else {
+      errorMessage = errorData?.detail || JSON.stringify(errorData);
     }
+  } catch (e) {}
+  throw new Error(errorMessage);
 }
 
-async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
+async function apiFetch(
+  endpoint: string,
+  options: RequestInit = {},
+): Promise<Response> {
   const accessToken = await getValidAccessToken();
-  if (!accessToken) throw new Error('Authentication failed: No access token.');
+  if (!accessToken) throw new Error("Authentication failed: No access token.");
 
   const headers = new Headers(options.headers || {});
-  headers.set('Authorization', `Bearer ${accessToken}`);
+  headers.set("Authorization", `Bearer ${accessToken}`);
 
   if (!(options.body instanceof FormData)) {
-    headers.set('Content-Type', 'application/json');
+    headers.set("Content-Type", "application/json");
   }
-  const cleanEndpoint = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
+
+  const cleanEndpoint = endpoint.startsWith("/") ? endpoint.slice(1) : endpoint;
   const url = `${API_BASE_URL}${cleanEndpoint}`;
 
   const response = await fetch(url, {
     ...options,
     headers,
-    cache: 'no-store',
+    cache: "no-store",
   });
 
-  if (!response.ok) return handleApiError(response);
-  if (response.status === 204) return response;
+  if (!response.ok) await handleApiError(response);
   return response;
 }
 
 async function fetchPaginatedData<T>(
   endpoint: string,
-  params?: URLSearchParams
+  params?: URLSearchParams | Record<string, string>,
 ): Promise<T.PaginatedResponse<T>> {
-  const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
+  let queryString = "";
+
+  if (params instanceof URLSearchParams) {
+    queryString = params.toString();
+  } else if (typeof params === "object") {
+    queryString = new URLSearchParams(params).toString();
+  }
+
+  const fullEndpoint = queryString ? `${endpoint}?${queryString}` : endpoint;
+
+  const response = await apiFetch(fullEndpoint);
   return response.json();
 }
 
-async function fetchAllData<T>(endpoint: string, params?: URLSearchParams): Promise<T[]> {
-  const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
+async function fetchListData<T>(
+  endpoint: string,
+  params?: URLSearchParams,
+): Promise<T[]> {
+  const response = await apiFetch(`${endpoint}?${params?.toString() || ""}`);
   const data = await response.json();
-  if (data && 'results' in data) return data.results as T[];
-  return data as T[];
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray(data.results)) return data.results;
+  return [];
 }
 
 async function fetchItemById<T>(endpoint: string, id: number): Promise<T> {
@@ -91,10 +107,13 @@ async function createItem<Payload, Response>(
   endpoint: string,
   data: Payload,
   schema: z.ZodType<Payload>,
-  path: string
+  path: string,
 ): Promise<Response> {
   const validatedData = schema.parse(data);
-  const response = await apiFetch(endpoint, { method: 'POST', body: JSON.stringify(validatedData) });
+  const response = await apiFetch(endpoint, {
+    method: "POST",
+    body: JSON.stringify(validatedData),
+  });
   revalidatePath(path);
   return response.json();
 }
@@ -104,12 +123,12 @@ async function updateItem<Payload, Response>(
   id: number,
   data: Payload,
   schema: z.ZodType<Payload>,
-  path: string
+  path: string,
 ): Promise<Response> {
   const validatedData = schema.parse(data);
   const formattedEndpoint = ensureTrailingSlash(endpoint);
   const response = await apiFetch(`${formattedEndpoint}${id}/`, {
-    method: 'PATCH',
+    method: "PATCH",
     body: JSON.stringify(validatedData),
   });
   revalidatePath(path);
@@ -117,54 +136,170 @@ async function updateItem<Payload, Response>(
   return response.json();
 }
 
-async function deleteItem(endpoint: string, id: number, path: string): Promise<void> {
+// SOFT DELETE - using DELETE endpoint (backend handles soft delete)
+async function softDeleteItem(
+  endpoint: string,
+  id: number,
+  path: string,
+): Promise<void> {
   const formattedEndpoint = ensureTrailingSlash(endpoint);
-  await apiFetch(`${formattedEndpoint}${id}/`, { method: 'DELETE' });
+  await apiFetch(`${formattedEndpoint}${id}/`, { method: "DELETE" });
   revalidatePath(path);
 }
 
+// RESTORE action for soft-deleted items
+async function restoreItem(
+  endpoint: string,
+  id: number,
+  path: string,
+): Promise<any> {
+  const formattedEndpoint = ensureTrailingSlash(endpoint);
+  const response = await apiFetch(`${formattedEndpoint}${id}/restore/`, {
+    method: "POST",
+  });
+  revalidatePath(path);
+  revalidatePath(`${path}/${id}`);
+  return response.json();
+}
+
+// --- Zod Schemas ---
 const pettyCashExpenseSchema = z.object({
-  name: z.string().min(1),
-  petty_cash_account: z.number().int().positive(), 
+  name: z.string().min(1, "Expense name is required"),
+  petty_cash_account: z
+    .number()
+    .int()
+    .positive("Petty cash account is required"),
   notes: z.string().nullable().optional(),
   date: z.string(),
-  amount: z.string(),
+  amount: z.string().min(1, "Amount is required"),
 });
 
 export type PettyCashExpensePayload = z.infer<typeof pettyCashExpenseSchema>;
-const pettyCashExpensesEndpoint = 'branch/petty-cash-expenses/';
-const pettyCashExpensesPath = '/branch/petty-cash-expenses';
-const pettyCashAccountsEndpoint = 'transactions/petty-cash-accounts/';
 
-export const getPettyCashExpenses = async (p?: URLSearchParams) =>
-  fetchPaginatedData<T.PettyCashExpense>(pettyCashExpensesEndpoint, p);
+// --- Petty Cash Expense Actions ---
 
-export const createPettyCashExpense = async (data: PettyCashExpensePayload): Promise<T.PettyCashExpense> =>
-  createItem<PettyCashExpensePayload, T.PettyCashExpense>(
+export async function getPettyCashExpenses(params?: {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  start_date?: string;
+  end_date?: string;
+}) {
+  const cleanParams: Record<string, string> = {};
+  if (params) {
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        cleanParams[key] = String(value);
+      }
+    });
+  }
+  return fetchPaginatedData<T.PettyCashExpense>(
+    pettyCashExpensesEndpoint,
+    cleanParams,
+  );
+}
+
+export async function getAllPettyCashExpenses() {
+  const params = new URLSearchParams({ limit: "1000" });
+  return fetchListData<T.PettyCashExpense>(pettyCashExpensesEndpoint, params);
+}
+
+export async function getPettyCashExpense(id: number) {
+  return fetchItemById<T.PettyCashExpense>(pettyCashExpensesEndpoint, id);
+}
+
+export async function createPettyCashExpense(data: PettyCashExpensePayload) {
+  return createItem<PettyCashExpensePayload, T.PettyCashExpense>(
     pettyCashExpensesEndpoint,
     data,
     pettyCashExpenseSchema,
-    pettyCashExpensesPath
+    pettyCashExpensesPath,
   );
+}
 
-export const updatePettyCashExpense = async (
+export async function updatePettyCashExpense(
   id: number,
-  data: Partial<PettyCashExpensePayload>
-): Promise<T.PettyCashExpense> =>
-  updateItem<Partial<PettyCashExpensePayload>, T.PettyCashExpense>(
+  data: Partial<PettyCashExpensePayload>,
+) {
+  return updateItem<Partial<PettyCashExpensePayload>, T.PettyCashExpense>(
     pettyCashExpensesEndpoint,
     id,
     data,
     pettyCashExpenseSchema.partial(),
-    pettyCashExpensesPath
+    pettyCashExpensesPath,
   );
+}
 
-export const deletePettyCashExpense = async (id: number) =>
-  deleteItem(pettyCashExpensesEndpoint, id, pettyCashExpensesPath);
+// SOFT DELETE for expense
+export async function deletePettyCashExpense(id: number) {
+  return softDeleteItem(pettyCashExpensesEndpoint, id, pettyCashExpensesPath);
+}
 
-export const getPettyCashAccountWithExpensesById = async (id: number): Promise<T.PettyCashAccountWithExpenses> => {
-  const params = new URLSearchParams({ with_expenses: 'true' });
+// RESTORE for expense
+export async function restorePettyCashExpense(id: number) {
+  return restoreItem(pettyCashExpensesEndpoint, id, pettyCashExpensesPath);
+}
+
+// --- Petty Cash Account Actions ---
+
+export async function getPettyCashAccounts(params?: {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  branch?: number;
+}) {
+  const cleanParams: Record<string, string> = {};
+  if (params) {
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        cleanParams[key] = String(value);
+      }
+    });
+  }
+  return fetchPaginatedData<T.PettyCash>(
+    pettyCashAccountsEndpoint,
+    cleanParams,
+  );
+}
+
+export async function getAllPettyCashAccounts() {
+  const params = new URLSearchParams({ limit: "1000" });
+  return fetchListData<T.PettyCash>(pettyCashAccountsEndpoint, params);
+}
+
+export async function getPettyCashAccount(id: number) {
+  return fetchItemById<T.PettyCash>(pettyCashAccountsEndpoint, id);
+}
+
+export async function getPettyCashAccountWithExpenses(id: number) {
+  const params = new URLSearchParams({ with_expenses: "true" });
   const formattedEndpoint = ensureTrailingSlash(pettyCashAccountsEndpoint);
   const response = await apiFetch(`${formattedEndpoint}${id}/?${params}`);
-  return response.json();
-};
+  return response.json() as Promise<T.PettyCashAccountWithExpenses>;
+}
+
+// Alias for backward compatibility
+export const getPettyCashAccountWithExpensesById =
+  getPettyCashAccountWithExpenses;
+
+// RESTORE action for soft-deleted accounts
+export async function restorePettyCashAccount(id: number) {
+  return restoreItem(pettyCashAccountsEndpoint, id, pettyCashExpensesPath);
+}
+
+export async function updatePettyCashAccount(
+  id: number,
+  data: { is_active?: boolean },
+) {
+  return updateItem<{ is_active?: boolean }, T.PettyCash>(
+    pettyCashAccountsEndpoint,
+    id,
+    data,
+    z.object({ is_active: z.boolean().optional() }),
+    pettyCashExpensesPath,
+  );
+}
+
+export async function deletePettyCashAccount(id: number) {
+  return softDeleteItem(pettyCashAccountsEndpoint, id, pettyCashExpensesPath);
+}

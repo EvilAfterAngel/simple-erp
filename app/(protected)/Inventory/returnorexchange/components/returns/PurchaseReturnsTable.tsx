@@ -1,4 +1,4 @@
-// app/Inventory/returnorexchange/components/returns/PurchaseReturnsTable.tsx
+// app\(protected)\Inventory\returnorexchange\components\returns\PurchaseReturnsTable.tsx
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
@@ -192,7 +192,7 @@ export default function PurchaseReturnsTable() {
                       <TableCell>
                         {formatCurrency(pr.details.reduce((sum, item) => sum + parseFloat(item.total_value), 0))}
                       </TableCell>
-                      <TableCell>{formatDate(pr.return_date)}</TableCell>
+                      <TableCell>{formatDate(pr.created_at)}</TableCell>
                       <TableCell><ReturnStatusBadge status={pr.status} /></TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>

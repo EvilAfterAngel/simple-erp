@@ -1,3 +1,4 @@
+//app\(protected)\HR\EmployeeAttendance\[employeeId]\ReportDisplay.tsx
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,7 +10,7 @@ import { format } from 'date-fns';
 import React from 'react';
 import { getStatusVisuals } from './utils';
 import ExportToCsvButton from './ExportToCsvButton';
-import { AttendanceRecord } from '../types/employee-attendance-types';
+import { AttendanceRecord } from '@/app/(protected)/HR/types/HRtypes';
 
 // Update the props interface to include emp_id
 interface ReportDisplayProps {

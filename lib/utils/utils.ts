@@ -27,6 +27,11 @@ export const formatTimeOnly = (dateString: string | null | undefined): string =>
     });
 };
 
+export const formatTime = (date: string | Date): string => {
+  const d = new Date(date);
+  return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+};
+
 export const formatDate = (dateInput: string | Date | null | undefined, format?: string): string => {
     if (!dateInput) return 'N/A';
 
@@ -66,9 +71,8 @@ export const formatDateTime = (dateString: string | null | undefined, options?: 
   const date = parseDateTime(dateString);
   if (!date) return 'Invalid Date';
 
-  const { timeStyle = 'short', dateStyle = 'long' } = options || {};
-
-  return date.toLocaleString(undefined, {
+  // We hardcode 'en-US' so the Server and Client always match
+  return date.toLocaleString('en-US', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -322,4 +326,27 @@ export const safeParseFloat = (
   if (value === null || value === undefined) return fallback;
   const num = typeof value === 'string' ? parseFloat(value) : value;
   return isNaN(num) ? fallback : num;
+};
+
+/**
+ * Get user initials from user object
+ */
+export const getUserInitials = (user: { 
+    full_name?: string; 
+    first_name?: string; 
+    last_name?: string; 
+    email?: string 
+}): string => {
+    if (user.full_name) {
+        const parts = user.full_name.split(" ");
+        if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+        return user.full_name.slice(0, 2).toUpperCase();
+    }
+    if (user.first_name && user.last_name) {
+        return `${user.first_name[0]}${user.last_name[0]}`.toUpperCase();
+    }
+    if (user.email) {
+        return user.email.slice(0, 2).toUpperCase();
+    }
+    return "U";
 };

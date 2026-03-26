@@ -1,3 +1,4 @@
+// app\(protected)\Sale\dailyreports\dailycashflow\dailycashflowreport.tsx
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
@@ -17,7 +18,7 @@ import {
 } from '../types/DailyCashflowTypes';
 import { getDailyCashflowReport } from '../actions/dailycashflowActions';
 import { formatCurrency } from '@/lib/utils/utils';
-import { useAuth } from '@/context/AuthContext'; // <<< UPDATED IMPORT
+import { useAuth } from '@/context/AuthContext';
 
 const formatCurrencyTotal = (amount: number) => {
   if (amount === 0) return "0.00"; 

@@ -1,3 +1,4 @@
+// app\(protected)\Inventory\StockTransfer\create\page.tsx
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -152,27 +153,26 @@ export default function StockTransferCreatePage() {
     };
 
     const onSubmit: SubmitHandler<FormData> = async (data) => {
-        const toastId = toast.loading("Processing stock transfer...");
+  const toastId = toast.loading("Processing stock transfer...");
 
-        try {
-            const transferPromises = data.items.map(item => 
-                createStockTransfer({
-                    from_warehouse_id: data.from_warehouse_id,
-                    to_warehouse_id: data.to_warehouse_id,
-                    product_id: item.product_id,
-                    quantity: item.quantity,
-                })
-            );
+  try {
+    // Now you can send all items in one request
+    await createStockTransfer({
+      from_warehouse_id: data.from_warehouse_id,
+      to_warehouse_id: data.to_warehouse_id,
+      items: data.items.map(item => ({
+        product_id: item.product_id,
+        quantity: item.quantity,
+      }))
+    });
 
-            await Promise.all(transferPromises);
+    toast.success("Stock transfer created successfully!", { id: toastId, duration: 2000 });
+    router.push('/Inventory/StockTransfer');
 
-            toast.success("Stock transfer created successfully!", { id: toastId, duration: 2000 });
-            router.push('/Inventory/StockTransfer');
-
-        } catch (error: any) {
-            toast.error("Failed to create stock transfer.", { id: toastId, description: error.message });
-        }
-    };
+  } catch (error: any) {
+    toast.error("Failed to create stock transfer.", { id: toastId, description: error.message });
+  }
+};
 
     return (
         <div className="container mx-auto p-6 space-y-6">

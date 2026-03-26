@@ -1,32 +1,18 @@
-// app/attendance/AttendanceDevice/KioskDeviceTable.tsx
+// app\(protected)\HR\AttendanceDevice\KioskDeviceTable.tsx
 'use client';
 
 import React, { useState } from 'react';
 import { MoreHorizontal, KeyRound, Edit, Trash2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { KioskDevice } from '../types/kioskTypes';
-
-
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+import { KioskDevice } from '@/app/(protected)/HR/actions/HRschema';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { KeyDisplayDialog } from './KeyDisplayDialog'; // A new component to show keys safely
-import { deleteKioskDevice, regenerateKioskKeys } from './actions/AttendanceDeviceAvtions';
+import { KeyDisplayDialog } from './KeyDisplayDialog';
+import { deleteKioskDevice, regenerateKioskKeys } from '@/app/(protected)/HR/actions/HRactions';
 
 interface KioskDeviceTableProps {
     devices: KioskDevice[];
@@ -48,17 +34,20 @@ export function KioskDeviceTable({ devices, onEdit }: KioskDeviceTableProps) {
     });
 
     const regenerateMutation = useMutation({
-        mutationFn: regenerateKioskKeys,
-        onSuccess: (data) => {
-            if (data.success && data.data) {
-                toast.success('Keys regenerated. Please copy the new secret key.');
-                setKeysToShow({ apiKey: data.data.api_key, secretKey: data.data.secret_key });
-            } else {
-                 toast.error(`Error: ${data.message}`);
-            }
+    mutationFn: regenerateKioskKeys,
+    onSuccess: (data) => {
+        console.log('Regenerate response:', data); // Check what the error response looks like
+        
+        if (data.success && data.data) {
+            toast.success('Keys regenerated. Please copy the new secret key.');
+            setKeysToShow({ apiKey: data.data.api_key, secretKey: data.data.secret_key });
+        } else {
+            
+            toast.error('Failed to regenerate keys. Please try again.');
+        }
         },
         onError: (error) => {
-             toast.error(`Error: ${error.message}`);
+            toast.error(`Error: ${error.message}`);
         }
     });
 

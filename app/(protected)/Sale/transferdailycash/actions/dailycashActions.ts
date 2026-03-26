@@ -9,7 +9,7 @@ import { getValidAccessToken } from '@/lib/auth';
 
 // Import all schemas and payloads from the new file
 import * as S from './schemas';
-import { AccountTransfer } from '@/app/(protected)/Accounts/account-transfers/types/AllAccounts.types';
+import { AccountTransfer } from '@/app/(protected)/Accounts/types/AccountsTypes';
 
 async function handleApiError(response: Response): Promise<never> {
   let errorMessage = `API Error: ${response.status} ${response.statusText}`;

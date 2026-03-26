@@ -14,10 +14,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Clock, Hourglass, UserCheck, UserX, AlertTriangle, X } from 'lucide-react';
 
-// FIXED: Import the correct function - You don't have getEmployeeLogCsvExportUrl in your actions file!
-// You need to either create it or use a different approach
-import { getEmployeeAttendanceLog } from '../actions/employee-summariesActions';
-import { EmployeeAttendanceDetail } from '../types/employee-summariesType';
+
+import { getEmployeeAttendanceLog } from '@/app/(protected)/HR/actions/HRactions';
+import { EmployeeAttendanceDetail } from '@/app/(protected)/HR/types/HRtypes';
 
 interface AttendanceLogClientProps {
   initialData: EmployeeAttendanceDetail;

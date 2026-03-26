@@ -1,4 +1,4 @@
-// app\v2\damageProducts\actions\DamageProductsactions.ts
+// app\(protected)\Inventory\damageProducts\actions\DamageProductsactions.ts
 'use server';
 
 import { z } from 'zod';
@@ -132,3 +132,35 @@ export const createMultipleDamagedProducts = async (data: T.CreateMultipleDamage
     return newRecords;
 }
 
+export const softDeleteDamagedProduct = async (id: number): Promise<void> => {
+    // Fetch the record first to know which product page to revalidate
+    const recordToDelete = await getDamagedProductById(id);
+    const formattedEndpoint = ensureTrailingSlash(DAMAGED_PRODUCT_ENDPOINT);
+    
+    // Use the soft-delete endpoint (you'll need to create this on the backend)
+    // If you don't have a specific endpoint, you can PATCH with is_active=false
+    await apiFetch(`${formattedEndpoint}${id}/soft_delete/`, { 
+        method: 'POST' 
+    });
+    
+    revalidatePath(DAMAGED_PRODUCT_PATH);
+    revalidatePath(`${DAMAGED_PRODUCT_PATH}/${id}`);
+    if (recordToDelete.product) {
+        revalidatePath(`/inventory/products/${recordToDelete.product}`);
+    }
+}
+
+export const restoreDamagedProduct = async (id: number): Promise<void> => {
+    const recordToRestore = await getDamagedProductById(id);
+    const formattedEndpoint = ensureTrailingSlash(DAMAGED_PRODUCT_ENDPOINT);
+    
+    await apiFetch(`${formattedEndpoint}${id}/restore/`, { 
+        method: 'POST' 
+    });
+    
+    revalidatePath(DAMAGED_PRODUCT_PATH);
+    revalidatePath(`${DAMAGED_PRODUCT_PATH}/${id}`);
+    if (recordToRestore.product) {
+        revalidatePath(`/inventory/products/${recordToRestore.product}`);
+    }
+}

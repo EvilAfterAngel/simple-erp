@@ -1,4 +1,4 @@
-// app/Inventory/returnorexchange/components/returns/ReturnStatusBadge.tsx
+// app\(protected)\Inventory\returnorexchange\components\returns\ReturnStatusBadge.tsx
 import { Badge } from "@/components/ui/badge";
 import { PurchaseReturnStatus } from "../../types/PRtype";
 import { HTMLAttributes } from "react";
@@ -9,11 +9,12 @@ interface ReturnStatusBadgeProps extends HTMLAttributes<HTMLDivElement> {
 
 const statusConfig: Record<
   PurchaseReturnStatus,
-  { variant: "default" | "secondary" | "destructive"; label: string }
+  { variant: "default" | "secondary" | "destructive" | "outline"; label: string }
 > = {
-  approved: { variant: "default", label: "Approved" },
-  pending_claim: { variant: "secondary", label: "Pending Claim" },
-  rejected: { variant: "destructive", label: "Rejected" },
+  [PurchaseReturnStatus.APPROVED]: { variant: "default", label: "Approved" },
+  [PurchaseReturnStatus.PENDING_CLAIM]: { variant: "secondary", label: "Pending Claim" },
+  [PurchaseReturnStatus.REJECTED]: { variant: "destructive", label: "Rejected" },
+  [PurchaseReturnStatus.PROCESSED]: { variant: "outline", label: "Refund Processed" }, // ADD THIS
 };
 
 export default function ReturnStatusBadge({

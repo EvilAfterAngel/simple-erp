@@ -1,3 +1,4 @@
+// app\(protected)\Inventory\purchasechallan\PurchaseChallanList.tsx
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";

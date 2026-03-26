@@ -1,3 +1,4 @@
+// app\(protected)\Inventory\StockTransfer\StockTransferClient.tsx
 'use client';
 import StockTransferList from './StockTransferlist';
 import StockTransferForm from './StockTransfer';

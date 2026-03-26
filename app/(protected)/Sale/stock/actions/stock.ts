@@ -1,8 +1,12 @@
+// app\(protected)\Sale\stock\actions\stock.ts
 'use server';
 
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import { Stock,PaginatedResponse } from '@/app/v2/stock/types/stock';
+import {
+  Stock,
+  PaginatedResponse,
+} from "@/app/(protected)/Sale/stock/types/stock";
 
 async function handleApiError(response: Response): Promise<never> {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;

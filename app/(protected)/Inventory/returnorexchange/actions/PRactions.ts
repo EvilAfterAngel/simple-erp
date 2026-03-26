@@ -1,4 +1,4 @@
-// app/Inventory/returnorexchange/actions/purchase-returns.ts
+// app\(protected)\Inventory\returnorexchange\actions\PRactions.ts
 'use server';
 
 import { z } from 'zod';
@@ -248,18 +248,23 @@ export async function processDirectRefund(id: number, data: DirectRefundPayload)
 
 
 export const getPurchaseExchanges = async (
-    page: number = 1,
-    pageSize: number = 10,
-    searchTerm: string = ''
+  page: number = 1,
+  pageSize: number = 10,
+  searchTerm: string = '',
+  branchId?: number 
 ): Promise<PaginatedResponse<PRT.PurchaseExchange>> => {
-    const params = new URLSearchParams();
-    params.append('page', String(page));
-    params.append('page_size', String(pageSize));
+  const params = new URLSearchParams();
+  params.append('page', String(page));
+  params.append('page_size', String(pageSize));
 
-    if (searchTerm) {
-        params.append('search', searchTerm);
-    }
-    return fetchPaginatedData<PRT.PurchaseExchange>(PURCHASE_EXCHANGES_API_PATH, params);
+  if (searchTerm) {
+    params.append('search', searchTerm);
+  }
+  if (branchId) {
+    params.append('branch', String(branchId));
+  }
+  
+  return fetchPaginatedData<PRT.PurchaseExchange>(PURCHASE_EXCHANGES_API_PATH, params);
 };
 
 export const getPurchaseExchange = async (id: number) =>
@@ -287,5 +292,6 @@ export const updatePurchaseExchange = async (id: number, data: PurchaseExchangeU
         id
     );
 
-export const deletePurchaseExchange = async (id: number) =>
-    deleteItem(PURCHASE_EXCHANGES_API_PATH, id, REVALIDATE_BASE_PATH);
+export const deletePurchaseExchange = async (id: number) => {
+  return deleteItem(PURCHASE_EXCHANGES_API_PATH, id, REVALIDATE_BASE_PATH);
+}

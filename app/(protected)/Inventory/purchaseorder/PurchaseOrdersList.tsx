@@ -1,3 +1,4 @@
+// app/(protected)/Inventory/purchaseorder/PurchaseOrdersList.tsx
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
@@ -19,7 +20,7 @@ import { getPurchaseOrders, updatePurchaseOrder, cancelPurchaseOrder } from "./a
 import { getAllProducts } from "../product-catalogs/actions/products";
 import { getSuppliers } from "../supplier/actions/Supplieractions";
 import { getWarehouses } from "@/app/(protected)/Settings/warehouse/actions/Warehouseactions";
-import { PurchaseOrder, UpdatePurchaseOrderPayload } from "./types/POtype";
+import { PurchaseOrder, UpdatePurchaseOrderPayload, CancelOrderResponse } from "./types/POtype";
 import { Product } from "../product-catalogs/ProductTypes/ProductType";
 import { Supplier } from "../supplier/types/SupplierTypes";
 import { Warehouse } from "@/app/(protected)/Settings/warehouse/types/WarehouseTypes";
@@ -76,9 +77,15 @@ const PurchaseOrderList: React.FC = () => {
 
       setOrders(
         ordersData.map((order) => {
-          const totalValue = order.details?.reduce((sum, item) => sum + parseFloat(item.total_price || "0"), 0) || 0;
+          // Use total_order_value or total_value from API
+          const totalValue = parseFloat(order.total_order_value || order.total_value || "0");
           const paidAmount = parseFloat(order.paid_amount || "0");
-          return { ...order, totalValue, paidAmount, dueAmount: totalValue - paidAmount };
+          return { 
+            ...order, 
+            totalValue, 
+            paidAmount, 
+            dueAmount: totalValue - paidAmount 
+          };
         })
       );
       setTotalCount(ordersResponse.count);
@@ -130,11 +137,14 @@ const PurchaseOrderList: React.FC = () => {
   const handleCancelOrder = async (id: number) => {
     const toastId = toast.loading("Cancelling order...");
     try {
-      await cancelPurchaseOrder(id);
-      toast.success("Order cancelled successfully.", { id: toastId });
+      const response: CancelOrderResponse = await cancelPurchaseOrder(id);
+      toast.success(response.message || "Order cancelled successfully.", { id: toastId });
       refetchCurrentPage();
     } catch (error: any) {
-      toast.error("Failed to cancel order.", { id: toastId, description: error.message });
+      toast.error("Failed to cancel order.", { 
+        id: toastId, 
+        description: error?.message || "An unknown error occurred."
+      });
     }
   };
 
@@ -256,7 +266,11 @@ const PurchaseOrderList: React.FC = () => {
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={7} className="h-24 text-center"><Loader2 className="h-10 w-10 animate-spin mx-auto" /></TableCell></TableRow>
+                <TableRow>
+                  <TableCell colSpan={7} className="h-24 text-center">
+                    <Loader2 className="h-10 w-10 animate-spin mx-auto" />
+                  </TableCell>
+                </TableRow>
               ) : orders.length > 0 ? (
                 orders.map((order, index) => (
                   <TableRow key={order.id} className="border-b hover:bg-muted/50 transition-colors">
@@ -266,8 +280,12 @@ const PurchaseOrderList: React.FC = () => {
                         {order.order_number}
                       </Link>
                     </TableCell>
-                    <TableCell>{order.supplier.supplier_name}</TableCell>
-                    <TableCell><Badge variant={getStatusBadgeVariant(order.status)}>{order.status}</Badge></TableCell>
+                    <TableCell>{order.supplier?.supplier_name || 'N/A'}</TableCell>
+                    <TableCell>
+                      <Badge variant={getStatusBadgeVariant(order.status)}>
+                        {order.status?.toUpperCase() || 'UNKNOWN'}
+                      </Badge>
+                    </TableCell>
                     <TableCell className={order.dueAmount > 0 ? "text-red-500 font-medium" : "text-green-600"}>
                       {formatCurrency(order.dueAmount)}
                     </TableCell>
@@ -326,7 +344,7 @@ const PurchaseOrderList: React.FC = () => {
                               <AlertDialogHeader>
                                 <AlertDialogTitle>Are you sure you want to cancel?</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                  This will cancel purchase order <strong>{order.order_number}</strong>. This action cannot be undone.
+                                  This will cancel purchase order <strong>{order.order_number}</strong> and reverse all financial impacts. This action cannot be undone.
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>

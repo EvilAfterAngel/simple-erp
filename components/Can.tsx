@@ -1,16 +1,27 @@
+// components\Can.tsx
+
 'use client';
 
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, ActionType } from "@/context/AuthContext";
 import { ReactNode } from "react";
-import { ActionType } from "@/context/AuthContext";
 
 interface CanProps {
-  action: ActionType; // Now uses 'view', 'create', 'edit', 'delete', 'export'
+  /** 
+   * Accepts 'view', 'delete', etc. (from ACTION_GROUP_MAP) 
+   * OR a Django codename like 'add_invoice'
+   */
+  perform?: ActionType | string; 
   children: ReactNode;
   fallback?: ReactNode;
 }
 
-export const Can = ({ action, children, fallback = null }: CanProps) => {
-  const { can } = useAuth();
-  return can(action) ? <>{children}</> : <>{fallback}</>;
+export const Can = ({ perform, children, fallback = null }: CanProps) => {
+  const { can, loading } = useAuth();
+
+  if (loading) return null; // Or a small spinner
+
+  if (!perform) return <>{children}</>;
+
+  // Use the 'can' function from AuthContext
+  return can(perform) ? <>{children}</> : <>{fallback}</>;
 };

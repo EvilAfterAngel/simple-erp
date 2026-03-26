@@ -1,11 +1,20 @@
+// app\(protected)\Settings\organization\organizations\organizationsList.tsx
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
-import { getAllOrganizations, deleteOrganization, setActiveOrganization, getUserActiveOrganizationId } from "../actions/organization";
+import {
+  getAllOrganizations,
+  archiveOrganization,
+  setActiveOrganization,
+  getUserActiveOrganizationId,
+  getActiveOrganizationPreference,
+  restoreOrganization,
+  hardDeleteOrganization
+} from "../actions/organization";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Edit, Star, Search } from "lucide-react";
+import { Plus, Trash2, Edit, Star, Search, Archive, RotateCcw, AlertTriangle } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,33 +24,44 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal } from "lucide-react";
 import { useDebounce } from "use-debounce";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface Organization {
   id: number;
   name: string;
   address: string;
   phone: string;
+  is_active: boolean;
+  logo: string | null;
+}
+
+interface UserRole {
+  is_superuser?: boolean;
+  groups?: string[];
 }
 
 export default function OrganizationsList() {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [organizationToDelete, setOrganizationToDelete] = useState<number | null>(null);
+  const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
+  const [restoreDialogOpen, setRestoreDialogOpen] = useState(false);
+  const [hardDeleteDialogOpen, setHardDeleteDialogOpen] = useState(false);
+  const [selectedOrganization, setSelectedOrganization] = useState<Organization | null>(null);
   const [activeOrganizationId, setActiveOrganizationId] = useState<number | null>(null);
   const [isUpdatingActiveOrg, setIsUpdatingActiveOrg] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
+  const [userRole, setUserRole] = useState<UserRole>({});
   const router = useRouter();
 
   useEffect(() => {
@@ -49,20 +69,28 @@ export default function OrganizationsList() {
       setLoading(true);
       setError(null);
       try {
-        const [orgData, activeId] = await Promise.all([
+        const [orgData, activePreference] = await Promise.all([
           getAllOrganizations(),
-          getUserActiveOrganizationId()
+          getActiveOrganizationPreference()
         ]);
-        
-        // Filter organizations based on search term
-        const filteredOrgs = orgData.filter(org => 
-          org.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-          org.address.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-          org.phone.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
+
+        // Filter organizations based on search term (only show active ones)
+        const filteredOrgs = orgData.filter(org =>
+          org.is_active !== false && // Only show non-archived organizations
+          (org.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+            org.address.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+            org.phone.toLowerCase().includes(debouncedSearchTerm.toLowerCase()))
         );
-        
+
         setOrganizations(filteredOrgs);
-        setActiveOrganizationId(activeId);
+        setActiveOrganizationId(activePreference?.organization?.id || null);
+
+        // Get user role from localStorage or context (you might have this from auth)
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+        setUserRole({
+          is_superuser: user.is_superuser,
+          groups: user.groups || []
+        });
       } catch (err: any) {
         const errorMessage = err.message || "Failed to fetch organizations";
         setError(errorMessage);
@@ -75,20 +103,61 @@ export default function OrganizationsList() {
     fetchData();
   }, [debouncedSearchTerm]);
 
-  const handleDelete = async () => {
-    if (!organizationToDelete) return;
+  const handleArchive = async () => {
+    if (!selectedOrganization) return;
 
     try {
-      await deleteOrganization(organizationToDelete);
-      setOrganizations(organizations.filter(org => org.id !== organizationToDelete));
-      if (organizationToDelete === activeOrganizationId) {
+      await archiveOrganization(selectedOrganization.id);
+      setOrganizations(organizations.filter(org => org.id !== selectedOrganization.id));
+      if (selectedOrganization.id === activeOrganizationId) {
         setActiveOrganizationId(null);
       }
-      setDeleteDialogOpen(false);
-      toast.success("Organization deleted successfully.");
+      setArchiveDialogOpen(false);
+      setSelectedOrganization(null);
+      toast.success(`Organization "${selectedOrganization.name}" archived successfully.`);
+    } catch (err: any) {
+      const errorMessage = err.message || "Failed to archive organization";
+      toast.error(errorMessage);
+    }
+  };
+
+  const handleRestore = async () => {
+    if (!selectedOrganization) return;
+
+    try {
+      await restoreOrganization(selectedOrganization.id);
+      // Refresh the list to show restored organization
+      const updatedOrgs = await getAllOrganizations();
+      const filteredOrgs = updatedOrgs.filter(org =>
+        org.is_active !== false &&
+        (org.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+          org.address.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+          org.phone.toLowerCase().includes(debouncedSearchTerm.toLowerCase()))
+      );
+      setOrganizations(filteredOrgs);
+      setRestoreDialogOpen(false);
+      setSelectedOrganization(null);
+      toast.success(`Organization "${selectedOrganization.name}" restored successfully.`);
+    } catch (err: any) {
+      const errorMessage = err.message || "Failed to restore organization";
+      toast.error(errorMessage);
+    }
+  };
+
+  const handleHardDelete = async () => {
+    if (!selectedOrganization) return;
+
+    try {
+      await hardDeleteOrganization(selectedOrganization.id);
+      setOrganizations(organizations.filter(org => org.id !== selectedOrganization.id));
+      if (selectedOrganization.id === activeOrganizationId) {
+        setActiveOrganizationId(null);
+      }
+      setHardDeleteDialogOpen(false);
+      setSelectedOrganization(null);
+      toast.success(`Organization "${selectedOrganization.name}" permanently deleted.`);
     } catch (err: any) {
       const errorMessage = err.message || "Failed to delete organization";
-      setError(errorMessage);
       toast.error(errorMessage);
     }
   };
@@ -98,16 +167,28 @@ export default function OrganizationsList() {
 
     setIsUpdatingActiveOrg(true);
     try {
-      await setActiveOrganization(orgId, true);
+      await setActiveOrganization(orgId);
       setActiveOrganizationId(orgId);
       toast.success("Organization set as active.");
     } catch (err: any) {
       const errorMessage = err.message || "Failed to set active organization";
-      setError(errorMessage);
       toast.error(errorMessage);
     } finally {
       setIsUpdatingActiveOrg(false);
     }
+  };
+
+  const canArchive = () => {
+    // Regular users can archive, only superusers can restore/hard delete
+    return true;
+  };
+
+  const canRestore = () => {
+    return userRole.is_superuser === true;
+  };
+
+  const canHardDelete = () => {
+    return userRole.is_superuser === true;
   };
 
   if (loading) {
@@ -152,7 +233,7 @@ export default function OrganizationsList() {
             </Button>
           </div>
         </CardHeader>
-        
+
         {/* Search Bar */}
         <div className="px-6 pb-4">
           <div className="relative">
@@ -168,7 +249,7 @@ export default function OrganizationsList() {
             />
           </div>
         </div>
-        
+
         <CardContent className="p-0">
           <div className="rounded-md border-t">
             {organizations.length === 0 ? (
@@ -181,7 +262,16 @@ export default function OrganizationsList() {
                   <Card key={org.id} className="hover:shadow-lg transition-shadow flex flex-col bg-card text-card-foreground">
                     <CardHeader className="pb-3">
                       <div className="flex justify-between items-start">
-                        <CardTitle className="text-lg">{org.name}</CardTitle>
+                        <div className="flex-1">
+                          <CardTitle className="text-lg flex items-center gap-2">
+                            {org.name}
+                            {org.id === activeOrganizationId && (
+                              <Badge variant="secondary" className="text-xs">
+                                Active
+                              </Badge>
+                            )}
+                          </CardTitle>
+                        </div>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" className="h-8 w-8 p-0">
@@ -193,17 +283,50 @@ export default function OrganizationsList() {
                               <Edit className="mr-2 h-4 w-4" />
                               <span>Edit</span>
                             </DropdownMenuItem>
-                            <DropdownMenuItem 
-                              className="text-red-600 focus:text-red-600" 
-                              onSelect={(e) => {
-                                e.preventDefault();
-                                setOrganizationToDelete(org.id);
-                                setDeleteDialogOpen(true);
-                              }}
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              <span>Delete</span>
-                            </DropdownMenuItem>
+
+                            {canArchive() && (
+                              <DropdownMenuItem
+                                className="text-orange-600 focus:text-orange-600"
+                                onSelect={(e) => {
+                                  e.preventDefault();
+                                  setSelectedOrganization(org);
+                                  setArchiveDialogOpen(true);
+                                }}
+                              >
+                                <Archive className="mr-2 h-4 w-4" />
+                                <span>Archive</span>
+                              </DropdownMenuItem>
+                            )}
+
+                            {canRestore() && !org.is_active && (
+                              <DropdownMenuItem
+                                className="text-green-600 focus:text-green-600"
+                                onSelect={(e) => {
+                                  e.preventDefault();
+                                  setSelectedOrganization(org);
+                                  setRestoreDialogOpen(true);
+                                }}
+                              >
+                                <RotateCcw className="mr-2 h-4 w-4" />
+                                <span>Restore</span>
+                              </DropdownMenuItem>
+                            )}
+
+                            <DropdownMenuSeparator />
+
+                            {canHardDelete() && (
+                              <DropdownMenuItem
+                                className="text-red-600 focus:text-red-600"
+                                onSelect={(e) => {
+                                  e.preventDefault();
+                                  setSelectedOrganization(org);
+                                  setHardDeleteDialogOpen(true);
+                                }}
+                              >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                <span>Permanently Delete</span>
+                              </DropdownMenuItem>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
@@ -254,22 +377,30 @@ export default function OrganizationsList() {
                     </CardContent>
                     <CardFooter className="pt-3 border-t">
                       <div className="flex items-center justify-between w-full">
-                        <Label htmlFor={`active-org-${org.id}`} className="flex items-center cursor-pointer">
-                          {isUpdatingActiveOrg && activeOrganizationId === org.id ? (
-                            <div className="animate-spin mr-2">
-                              <svg className="w-5 h-5 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M12 2v4M12 18v4M4.93 4.93l2.828 2.828M16.47 16.47l2.828 2.828M18 12h4M6 12h4M16.47 4.93l-2.828 2.828M4.93 16.47l-2.828-2.828"></path>
-                              </svg>
-                            </div>
-                          ) : (
-                            <Star
-                              className={`w-5 h-5 mr-2 ${
-                                activeOrganizationId === org.id ? "fill-current text-yellow-500" : "text-muted-foreground"
-                              }`}
-                            />
-                          )}
-                          Set Active
-                        </Label>
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Label htmlFor={`active-org-${org.id}`} className="flex items-center cursor-pointer">
+                                {isUpdatingActiveOrg && activeOrganizationId === org.id ? (
+                                  <div className="animate-spin mr-2">
+                                    <svg className="w-5 h-5 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M12 2v4M12 18v4M4.93 4.93l2.828 2.828M16.47 16.47l2.828 2.828M18 12h4M6 12h4M16.47 4.93l-2.828 2.828M4.93 16.47l-2.828-2.828"></path>
+                                    </svg>
+                                  </div>
+                                ) : (
+                                  <Star
+                                    className={`w-5 h-5 mr-2 ${activeOrganizationId === org.id ? "fill-current text-yellow-500" : "text-muted-foreground"
+                                      }`}
+                                  />
+                                )}
+                                Set Active
+                              </Label>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p>Make this your active organization</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
                         <input
                           type="radio"
                           id={`active-org-${org.id}`}
@@ -290,17 +421,61 @@ export default function OrganizationsList() {
         </CardContent>
       </Card>
 
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+      {/* Archive Confirmation Dialog */}
+      <AlertDialog open={archiveDialogOpen} onOpenChange={setArchiveDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogTitle>Archive Organization?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the organization.
+              This will archive "{selectedOrganization?.name}". Archived organizations won't appear in lists and can be restored later by superusers.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
+            <AlertDialogAction onClick={handleArchive}>Archive</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Restore Confirmation Dialog */}
+      <AlertDialog open={restoreDialogOpen} onOpenChange={setRestoreDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restore Organization?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will restore "{selectedOrganization?.name}" and make it available again.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRestore}>Restore</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Hard Delete Confirmation Dialog */}
+      <AlertDialog open={hardDeleteDialogOpen} onOpenChange={setHardDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-red-600 flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5" />
+              Permanently Delete Organization?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete "{selectedOrganization?.name}" and all associated data.
+              <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded text-red-800 text-sm">
+                Warning: This is irreversible!
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleHardDelete}
+              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+            >
+              Permanently Delete
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

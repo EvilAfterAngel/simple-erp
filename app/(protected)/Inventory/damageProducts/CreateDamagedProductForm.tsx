@@ -1,3 +1,4 @@
+// app\(protected)\Inventory\damageProducts\CreateDamagedProductForm.tsx
 "use client";
 
 import React, { useState, useEffect } from 'react';

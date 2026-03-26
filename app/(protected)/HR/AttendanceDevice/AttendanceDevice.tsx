@@ -1,13 +1,13 @@
-// app/attendance/AttendanceDevice/AttendanceDevice.tsx
+// app\(protected)\HR\AttendanceDevice\AttendanceDevice.tsx
 'use client';
 
 import React, { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query'; 
 import { PlusCircle, ArrowLeft, Search, XCircle, ChevronRight, ChevronsRight, ChevronLeft, ChevronsLeft } from 'lucide-react';
-import { getKioskDevices } from './actions/AttendanceDeviceAvtions';
+import { getKioskDevices } from '@/app/(protected)/HR/actions/HRactions';
 import { KioskDeviceTable } from './KioskDeviceTable';
 import { KioskDeviceDialog } from './KioskDeviceDialog';
-import { KioskDevice } from './types/AttendanceDeviceTypes';
+import { KioskDevice } from '@/app/(protected)/HR/actions/HRschema';
 import { Button } from '@/components/ui/button';
 import { getAllBranches } from '../../Settings/branch/actions/Branchactions';
 import Link from 'next/link';

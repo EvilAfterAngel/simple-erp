@@ -1,3 +1,4 @@
+//app\(protected)\HR\AttendanceRecords\attendance-records.tsx
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
@@ -19,8 +20,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-import { getAttendanceRecords } from "./actions/attendance-records-actions";
-import { IAttendance, PaginatedResponse, AttendanceStatusChoices } from "./types/attendance-records-types";
+import { getAttendanceRecords } from '@/app/(protected)/HR/actions/HRactions';
+import { IAttendance, PaginatedResponse, AttendanceStatusChoices } from '@/app/(protected)/HR/actions/HRschema';
 
 const ITEMS_PER_PAGE = 20;
 

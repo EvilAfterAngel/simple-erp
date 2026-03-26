@@ -1,3 +1,4 @@
+// app\(protected)\HR\actions\dashboardActions.ts
 'use server';
 
 import { API_BASE_URL } from '@/config/defaults';
@@ -51,10 +52,8 @@ export async function apiFetch(urlOrEndpoint: string, options: RequestInit = {})
     return response;
 }
 
-// CORRECTED: Use the actual endpoints from your Django URLs
 const DASHBOARD_STATS_ENDPOINT = 'attendance/dashboard/stats/';
 const DASHBOARD_RECENT_ATTENDANCE_ENDPOINT = 'attendance/dashboard/recent-attendance/';
-// NOTE: monthly-summary endpoint doesn't exist in your Django URLs!
 
 export async function getDashboardSummary(startDate?: string, endDate?: string): Promise<HRDashboardStats> {
   try {
@@ -102,7 +101,6 @@ export async function getRecentAttendance(startDate?: string, endDate?: string):
 
 export async function getMonthlySummary(startDate?: string, endDate?: string): Promise<MonthlyHoursData[]> {
   try {
-    // This endpoint now exists in Django views.py
     let endpoint = 'attendance/dashboard/monthly-summary/'; 
     
     const params = new URLSearchParams();
@@ -121,7 +119,6 @@ export async function getMonthlySummary(startDate?: string, endDate?: string): P
 
   } catch (error) {
     console.error('Failed to fetch monthly summary:', error);
-    // Throwing the error is correct now, as we expect JSON.
     throw error; 
   }
 }

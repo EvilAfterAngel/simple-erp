@@ -1,9 +1,9 @@
-// File: app/Inventory/returnorexchange/exchanges/create/page.tsx
+// app/(protected)/Inventory/returnorexchange/exchanges/create/page.tsx
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, ArrowLeft, PlusCircle } from "lucide-react";
+import { Loader2, ArrowLeft, PlusCircle, InfoIcon } from "lucide-react";
 
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,11 +11,12 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/utils/utils";
-import { PurchaseExchange, PurchaseReturn, PurchaseReturnStatus } from "../../types/PRtype"; // Import Status Enum
+import { PurchaseExchange, PurchaseReturn, PurchaseReturnStatus } from "../../types/PRtype";
 import { PurchaseOrderDetail } from "@/app/(protected)/Inventory/purchaseorder/types/POtype";
 import { getPurchaseReturns, createPurchaseExchange } from "../../actions/PRactions";
 import { getPurchaseOrderDetails } from "@/app/(protected)/Inventory/purchaseorder/actions/POactions";
 import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function CreatePurchaseExchangePage() {
   const router = useRouter();
@@ -34,8 +35,8 @@ export default function CreatePurchaseExchangePage() {
     const fetchInitialData = async () => {
       setIsLoading(true);
       try {
-        const returnsResponse = await getPurchaseReturns();
-        const returnsData = (returnsResponse as any).results || returnsResponse;
+        const returnsResponse = await getPurchaseReturns(1, 100);
+        const returnsData = returnsResponse.results || returnsResponse;
         
         const poItemsData = await getPurchaseOrderDetails();
         
@@ -51,11 +52,9 @@ export default function CreatePurchaseExchangePage() {
     fetchInitialData();
   }, []);
   
-  // --- FIX 3: Filter returns to only show those that are processed ---
   const eligibleReturns = useMemo(() => {
-    return allReturns.filter(r => r.status === PurchaseReturnStatus.PROCESSED);
+    return allReturns.filter(r => r.status === PurchaseReturnStatus.APPROVED);
   }, [allReturns]);
-
 
   const selectedReturn = useMemo(() => {
     return allReturns.find(r => r.id.toString() === selectedReturnId);
@@ -77,21 +76,36 @@ export default function CreatePurchaseExchangePage() {
 
   const priceDifference = useMemo(() => newValue - returnedValue, [newValue, returnedValue]);
 
+  // Helper function to get product name safely
+  const getProductName = (item: PurchaseOrderDetail): string => {
+    return (item as any).product?.product_name || 
+           (item as any).product_name || 
+           `Product #${(item as any).product}` || 
+           'Unknown Product';
+  };
+
+  // Helper function to get order number safely
+  const getOrderNumber = (item: PurchaseOrderDetail): string => {
+    return (item as any).purchase_order?.order_number || 
+           (item as any).order_number || 
+           'N/A';
+  };
+
   const handleCreateExchange = async () => {
     if (!selectedReturnId || !selectedPoItemId) {
-      toast.error("Please select both a processed return and a new item.");
+      toast.error("Please select both an approved return and a new item.");
       return;
     }
 
     setIsCreating(true);
     try {
-      // --- FIX 2: Simplified payload for the backend ---
       const newExchangePayload = {
         returned_item_return: Number(selectedReturnId),
         new_purchased_item: Number(selectedPoItemId),
       };
       
-      const created = await createPurchaseExchange(newExchangePayload as PurchaseExchange);
+      const created = await createPurchaseExchange(newExchangePayload);
+      
       toast.success(`Exchange #${created.id} created successfully!`);
       router.push(`/Inventory/returnorexchange/exchanges/${created.id}`);
 
@@ -102,61 +116,114 @@ export default function CreatePurchaseExchangePage() {
     }
   };
 
-  if (isLoading) return <div className="flex justify-center items-center h-screen"><Loader2 className="h-10 w-10 animate-spin" /></div>;
-  if (error) return <div className="text-center text-destructive">{error}</div>;
+  if (isLoading) return (
+    <div className="flex justify-center items-center h-screen">
+      <Loader2 className="h-10 w-10 animate-spin text-primary" />
+    </div>
+  );
+  
+  if (error) return (
+    <div className="text-center text-destructive p-8">
+      <p>{error}</p>
+      <Button onClick={() => router.back()} className="mt-4">
+        Go Back
+      </Button>
+    </div>
+  );
 
   return (
     <div className="w-full max-w-4xl mx-auto mt-8 p-4">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-3xl font-bold">Create New Purchase Exchange</h1>
-          <p className="text-muted-foreground">Select a processed return and a new item to exchange.</p>
+          <p className="text-muted-foreground">
+            Select an approved return and a new item to exchange.
+          </p>
         </div>
-        <Button onClick={() => router.push('/Inventory/returnorexchange')} variant="outline">
+        <Button onClick={() => router.push('/Inventory/returnorexchange/exchanges')} variant="outline">
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to List
+          Back to Exchanges
         </Button>
       </div>
+      
+      <Alert className="mb-6 bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800">
+        <InfoIcon className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+        <AlertDescription className="text-blue-700 dark:text-blue-300">
+          Exchanges can only be created from <strong>Approved</strong> returns. 
+          Once an exchange is created, you can process the financial settlement.
+        </AlertDescription>
+      </Alert>
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
             <CardHeader>
                 <CardTitle>Item Returned</CardTitle>
-                <CardDescription>Select a processed return to exchange.</CardDescription>
+                <CardDescription>
+                  Select an approved return to exchange.
+                </CardDescription>
             </CardHeader>
             <CardContent>
-                <Label htmlFor="return-select">Processed Returns</Label>
+                <Label htmlFor="return-select" className="mb-2 block">
+                  Approved Returns
+                </Label>
                 <Select onValueChange={setSelectedReturnId} value={selectedReturnId}>
                     <SelectTrigger id="return-select">
-                        <SelectValue placeholder="Select a processed return..." />
+                        <SelectValue placeholder="Select an approved return..." />
                     </SelectTrigger>
                     <SelectContent>
-                        {eligibleReturns.length > 0 ? eligibleReturns.map(r => (
+                        {eligibleReturns.length > 0 ? (
+                          eligibleReturns.map(r => (
                             <SelectItem key={r.id} value={r.id.toString()}>
-                                Return #{r.id} - {r.details.map(d => d.product_name).join(', ')} ({formatCurrency(r.details.reduce((sum, item) => sum + parseFloat(item.total_value), 0))})
+                                Return #{r.id} - {r.details.map(d => d.product_name).join(', ')} 
+                                ({formatCurrency(r.details.reduce((sum, item) => sum + parseFloat(item.total_value), 0))})
                             </SelectItem>
-                        )) : <div className="p-4 text-sm text-muted-foreground">No processed returns available for exchange.</div>}
+                          ))
+                        ) : (
+                          <div className="p-4 text-sm text-muted-foreground text-center">
+                            No approved returns available for exchange.
+                          </div>
+                        )}
                     </SelectContent>
                 </Select>
+                {eligibleReturns.length === 0 && (
+                  <p className="text-sm text-amber-600 dark:text-amber-400 mt-2">
+                    You need to approve a return claim first before creating an exchange.
+                  </p>
+                )}
             </CardContent>
         </Card>
+        
         <Card>
             <CardHeader>
                 <CardTitle>New Item to Purchase</CardTitle>
                 <CardDescription>Select a new PO item to receive.</CardDescription>
             </CardHeader>
             <CardContent>
-                <Label htmlFor="po-item-select">Purchase Order Items</Label>
+                <Label htmlFor="po-item-select" className="mb-2 block">
+                  Purchase Order Items
+                </Label>
                 <Select onValueChange={setSelectedPoItemId} value={selectedPoItemId}>
                     <SelectTrigger id="po-item-select">
                         <SelectValue placeholder="Select a new item..." />
                     </SelectTrigger>
                     <SelectContent>
-                        {poItems.map(item => (
-                            <SelectItem key={item.id} value={item.id.toString()}>
-                               {item.quantity}x {item.product_name} ({formatCurrency(parseFloat(item.total_price))})
-                            </SelectItem>
-                        ))}
+                        {poItems.length > 0 ? (
+                          poItems.map(item => {
+                            const productName = getProductName(item);
+                            const orderNumber = getOrderNumber(item);
+                            return (
+                              <SelectItem key={item.id} value={item.id.toString()}>
+                                {item.quantity}x {productName} 
+                                {orderNumber !== 'N/A' && ` (PO: ${orderNumber})`}
+                                {' '}({formatCurrency(parseFloat(item.total_price))})
+                              </SelectItem>
+                            );
+                          })
+                        ) : (
+                          <div className="p-4 text-sm text-muted-foreground text-center">
+                            No purchase order items available.
+                          </div>
+                        )}
                     </SelectContent>
                 </Select>
             </CardContent>
@@ -169,32 +236,78 @@ export default function CreatePurchaseExchangePage() {
                   <CardTitle>Exchange Summary</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                  <div className="flex justify-between">
-                      <span>Value of Returned Item (Refund):</span>
+                  <div className="flex justify-between items-center py-2 border-b">
+                      <span className="text-muted-foreground">Value of Returned Item:</span>
                       <span className="font-semibold text-destructive">-{formatCurrency(returnedValue)}</span>
                   </div>
-                  <div className="flex justify-between">
-                      <span>Value of New Item (Payment):</span>
+                  <div className="flex justify-between items-center py-2 border-b">
+                      <span className="text-muted-foreground">Value of New Item:</span>
                       <span className="font-semibold text-primary">+{formatCurrency(newValue)}</span>
                   </div>
-                  <div className="flex justify-between text-lg font-bold border-t pt-4">
+                  <div className="flex justify-between items-center py-2 text-lg font-bold">
                       <span>Net Financial Impact:</span>
-                      <span>{formatCurrency(priceDifference)}</span>
+                      <span className={priceDifference > 0 ? 'text-destructive' : priceDifference < 0 ? 'text-primary' : ''}>
+                        {priceDifference > 0 ? '+' : ''}{formatCurrency(priceDifference)}
+                      </span>
                   </div>
-                  {/* --- FIX 1: Updated Financial Summary Text --- */}
-                  {priceDifference > 0 && <p className="text-sm text-muted-foreground">An additional payment of {formatCurrency(priceDifference)} will be required for the new item.</p>}
-                  {priceDifference < 0 && <p className="text-sm text-muted-foreground">After the exchange, a net refund of {formatCurrency(Math.abs(priceDifference))} will be received from the supplier.</p>}
-                  {priceDifference === 0 && <p className="text-sm text-muted-foreground">This is an even exchange; the new item's cost matches the refund amount.</p>}
+                  
+                  <div className="mt-4 p-4 bg-muted/30 rounded-lg">
+                    {priceDifference > 0 && (
+                      <p className="text-sm">
+                        ⚠️ <span className="font-medium">Additional payment required:</span> The new item costs{' '}
+                        <span className="text-destructive font-bold">{formatCurrency(priceDifference)}</span> more than the returned item.
+                        This amount will need to be paid to the supplier.
+                      </p>
+                    )}
+                    {priceDifference < 0 && (
+                      <p className="text-sm">
+                        💰 <span className="font-medium">Net refund due:</span> The new item costs{' '}
+                        <span className="text-primary font-bold">{formatCurrency(Math.abs(priceDifference))}</span> less than the returned item.
+                        You'll receive this amount back from the supplier.
+                      </p>
+                    )}
+                    {priceDifference === 0 && (
+                      <p className="text-sm">
+                        ✅ <span className="font-medium">Even exchange:</span> The new item's cost matches the refund amount exactly.
+                        No additional payment or refund is needed.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Show selected items details */}
+                  {selectedReturn && (
+                    <div className="text-sm text-muted-foreground border-t pt-4">
+                      <p className="font-medium mb-1">Selected Return:</p>
+                      <p>Return #{selectedReturn.id} - {selectedReturn.order_number}</p>
+                    </div>
+                  )}
+                  
+                  {selectedPoItem && (
+                    <div className="text-sm text-muted-foreground">
+                      <p className="font-medium mb-1">Selected New Item:</p>
+                      <p>PO Detail #{selectedPoItem.id} - {getProductName(selectedPoItem)}</p>
+                    </div>
+                  )}
               </CardContent>
           </Card>
       )}
 
-      <div className="mt-6 flex justify-end">
+      <div className="mt-6 flex justify-end gap-4">
+          <Button 
+            variant="outline"
+            onClick={() => router.push('/Inventory/returnorexchange/exchanges')}
+          >
+            Cancel
+          </Button>
           <Button 
             onClick={handleCreateExchange} 
-            disabled={isCreating || !selectedReturnId || !selectedPoItemId}
+            disabled={isCreating || !selectedReturnId || !selectedPoItemId || eligibleReturns.length === 0}
           >
-            {isCreating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+            {isCreating ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <PlusCircle className="mr-2 h-4 w-4" />
+            )}
             Create Exchange
           </Button>
       </div>

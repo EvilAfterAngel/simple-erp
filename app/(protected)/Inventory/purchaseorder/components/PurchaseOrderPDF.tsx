@@ -1,9 +1,9 @@
-// app/(protected)/Inventory/purchaseorder/components/PurchaseOrderPDF.tsx
+// app\(protected)\Inventory\purchaseorder\components\PurchaseOrderPDF.tsx
 "use client";
 
 import { Document, Page, Text, View, StyleSheet, Svg, Path, Circle } from '@react-pdf/renderer';
 import { formatCurrency, formatDateTime } from '@/lib/utils/utils';
-import type { HydratedPurchaseOrder } from '../types/purchaseOrderType';
+import type { HydratedPurchaseOrder } from '../types/POtype';
 import type { LogoData as TLogoData } from '@/app/(protected)/PrintData/types';
 import { CompanyLogo } from '@/app/(protected)/PrintData/componentsforprint/CompanyLogo';
 import { numberToWords } from '@/lib/utils/formatters';

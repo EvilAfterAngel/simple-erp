@@ -60,13 +60,13 @@ function enhanceChartData(originalData: MonthlySalesData[]): { date: string; tot
       nextDate.setMonth(nextDate.getMonth() + i);
       enhancedData.push({ month: nextDate.toISOString().split('T')[0], total_sales: 0 });
     }
-    
+
     return enhancedData.map(item => ({
       date: item.month,
       total_sales: Number(item.total_sales) || 0
     }));
   }
-  
+
   return originalData.map(item => ({
     date: item.month,
     total_sales: Number(item.total_sales) || 0
@@ -114,7 +114,7 @@ export const metadata: Metadata = {
   description: 'Comprehensive sales dashboard with revenue analytics, monthly performance tracking, quotation funnel analysis, and business insights',
   keywords: [
     'sales dashboard',
-    'revenue analytics', 
+    'revenue analytics',
     'performance metrics',
     'quotation tracking',
     'monthly sales',
@@ -168,13 +168,14 @@ export default async function Page() {
   const userGroups = currentUser?.groups?.map(group => group.name) ?? [];
   const userDepartmentName = currentUser?.department?.department_name;
   const isSuperuser = currentUser?.is_superuser ?? false;
+  const userBranch = currentUser?.branch?.name; // ✅ MOVED HERE - Now in correct scope
 
   // Updated permission flags based on backend
   const isAdmin = isSuperuser || userGroups.includes('Admin');
   // Manager includes Admin as well for dashboard view purposes, meaning Manager sees the comprehensive view
-  const isManager = isAdmin || userGroups.includes('Manager'); 
+  const isManager = isAdmin || userGroups.includes('Manager');
   // This replaces the old 'isSaleSupport' check. Now it looks for the core 'Sale' department.
-  const isSaleDepartmentUser = userDepartmentName === "Sale"; 
+  const isSaleDepartmentUser = userDepartmentName === "Sale";
 
   // Decide if the user should see the restricted "Sale Department" view.
   // This applies if they are in the "Sale" department AND are NOT an Admin or Manager (group role).
@@ -226,25 +227,37 @@ export default async function Page() {
       <AppSidebar />
       <SidebarInset>
         <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-          <div className="flex items-center gap-2 px-4">
+          <div className="flex items-center gap-2 px-4 w-full">
             <SidebarTrigger className="-ml-1" />
             <Separator
               orientation="vertical"
               className="mr-2 data-[orientation=vertical]:h-4"
             />
-            <Breadcrumb>
-              <BreadcrumbList>
-                <BreadcrumbItem className="hidden md:block">
-                  <BreadcrumbLink href="#">
-                    Dashboard
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator className="hidden md:block" />
-                <BreadcrumbItem>
-                  <BreadcrumbPage>Sales Overview</BreadcrumbPage>
-                </BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
+            <div className="flex items-center justify-between w-full">
+              <Breadcrumb>
+                <BreadcrumbList>
+                  <BreadcrumbItem className="hidden md:block">
+                    <BreadcrumbLink href="#">
+                      Dashboard
+                    </BreadcrumbLink>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator className="hidden md:block" />
+                  <BreadcrumbItem>
+                    <BreadcrumbPage>Sales Overview</BreadcrumbPage>
+                  </BreadcrumbItem>
+                </BreadcrumbList>
+              </Breadcrumb>
+
+              {/* ✅ FIXED: Branch display now properly positioned */}
+              {userBranch && (
+                <div className="flex items-center gap-2 ml-4">
+                  <span className="text-sm text-muted-foreground">Branch:</span>
+                  <span className="text-sm font-semibold bg-primary/10 px-3 py-1 rounded-full">
+                    {userBranch}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -274,7 +287,7 @@ export default async function Page() {
                 <div className="bg-muted/50 rounded-xl p-4">
                   <h3 className="font-semibold mb-2 text-muted-foreground">Total Revenue</h3>
                   <p className="text-2xl font-bold">Tk {summary.total_revenue.toFixed(2)}</p>
-                </div>            
+                </div>
                 <div className="bg-muted/50 rounded-xl p-4">
                   <h3 className="font-semibold mb-2 text-muted-foreground">Total Sales</h3>
                   <p className="text-2xl font-bold">{summary.total_sales_count}</p>
@@ -282,7 +295,7 @@ export default async function Page() {
                 <div className="bg-muted/50 rounded-xl p-4">
                   <h3 className="font-semibold mb-2 text-muted-foreground">Average Sale</h3>
                   <p className="text-2xl font-bold">Tk {summary.average_sale_value.toFixed(2)}</p>
-                </div>            
+                </div>
                 <div className="bg-muted/50 rounded-xl p-4">
                   <h3 className="font-semibold mb-2 text-muted-foreground">Best Month</h3>
                   {bestMonth ? (
@@ -337,7 +350,7 @@ export default async function Page() {
                 )}
               </div>
               {/* Full Quick Navigation for non-restricted users */}
-              <QuickNavigation isRestricted={false} /> 
+              <QuickNavigation isRestricted={false} />
             </>
           )}
         </div>

@@ -1,12 +1,6 @@
 
 // Purchsae payment types
-
-export interface MinimalUser {
-  id: number;
-  emp_id: string;
-  email: string;
-  full_name: string;
-}
+import { MinimalUser } from "@/app/(protected)/Settings/users/types/UserTypes";
 
 export interface SimpleSupplier {
   id: number;

@@ -1,3 +1,4 @@
+// app\(protected)\HR\Attendance-Summary\attendance-summary.tsx
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
@@ -8,8 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ChevronRight, User, Search, ChevronLeft, ChevronsLeft, ChevronsRight, ArrowLeft, XCircle } from "lucide-react";
 import { useDebouncedCallback } from 'use-debounce';
 import Link from "next/link";
-import { getEmployeeSummaries } from "./actions/employee-summariesActions";
-import { EmployeeSummary } from "./types/employee-summariesType";
+import { getEmployeeSummaries } from '@/app/(protected)/HR/actions/HRactions';
+import { EmployeeSummary } from '@/app/(protected)/HR/types/HRtypes';
 import { Branch } from "../../Settings/branch/types/branchtypes";
 import { getAllBranches } from "../../Settings/branch/actions/Branchactions";
 

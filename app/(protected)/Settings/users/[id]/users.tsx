@@ -1,4 +1,3 @@
-// app/Settings/users/[id]/UserDetailPage.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -10,27 +9,92 @@ import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft, Loader2, Pencil, Printer, RotateCcw, AlertCircle } from "lucide-react";
-import { getUserById, getUserQrCode } from "../actions/userActions";
-import { User } from "../types/UserTypes";
+import { getUserById, getUserQrCode } from "@/app/(protected)/Settings/users/actions/userActions";
+import { User, UserBranch, UserDepartment, Group } from "@/app/(protected)/Settings/users/types/UserTypes";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
+// ============= TYPE GUARDS =============
+
+/**
+ * Type guard to check if branch is an object with properties
+ */
+function isBranchObject(branch: User['branch']): branch is UserBranch {
+    return branch !== null && typeof branch === 'object' && 'name' in branch;
+}
+
+/**
+ * Type guard to check if department is an object with properties
+ */
+function isDepartmentObject(department: User['department']): department is UserDepartment {
+    return department !== null && typeof department === 'object' && 'department_name' in department;
+}
+
+/**
+ * Type guard to check if a group is an object with properties (not just a number)
+ */
+function isGroupObject(group: User['groups'][0]): group is Group {
+    return typeof group === 'object' && group !== null && 'name' in group && 'id' in group;
+}
+
+/**
+ * Helper function to safely get branch name
+ */
+function getBranchName(branch: User['branch']): string {
+    if (isBranchObject(branch)) {
+        return branch.name;
+    }
+    // If it's just an ID or null, return N/A or the ID
+    return branch ? `Branch ID: ${branch}` : 'N/A';
+}
+
+/**
+ * Helper function to safely get department name
+ */
+function getDepartmentName(department: User['department']): string {
+    if (isDepartmentObject(department)) {
+        return department.department_name;
+    }
+    // If it's just an ID or null, return N/A or the ID
+    return department ? `Department ID: ${department}` : 'N/A';
+}
+
+/**
+ * Helper function to safely get group display
+ */
+function getGroupDisplay(groups: User['groups']): Array<{ id: number | string; name: string }> {
+    return groups.map(group => {
+        if (isGroupObject(group)) {
+            return { id: group.id, name: group.name };
+        }
+        // If it's just a number ID
+        return { id: group, name: `Group ID: ${group}` };
+    });
+}
+
+// ============= MAIN COMPONENTS =============
+
 // --- Reusable User Details Content Component ---
-// This component encapsulates the actual user data display
-// This helps keep the main PrintPage component cleaner and reusable
 const UserDetailsContent = ({ user, qrCodeUrl }: { user: User; qrCodeUrl: string | null }) => {
+  // Get safely formatted groups
+  const displayGroups = getGroupDisplay(user.groups);
+  
   return (
     <CardContent>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
           <h3 className="text-lg font-semibold mb-2">Personal Information</h3>
           <p className="text-sm text-muted-foreground">
-            Branch: <span className="text-blue-500 font-semibold">{user.branch?.name || 'N/A'}</span>
+            Branch: <span className="text-blue-500 font-semibold">
+              {getBranchName(user.branch)}
+            </span>
           </p>
-          <p className="text-sm text-muted-foreground">Department: {user.department?.department_name || 'N/A'}</p>
+          <p className="text-sm text-muted-foreground">
+            Department: {getDepartmentName(user.department)}
+          </p>
           <p className="text-sm text-muted-foreground">Gender: {user.gender || 'N/A'}</p>
           <p className="text-sm text-muted-foreground">Date of Birth: {user.date_of_birth ? new Date(user.date_of_birth).toLocaleDateString() : 'N/A'}</p>
           <p className="text-sm text-muted-foreground">Phone: {user.phone_number || 'N/A'}</p>
@@ -64,7 +128,7 @@ const UserDetailsContent = ({ user, qrCodeUrl }: { user: User; qrCodeUrl: string
             <Image
               src={qrCodeUrl}
               alt={`QR Code for ${user.full_name}`}
-              width={100} // Increased size for better visibility
+              width={100}
               height={100}
               className="border rounded p-1 bg-white"
               onError={(e) => console.error('Failed to load QR code image:', e)}
@@ -72,12 +136,15 @@ const UserDetailsContent = ({ user, qrCodeUrl }: { user: User; qrCodeUrl: string
           </div>
         )}
 
-        {user.groups.length > 0 && (
+        {displayGroups.length > 0 && (
           <div>
             <h3 className="text-lg font-semibold mb-2">Roles</h3>
             <div className="flex flex-wrap gap-2">
-              {user.groups.map((group) => (
-                <span key={group.id} className="inline-flex items-center rounded-full border border-primary px-3 py-1 text-xs font-medium text-primary">
+              {displayGroups.map((group) => (
+                <span 
+                  key={group.id} 
+                  className="inline-flex items-center rounded-full border border-primary px-3 py-1 text-xs font-medium text-primary"
+                >
                   {group.name}
                 </span>
               ))}
@@ -88,7 +155,6 @@ const UserDetailsContent = ({ user, qrCodeUrl }: { user: User; qrCodeUrl: string
     </CardContent>
   );
 };
-
 
 export default function UserDetailPage() {
   const params = useParams<{ id: string }>();
@@ -117,13 +183,12 @@ export default function UserDetailPage() {
           setQrCodeUrl(qrCode);
         } catch (qrError) {
           console.error(`Error fetching QR code for user ${userId}:`, qrError);
-          // If QR code fails, don't block user data, just set qrCodeUrl to null
           setQrCodeUrl(null); 
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to fetch user details");
         console.error("Error fetching user details:", err);
-        setUser(null); // Ensure user is null on error
+        setUser(null);
       } finally {
         setIsLoading(false);
       }
@@ -140,35 +205,31 @@ export default function UserDetailPage() {
 
   const handleRefresh = () => {
     if (!userId) return;
-    setIsLoading(true);
-    setError(null);
-    setUser(null);
-    setQrCodeUrl(null);
-    useEffect(() => { /* This useEffect is technically not needed here as fetchData is called right after */ }, []); // Dummy to prevent linting
-    const fetchData = async () => { /* Duplicate of the useEffect logic for immediate refresh */
-        setIsLoading(true);
-        setError(null);
+    
+    const refreshData = async () => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const userData = await getUserById(userId);
+        setUser(userData);
         try {
-            const userData = await getUserById(userId);
-            setUser(userData);
-            try {
-                const qrCode = await getUserQrCode(userId);
-                setQrCodeUrl(qrCode);
-            } catch (qrError) {
-                console.error(`Error fetching QR code for user ${userId}:`, qrError);
-                setQrCodeUrl(null);
-            }
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Failed to fetch user details");
-            console.error("Error fetching user details:", err);
-            setUser(null);
-        } finally {
-            setIsLoading(false);
+          const qrCode = await getUserQrCode(userId);
+          setQrCodeUrl(qrCode);
+        } catch (qrError) {
+          console.error(`Error fetching QR code for user ${userId}:`, qrError);
+          setQrCodeUrl(null);
         }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to fetch user details");
+        console.error("Error fetching user details:", err);
+        setUser(null);
+      } finally {
+        setIsLoading(false);
+      }
     };
-    fetchData(); // Call it directly
+    
+    refreshData();
   };
-
 
   // --- Loading State ---
   if (isLoading) {
@@ -241,19 +302,15 @@ export default function UserDetailPage() {
               <Pencil className="mr-2 h-4 w-4" /> Edit User
             </Button>
           </Link>
-          <Button
-            onClick={handlePrintRedirect}
-          >
+          <Button onClick={handlePrintRedirect}>
             <Printer className="mr-2 h-4 w-4" /> Print ID
           </Button>
         </div>
       </div>
 
-      {/* Tabs for content organization (optional, but good for consistency with PrintPage) */}
       <Tabs defaultValue="details" className="w-full">
-        <TabsList className="grid w-full grid-cols-1 mb-6"> {/* Only one tab for now, can add more later */}
+        <TabsList className="grid w-full grid-cols-1 mb-6">
           <TabsTrigger value="details">User Details</TabsTrigger>
-          {/* <TabsTrigger value="history">User Activity</TabsTrigger> */} {/* Example of another tab */}
         </TabsList>
         
         <TabsContent value="details">
@@ -267,20 +324,9 @@ export default function UserDetailPage() {
                 Detailed information about the user and their employment.
               </CardDescription>
             </CardHeader>
-            {/* The actual user details content */}
             <UserDetailsContent user={user} qrCodeUrl={qrCodeUrl} />
           </Card>
         </TabsContent>
-
-        {/* Example of another tab content */}
-        {/* <TabsContent value="history">
-          <Card>
-            <CardHeader><CardTitle>User Activity History</CardTitle></CardHeader>
-            <CardContent>
-              <p>Future content for user activity logs...</p>
-            </CardContent>
-          </Card>
-        </TabsContent> */}
       </Tabs>
     </div>
   );

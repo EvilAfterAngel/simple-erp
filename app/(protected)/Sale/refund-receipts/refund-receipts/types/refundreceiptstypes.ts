@@ -1,6 +1,8 @@
 //app\(protected)\Sale\refund-receipts\refund-receipts\types\refundreceiptstypes.ts
-import { MinimalCustomer, MinimalBranch, MinimalUser, MinimalReturn } from "@/app/(protected)/Sale/invoice/types/invoiceType";
+import { MinimalCustomer, MinimalBranch } from "@/app/(protected)/Sale/invoice/types/invoiceType";
 import { Product } from "@/app/(protected)/Inventory/product-catalogs/ProductTypes/ProductType";
+import { MinimalUser } from "@/app/(protected)/Settings/users/types/UserTypes";
+import { MinimalReturn } from "../../../SOCL/types/types";
 
 // --- Refund Receipt Types ---
 export interface RefundReceipt {

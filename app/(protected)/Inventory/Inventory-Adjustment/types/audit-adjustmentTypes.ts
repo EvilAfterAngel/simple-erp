@@ -1,4 +1,4 @@
-// app/Inventory/Inventory-Audit/types/audit-adjustmentTypes.ts
+// app\(protected)\Inventory\Inventory-Adjustment\types\audit-adjustmentTypes.ts
 
 export interface PaginatedResponse<T> {
   count: number;
@@ -17,8 +17,12 @@ export interface InventoryAdjustment {
   quantity: number;
   adjustment_type: string;
   reason: string;
-  adjustment_date: string;
+  is_active: boolean;
+  created_at: string;  // Replaced adjustment_date with created_at
   created_by_email: string;
+  updated_by_email?: string;  // Optional, might not always be present
+  updated_at?: string;  // Optional, for tracking last update
+  deleted_at?: string | null;  // Optional, for soft delete tracking
 }
 
 export interface CreateInventoryAdjustmentPayload {
@@ -27,6 +31,7 @@ export interface CreateInventoryAdjustmentPayload {
   quantity: number;
   adjustment_type: string;
   reason: string;
+  // Note: is_active, created_at, created_by, etc. are set by the backend
 }
 
 export interface ProductForSelect {
@@ -45,4 +50,22 @@ export const ADJUSTMENT_TYPE_CHOICES = [
   { value: 'shrinkage', label: 'Shrinkage / Theft' },
   { value: 'found', label: 'Found Stock' },
   { value: 'other', label: 'Other' },
-];
+] as const;
+
+export type AdjustmentType = typeof ADJUSTMENT_TYPE_CHOICES[number]['value'];
+
+// Optional: If you want to add filtering options
+export interface InventoryAdjustmentFilters {
+  warehouse?: number;
+  product?: number;
+  adjustment_type?: AdjustmentType;
+  is_active?: boolean;
+  date_from?: string;
+  date_to?: string;
+}
+
+// Optional: For sorting
+export interface InventoryAdjustmentSort {
+  field: keyof InventoryAdjustment;
+  direction: 'asc' | 'desc';
+}

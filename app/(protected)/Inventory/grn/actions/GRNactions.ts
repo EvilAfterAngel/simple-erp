@@ -1,4 +1,4 @@
-// app/Inventory/grn/actions/GRNactions.ts
+// app\(protected)\Inventory\grn\actions\GRNactions.ts
 'use server';
 
 import { z } from 'zod';

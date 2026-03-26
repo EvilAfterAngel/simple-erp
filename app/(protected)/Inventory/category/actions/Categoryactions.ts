@@ -4,15 +4,18 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { API_BASE_URL } from '@/config/defaults';
 import { getValidAccessToken } from '@/lib/auth';
-import { Category,categoryApiSchema,paginatedCategorySchema,} from '../types/CategoryTypes';
-
+import { 
+    Category, 
+    categoryApiSchema, 
+    paginatedCategorySchema,
+    CategoryPayload,
+    categoryPayloadSchema,
+    bulkCategoryPayloadSchema,
+    CategoryListQueryParams 
+} from '../types/CategoryTypes';
 
 const ensureTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
 
-const categoryPayloadSchema = z.object({
-    category_name: z.string().min(1, "Category name is required")
-});
-const bulkCategoryPayloadSchema = z.array(categoryPayloadSchema);
 async function handleApiError(response: Response): Promise<never> {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
     let errorData;
@@ -80,23 +83,49 @@ async function fetchItemById<T>(endpoint: string, id: number, schema: z.ZodType<
     return schema.parse(jsonData);
 }
 
-async function createItem<Payload, Response>(endpoint: string, data: Payload, schema: z.ZodType<Payload>, responseSchema: z.ZodType<Response>): Promise<Response> {
+async function createItem<Payload, Response>(
+    endpoint: string, 
+    data: Payload, 
+    schema: z.ZodType<Payload>, 
+    responseSchema: z.ZodType<Response>
+): Promise<Response> {
     const validatedData = schema.parse(data);
-    const response = await apiFetch(ensureTrailingSlash(endpoint), { method: 'POST', body: JSON.stringify(validatedData) });
-    const jsonData = await response.json();
-    return responseSchema.parse(jsonData);
-}
-async function createBulkItems<Payload, Response>(endpoint: string, data: Payload[], schema: z.ZodType<Payload[]>, responseSchema: z.ZodType<Response[]>) : Promise<Response[]> {
-    const validatedData = schema.parse(data);
-    const response = await apiFetch(ensureTrailingSlash(endpoint), { method: 'POST', body: JSON.stringify(validatedData) });
+    const response = await apiFetch(ensureTrailingSlash(endpoint), { 
+        method: 'POST', 
+        body: JSON.stringify(validatedData) 
+    });
     const jsonData = await response.json();
     return responseSchema.parse(jsonData);
 }
 
-async function updateItem<Payload, Response>(endpoint: string, id: number, data: Payload, schema: z.ZodType<Payload>, responseSchema: z.ZodType<Response>): Promise<Response> {
+async function createBulkItems<Payload, Response>(
+    endpoint: string, 
+    data: Payload[], 
+    schema: z.ZodType<Payload[]>, 
+    responseSchema: z.ZodType<Response[]>
+): Promise<Response[]> {
+    const validatedData = schema.parse(data);
+    const response = await apiFetch(ensureTrailingSlash(endpoint), { 
+        method: 'POST', 
+        body: JSON.stringify(validatedData) 
+    });
+    const jsonData = await response.json();
+    return responseSchema.parse(jsonData);
+}
+
+async function updateItem<Payload, Response>(
+    endpoint: string, 
+    id: number, 
+    data: Payload, 
+    schema: z.ZodType<Payload>, 
+    responseSchema: z.ZodType<Response>
+): Promise<Response> {
     const validatedData = schema.parse(data);
     const formattedEndpoint = ensureTrailingSlash(endpoint);
-    const response = await apiFetch(`${formattedEndpoint}${id}/`, { method: 'PATCH', body: JSON.stringify(validatedData) });
+    const response = await apiFetch(`${formattedEndpoint}${id}/`, { 
+        method: 'PATCH', 
+        body: JSON.stringify(validatedData) 
+    });
     const jsonData = await response.json();
     return responseSchema.parse(jsonData);
 }
@@ -106,16 +135,18 @@ async function deleteItem(endpoint: string, id: number): Promise<void> {
     await apiFetch(`${formattedEndpoint}${id}/`, { method: 'DELETE' });
 }
 
+async function softDeleteItem(endpoint: string, id: number): Promise<void> {
+    const formattedEndpoint = ensureTrailingSlash(endpoint);
+    await apiFetch(`${formattedEndpoint}${id}/soft_delete/`, { method: 'POST' });
+}
+
+async function restoreItem(endpoint: string, id: number): Promise<void> {
+    const formattedEndpoint = ensureTrailingSlash(endpoint);
+    await apiFetch(`${formattedEndpoint}${id}/restore/`, { method: 'POST' });
+}
+
 const CATEGORY_ENDPOINT = 'inventory/categories/';
 const CATEGORY_REVALIDATION_PATHS = ['/inventory/categories', '/inventory/products'];
-
-export type CategoryPayload = z.infer<typeof categoryPayloadSchema>;
-export type CategoryListQueryParams = {
-    page?: number;
-    page_size?: number;
-    search?: string;
-    ordering?: 'category_name' | '-category_name';
-};
 
 export const getCategories = async (queryParams?: CategoryListQueryParams): Promise<{ results: Category[]; count: number }> => {
     const params = new URLSearchParams();
@@ -147,7 +178,6 @@ export const getAllCategories = async (initialParams?: URLSearchParams): Promise
     while (nextUrl) {
         try {
             const response = await apiFetch(nextUrl);
-
             const jsonData = await response.json();
             const data = paginatedCategorySchema.parse(jsonData);
 
@@ -166,8 +196,7 @@ export const getAllCategories = async (initialParams?: URLSearchParams): Promise
     return allResults;
 };
 
-
-export const getCategoryById = async (id: number) => {
+export const getCategoryById = async (id: number): Promise<Category> => {
     try {
         return await fetchItemById<Category>(CATEGORY_ENDPOINT, id, categoryApiSchema);
     } catch (error) {
@@ -176,13 +205,13 @@ export const getCategoryById = async (id: number) => {
     }
 };
 
-export const createCategory = async (data: CategoryPayload) => {
+export const createCategory = async (data: CategoryPayload): Promise<Category> => {
     const result = await createItem(CATEGORY_ENDPOINT, data, categoryPayloadSchema, categoryApiSchema);
     CATEGORY_REVALIDATION_PATHS.forEach(path => revalidatePath(path));
     return result;
 };
 
-export const createCategories = async (data: CategoryPayload[]) => {
+export const createCategories = async (data: CategoryPayload[]): Promise<Category[]> => {
     const results = await createBulkItems(
         CATEGORY_ENDPOINT, 
         data, 
@@ -193,14 +222,32 @@ export const createCategories = async (data: CategoryPayload[]) => {
     return results;
 };
 
-export const updateCategory = async (id: number, data: Partial<CategoryPayload>) => {
-    const result = await updateItem(CATEGORY_ENDPOINT, id, data, categoryPayloadSchema.partial(), categoryApiSchema);
+export const updateCategory = async (id: number, data: Partial<CategoryPayload>): Promise<Category> => {
+    const result = await updateItem(
+        CATEGORY_ENDPOINT, 
+        id, 
+        data, 
+        categoryPayloadSchema.partial(), 
+        categoryApiSchema
+    );
     CATEGORY_REVALIDATION_PATHS.forEach(path => revalidatePath(path));
     revalidatePath(`/inventory/categories/${id}`);
     return result;
 };
 
-export const deleteCategory = async (id: number) => {
+export const deleteCategory = async (id: number): Promise<void> => {
     await deleteItem(CATEGORY_ENDPOINT, id);
     CATEGORY_REVALIDATION_PATHS.forEach(path => revalidatePath(path));
+};
+
+export const softDeleteCategory = async (id: number): Promise<void> => {
+    await softDeleteItem(CATEGORY_ENDPOINT, id);
+    CATEGORY_REVALIDATION_PATHS.forEach(path => revalidatePath(path));
+    revalidatePath(`/inventory/categories/${id}`);
+};
+
+export const restoreCategory = async (id: number): Promise<void> => {
+    await restoreItem(CATEGORY_ENDPOINT, id);
+    CATEGORY_REVALIDATION_PATHS.forEach(path => revalidatePath(path));
+    revalidatePath(`/inventory/categories/${id}`);
 };

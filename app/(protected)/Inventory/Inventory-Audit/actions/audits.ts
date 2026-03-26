@@ -1,4 +1,4 @@
-// app/Inventory/audit/actions/InventoryAuditActions.ts
+// app\(protected)\Inventory\Inventory-Audit\actions\audits.ts
 'use server';
 
 import { z } from 'zod';

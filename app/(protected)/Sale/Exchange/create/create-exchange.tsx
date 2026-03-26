@@ -1,3 +1,4 @@
+// app/(protected)/Sale/Exchange/create/create-exchange.tsx
 'use client';
 
 import { useState, ChangeEvent } from 'react';
@@ -10,16 +11,49 @@ import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Loader2, Search, ArrowLeft, Send, XCircle, CheckCircle, Trash2, Edit, Replace, PlusCircle } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { Loader2, Search, ArrowLeft, Send, XCircle, CheckCircle, Trash2, Edit, Replace, PlusCircle, Package } from 'lucide-react';
 import { toast } from 'sonner';
-import { amendInvoice, createExchange, searchInvoicesForExchange, getInvoiceForExchange, searchProductsForExchange } from '../actions/actions';
-import { Invoice, InvoiceForExchange, InvoiceItem, Product, CreateExchangePayload, AmendPayload } from '../types/types';
+import {
+  amendInvoice,
+  createExchange,
+  searchInvoicesForExchange,
+  getInvoiceForExchange,
+  searchProductsForExchange
+} from '../actions/actions';
+import {
+  Invoice,
+  InvoiceForExchange,
+  InvoiceItem,
+  Product,
+  CreateExchangePayload,
+  AmendPayload,
+  ExchangeStatus,
+  SimpleProduct
+} from '../types/types';
 import { formatCurrency } from '@/lib/utils/utils';
-import { useAuth } from "@/context/AuthContext"; // <<< UPDATED IMPORT
+import { useAuth } from "@/context/AuthContext";
 
 interface EditableInvoiceItem extends Partial<InvoiceItem> {
   tempId: number;
 }
+
+// Status badge component for exchange status
+const getExchangeStatusBadge = (status: ExchangeStatus) => {
+  switch (status) {
+    case 'pending_approval':
+      return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">Pending Approval</Badge>;
+    case 'approved':
+      return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">Approved</Badge>;
+    case 'rejected':
+      return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">Rejected</Badge>;
+    case 'processed':
+      return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Processed</Badge>;
+    default:
+      return <Badge variant="outline">{status}</Badge>;
+  }
+};
 
 // --- MAIN PAGE COMPONENT ---
 export default function ModifyOrderPage() {
@@ -30,12 +64,10 @@ export default function ModifyOrderPage() {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isLoadingInvoice, setIsLoadingInvoice] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
-  // --- PERMISSIONS START: Using useAuth hook ---
+
+  // --- PERMISSIONS ---
   const { can, loading: authLoading } = useAuth();
-  // Assuming 'change' permission covers both amending and the managerial side of exchange/return processing
-  const canAmend = can('change'); 
-  // --- PERMISSIONS END ---
+  const canAmend = can('change');
 
   const handleSearch = async () => {
     if (!searchTerm.trim()) return;
@@ -79,7 +111,9 @@ export default function ModifyOrderPage() {
   return (
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" onClick={() => router.back()}><ArrowLeft className="h-4 w-4" /></Button>
+        <Button variant="outline" size="icon" onClick={() => router.back()}>
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Modify Order / Create Exchange</h1>
           <p className="text-muted-foreground">Search for an invoice to begin the process.</p>
@@ -91,6 +125,12 @@ export default function ModifyOrderPage() {
           <CardTitle>
             {!selectedInvoice ? 'Step 1: Find Invoice' : `Step 2: Modify Invoice #${selectedInvoice.invoice_number}`}
           </CardTitle>
+          {selectedInvoice && (
+            <CardDescription>
+              Customer: {selectedInvoice.customer.customer_name} |
+              Status: {getExchangeStatusBadge(selectedInvoice.status as ExchangeStatus)}
+            </CardDescription>
+          )}
         </CardHeader>
         <CardContent>
           {error && <Alert variant="destructive" className="mb-4"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -98,11 +138,11 @@ export default function ModifyOrderPage() {
           {!selectedInvoice ? (
             <div className="space-y-4">
               <div className="flex gap-2">
-                <Input 
-                  placeholder="Enter invoice number..." 
-                  value={searchTerm} 
-                  onChange={(e) => setSearchTerm(e.target.value)} 
-                  onKeyDown={(e) => e.key === 'Enter' && handleSearch()} 
+                <Input
+                  placeholder="Enter invoice number..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                 />
                 <Button onClick={handleSearch} disabled={isSearching}>
                   {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
@@ -115,7 +155,11 @@ export default function ModifyOrderPage() {
               ) : (
                 <div className="border rounded-lg divide-y">
                   {searchResults.map((invoice) => (
-                    <div key={invoice.id} className="p-4 hover:bg-muted cursor-pointer" onClick={() => handleSelectInvoice(invoice)}>
+                    <div
+                      key={invoice.id}
+                      className="p-4 hover:bg-muted cursor-pointer transition-colors"
+                      onClick={() => handleSelectInvoice(invoice)}
+                    >
                       <div className="flex justify-between items-start">
                         <div>
                           <p className="font-semibold">{invoice.invoice_number}</p>
@@ -135,7 +179,27 @@ export default function ModifyOrderPage() {
             <div className="text-center p-4"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></div>
           ) : (
             <>
-              <Button variant="outline" onClick={resetPage} className="mb-4">Back to Search</Button>
+              <Button variant="outline" onClick={resetPage} className="mb-4">
+                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Search
+              </Button>
+
+              {/* Show amendable flag status */}
+              {selectedInvoice.is_amendable ? (
+                <Alert className="mb-4 bg-blue-50 border-blue-200">
+                  <Edit className="h-4 w-4 text-blue-500" />
+                  <AlertDescription className="text-blue-700">
+                    This invoice can be amended directly. Changes will update the original invoice.
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <Alert className="mb-4 bg-amber-50 border-amber-200">
+                  <Replace className="h-4 w-4 text-amber-500" />
+                  <AlertDescription className="text-amber-700">
+                    This invoice has been dispatched. You must create an exchange for returned items.
+                  </AlertDescription>
+                </Alert>
+              )}
+
               {(selectedInvoice.is_amendable && canAmend) ? (
                 <AmendOrderComponent key={selectedInvoice.id} invoice={selectedInvoice} />
               ) : (
@@ -155,7 +219,7 @@ export default function ModifyOrderPage() {
 function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
   const router = useRouter();
   const [editableItems, setEditableItems] = useState<EditableInvoiceItem[]>(
-    invoice.items.map(item => ({...item, tempId: item.id }))
+    invoice.items.map(item => ({ ...item, tempId: item.id }))
   );
   const [deletedItemIds, setDeletedItemIds] = useState<number[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -166,10 +230,9 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
   const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
   const [isSearchingProducts, setIsSearchingProducts] = useState(false);
 
-  // --- PERMISSIONS START ---
+  // --- PERMISSIONS ---
   const { can } = useAuth();
-  const canEditItem = can('change'); // Check permission to edit/amend
-  // --- PERMISSIONS END ---
+  const canEditItem = can('change');
 
   const handleItemChange = (tempId: number, field: 'quantity' | 'discount', value: string | number) => {
     setEditableItems(currentItems =>
@@ -192,7 +255,7 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
       setAvailableProducts([]);
       return;
     }
-    
+
     setIsSearchingProducts(true);
     try {
       const products = await searchProductsForExchange(productSearchTerm);
@@ -205,16 +268,26 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
   };
 
   const handleAddNewItem = (product: Product) => {
-    const newTempId = Date.now(); 
+    const newTempId = Date.now();
+
+    // Convert Product to SimpleProduct
+    const simpleProduct: SimpleProduct = {
+      id: product.id,
+      product_name: product.product_name,
+      product_sku: product.product_sku || '', // Convert null to empty string
+      current_selling_price: product.current_selling_price ? parseFloat(product.current_selling_price) : 0
+    };
 
     const newItem: EditableInvoiceItem = {
       tempId: newTempId,
-      id: undefined, 
-      product: product,
+      id: undefined,
+      product: simpleProduct, // Now using SimpleProduct type
       quantity: 1,
       discount: "0.00",
-      unit_cost: product.current_selling_price?.toString() || "0.00",
+      unit_cost: product.current_selling_price || "0.00",
+      notes: "Added via amendment"
     };
+
     setEditableItems(currentItems => [...currentItems, newItem]);
     setIsProductModalOpen(false);
     setProductSearchTerm('');
@@ -223,13 +296,14 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
 
   const handleAmendSubmit = async () => {
     if (!canEditItem) {
-        toast.error("Permission Denied", { description: "You do not have permission to amend orders." });
-        return;
+      toast.error("Permission Denied", { description: "You do not have permission to amend orders." });
+      return;
     }
-    
+
     setIsSubmitting(true);
     setError(null);
 
+    // Validate items
     for (const item of editableItems) {
       if (!item.product) {
         setError("All items must have a product selected.");
@@ -254,9 +328,9 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
     };
 
     try {
-      await amendInvoice(invoice.id, payload);
+      const updatedInvoice = await amendInvoice(invoice.id, payload);
       toast.success("Invoice amended successfully!");
-      router.push(`/Sale/invoice/${invoice.id}`);
+      router.push(`/Sale/invoice/${updatedInvoice.id}`);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Failed to amend invoice.";
       setError(errorMessage);
@@ -266,72 +340,126 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
     }
   };
 
+  // Calculate totals
+  const subtotal = editableItems.reduce((sum, item) => {
+    const qty = Number(item.quantity) || 0;
+    const price = parseFloat(item.unit_cost || '0');
+    return sum + (qty * price);
+  }, 0);
+
+  const totalDiscount = editableItems.reduce((sum, item) => {
+    const discount = parseFloat(item.discount || '0');
+    return sum + discount;
+  }, 0);
+
+  const grandTotal = subtotal - totalDiscount;
+
   return (
     <>
       <div className="space-y-4">
-        <Alert>
-          <Edit className="h-4 w-4" />
-          <AlertDescription>
-            This order has not been dispatched. You can directly edit quantities, discounts, or remove/add items.
-          </AlertDescription>
-        </Alert>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Product</TableHead>
               <TableHead className="w-28">Quantity</TableHead>
+              <TableHead className="w-32">Unit Price</TableHead>
               <TableHead className="w-32">Discount</TableHead>
-              <TableHead className="w-20 text-right">Action</TableHead>
+              <TableHead className="w-32 text-right">Total</TableHead>
+              <TableHead className="w-20 text-center">Action</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {editableItems.map(item => (
-              <TableRow key={item.tempId}>
-                <TableCell>{item.product?.product_name}</TableCell>
-                <TableCell>
-                  <Input 
-                    type="number" 
-                    value={item.quantity} 
-                    onChange={(e) => handleItemChange(item.tempId, 'quantity', Number(e.target.value))} 
-                    min={1}
-                    disabled={!canEditItem} // Disable input if user lacks 'change' permission
-                  />
-                </TableCell>
-                <TableCell>
-                  <Input 
-                    type="text" 
-                    value={item.discount} 
-                    onChange={(e) => handleItemChange(item.tempId, 'discount', e.target.value)} 
-                    placeholder="0.00"
-                    disabled={!canEditItem} // Disable input if user lacks 'change' permission
-                  />
-                </TableCell>
-                <TableCell className="text-right">
-                  {canEditItem && (
-                    <Button variant="destructive" size="icon" onClick={() => handleDeleteItem(item.tempId)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
+            {editableItems.map(item => {
+              const qty = Number(item.quantity) || 0;
+              const price = parseFloat(item.unit_cost || '0');
+              const discount = parseFloat(item.discount || '0');
+              const total = (qty * price) - discount;
+
+              return (
+                <TableRow key={item.tempId}>
+                  <TableCell>
+                    <div className="font-medium">{item.product?.product_name}</div>
+                    <div className="text-xs text-muted-foreground">SKU: {item.product?.product_sku}</div>
+                  </TableCell>
+                  <TableCell>
+                    <Input
+                      type="number"
+                      value={item.quantity}
+                      onChange={(e) => handleItemChange(item.tempId, 'quantity', Number(e.target.value))}
+                      min={1}
+                      disabled={!canEditItem}
+                      className="w-20"
+                    />
+                  </TableCell>
+                  <TableCell>
+                    {formatCurrency(price)}
+                  </TableCell>
+                  <TableCell>
+                    <Input
+                      type="text"
+                      value={item.discount}
+                      onChange={(e) => handleItemChange(item.tempId, 'discount', e.target.value)}
+                      placeholder="0.00"
+                      disabled={!canEditItem}
+                      className="w-24"
+                    />
+                  </TableCell>
+                  <TableCell className="text-right font-medium">
+                    {formatCurrency(total)}
+                  </TableCell>
+                  <TableCell className="text-center">
+                    {canEditItem && (
+                      <Button variant="destructive" size="icon" onClick={() => handleDeleteItem(item.tempId)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
+
+        {/* Summary Section */}
+        <Card className="bg-muted/50">
+          <CardContent className="pt-6">
+            <div className="flex justify-end">
+              <div className="w-full max-w-sm space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Subtotal:</span>
+                  <span className="font-medium">{formatCurrency(subtotal)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Total Discount:</span>
+                  <span className="font-medium text-red-600">-{formatCurrency(totalDiscount)}</span>
+                </div>
+                <Separator />
+                <div className="flex justify-between font-bold">
+                  <span>Grand Total:</span>
+                  <span>{formatCurrency(grandTotal)}</span>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         <div className="flex justify-between items-center mt-4">
           {canEditItem && (
             <Button variant="outline" onClick={() => setIsProductModalOpen(true)}>
-                <PlusCircle className="h-4 w-4 mr-2" />
-                Add Item
+              <PlusCircle className="h-4 w-4 mr-2" />
+              Add Item
             </Button>
           )}
-          <Button onClick={handleAmendSubmit} disabled={isSubmitting || !canEditItem}>
-            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            <span className="ml-2">{isSubmitting ? 'Saving...' : 'Save Changes'}</span>
+          <Button onClick={handleAmendSubmit} disabled={isSubmitting || !canEditItem} className="ml-auto">
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Send className="h-4 w-4 mr-2" />}
+            {isSubmitting ? 'Saving...' : 'Save Changes'}
           </Button>
         </div>
       </div>
 
+      {/* Product Search Modal */}
       <Dialog open={isProductModalOpen} onOpenChange={setIsProductModalOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
@@ -342,11 +470,11 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
           </DialogHeader>
           <div className="py-4 space-y-4">
             <div className="flex gap-2">
-              <Input 
-                placeholder="Search by name or SKU..." 
-                value={productSearchTerm} 
-                onChange={(e) => setProductSearchTerm(e.target.value)} 
-                onKeyDown={(e) => e.key === 'Enter' && handleProductSearch()} 
+              <Input
+                placeholder="Search by name or SKU..."
+                value={productSearchTerm}
+                onChange={(e) => setProductSearchTerm(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleProductSearch()}
               />
               <Button onClick={handleProductSearch} disabled={isSearchingProducts}>
                 {isSearchingProducts ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
@@ -355,25 +483,49 @@ function AmendOrderComponent({ invoice }: { invoice: Invoice }) {
             <div className="max-h-[60vh] overflow-y-auto border rounded-lg">
               {isSearchingProducts ? (
                 <div className="text-center p-8"><Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" /></div>
-              ) : (
+              ) : availableProducts.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Product</TableHead>
+                      <TableHead>SKU</TableHead>
                       <TableHead>Stock</TableHead>
                       <TableHead>Price</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {availableProducts.map(p => (
-                      <TableRow key={p.id} onClick={() => handleAddNewItem(p)} className="cursor-pointer hover:bg-muted">
-                        <TableCell>{p.product_name}</TableCell>
-                        <TableCell>{p.total_stock_quantity}</TableCell>
-                        <TableCell>{formatCurrency(p.current_selling_price)}</TableCell>
+                      <TableRow
+                        key={p.id}
+                        onClick={() => handleAddNewItem(p)}
+                        className="cursor-pointer hover:bg-muted"
+                      >
+                        <TableCell className="font-medium">{p.product_name}</TableCell>
+                        <TableCell>{p.product_sku}</TableCell>
+                        <TableCell>
+                          {p.total_stock_quantity > 0 ? (
+                            <Badge variant="outline" className="bg-green-50">
+                              {p.total_stock_quantity} in stock
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="bg-red-50 text-red-700">
+                              Out of stock
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>{formatCurrency(
+                          typeof p.current_selling_price === 'string'
+                            ? parseFloat(p.current_selling_price)
+                            : p.current_selling_price || 0
+                        )}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
+              ) : productSearchTerm && (
+                <div className="text-center p-8 text-muted-foreground">
+                  No products found matching "{productSearchTerm}"
+                </div>
               )}
             </div>
           </div>
@@ -401,19 +553,18 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
   const [isSearchingProducts, setIsSearchingProducts] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // --- PERMISSIONS START ---
+  // --- PERMISSIONS ---
   const { can } = useAuth();
-  const canExchange = can('change'); // Exchange likely requires 'change' permission for processing
-  // --- PERMISSIONS END ---
+  const canExchange = can('change');
 
   const priceDifference = itemToReturn && newItem
-    ? (newItem.current_selling_price || 0) * newQuantity - parseFloat(itemToReturn.unit_cost || '0') * returnedQuantity
+    ? (Number(newItem.current_selling_price || 0) * newQuantity) - (parseFloat(itemToReturn.unit_cost || '0') * returnedQuantity)
     : 0;
 
   const handleOpenProductSearch = (item: InvoiceItem) => {
     if (!canExchange) {
-        toast.error("Permission Denied", { description: "You do not have permission to create exchanges." });
-        return;
+      toast.error("Permission Denied", { description: "You do not have permission to create exchanges." });
+      return;
     }
     setItemToReturn(item);
     setReturnedQuantity(1);
@@ -424,7 +575,7 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
 
   const handleProductSearch = async () => {
     if (!productSearchTerm.trim()) return;
-    
+
     setIsSearchingProducts(true);
     try {
       const products = await searchProductsForExchange(productSearchTerm);
@@ -438,8 +589,6 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
 
   const handleSelectNewItem = (product: Product) => {
     setNewItem(product);
-    // If selecting a new item automatically moves to review step (unless quantity needs immediate adjustment)
-    // We keep it in select step until user confirms quantities/finishes setup
     setIsProductModalOpen(false);
     setProductSearchTerm('');
     setAvailableProducts([]);
@@ -449,9 +598,9 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
   const handleReturnedQuantityChange = (value: string) => {
     const qty = parseInt(value, 10);
     if (!itemToReturn) return;
-    
+
     const maxReturn = itemToReturn.returnable_quantity || 0;
-    
+
     if (isNaN(qty) || qty < 1) {
       setReturnedQuantity(1);
     } else if (qty > maxReturn) {
@@ -461,12 +610,21 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
     }
   };
 
+  const handleNewQuantityChange = (value: string) => {
+    const qty = parseInt(value, 10);
+    if (isNaN(qty) || qty < 1) {
+      setNewQuantity(1);
+    } else {
+      setNewQuantity(qty);
+    }
+  };
+
   const handleSubmit = async () => {
     if (!canExchange) {
-        toast.error("Permission Denied", { description: "You do not have permission to create exchanges." });
-        return;
+      toast.error("Permission Denied", { description: "You do not have permission to create exchanges." });
+      return;
     }
-    
+
     if (!itemToReturn || !newItem) {
       setError("You must select an item to return and a new item for the exchange.");
       return;
@@ -492,12 +650,15 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
     setIsSubmitting(true);
     setError(null);
     try {
-      await createExchange(payload);
-      toast.success("Exchange created successfully!");
-      router.push('/Sale/Exchange'); // Assuming /Sale/Exchange is the list page
+      const newExchange = await createExchange(payload);
+      toast.success("Exchange created successfully!", {
+        description: `Exchange #${newExchange.id} is now pending approval.`
+      });
+      router.push('/Sale/Exchange');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create exchange.');
-      toast.error("Exchange Failed", { description: error || undefined });
+      const errorMessage = err instanceof Error ? err.message : 'Failed to create exchange.';
+      setError(errorMessage);
+      toast.error("Exchange Failed", { description: errorMessage });
     } finally {
       setIsSubmitting(false);
     }
@@ -507,18 +668,15 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
     <>
       {step === 'select' ? (
         <div className="space-y-4">
-          <Alert variant="default"> {/* Changed to default variant, as this is the expected flow for post-dispatch */}
-            <Replace className="h-4 w-4" />
-            <AlertDescription>
-              This order has been dispatched. You must process a logistical exchange for returned items.
-            </AlertDescription>
-          </Alert>
           {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Product</TableHead>
-                <TableHead>Returnable Qty</TableHead>
+                <TableHead>Purchased</TableHead>
+                <TableHead>Returned</TableHead>
+                <TableHead>Returnable</TableHead>
                 <TableHead>Unit Price</TableHead>
                 <TableHead className="text-right">Action</TableHead>
               </TableRow>
@@ -526,15 +684,29 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
             <TableBody>
               {invoice.items.map((item) => (
                 <TableRow key={item.id}>
-                  <TableCell>{item.product.product_name}</TableCell>
-                  <TableCell>{item.returnable_quantity}</TableCell>
+                  <TableCell className="font-medium">{item.product.product_name}</TableCell>
+                  <TableCell>{item.quantity}</TableCell>
+                  <TableCell>{item.returned_quantity || 0}</TableCell>
+                  <TableCell>
+                    {item.returnable_quantity > 0 ? (
+                      <Badge variant="outline" className="bg-green-50">
+                        {item.returnable_quantity} available
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="bg-gray-50 text-gray-500">
+                        None
+                      </Badge>
+                    )}
+                  </TableCell>
                   <TableCell>{formatCurrency(item.unit_cost)}</TableCell>
                   <TableCell className="text-right">
-                    <Button 
-                      size="sm" 
-                      onClick={() => handleOpenProductSearch(item)} 
+                    <Button
+                      size="sm"
+                      onClick={() => handleOpenProductSearch(item)}
                       disabled={item.returnable_quantity <= 0 || !canExchange}
+                      className="gap-2"
                     >
+                      <Replace className="h-4 w-4" />
                       Exchange
                     </Button>
                   </TableCell>
@@ -546,93 +718,193 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
       ) : (
         <div className="space-y-6">
           {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader className="bg-muted/50">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <XCircle className="h-5 w-5 text-red-500" /> Item to Return
+            {/* Return Item Card */}
+            <Card className="border-red-200">
+              <CardHeader className="bg-red-50 border-b border-red-200">
+                <CardTitle className="flex items-center gap-2 text-red-700">
+                  <XCircle className="h-5 w-5" /> Item to Return
                 </CardTitle>
               </CardHeader>
               <CardContent className="pt-4 space-y-4">
-                <p className="font-semibold text-sm">{itemToReturn?.product.product_name}</p>
+                <div>
+                  <p className="font-semibold">{itemToReturn?.product.product_name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    SKU: {itemToReturn?.product.product_sku}
+                  </p>
+                </div>
                 <div className="space-y-2">
-                  <Label htmlFor="returnedQuantity">Return Quantity (Max: {itemToReturn?.returnable_quantity})</Label>
-                  <Input 
-                    id="returnedQuantity" 
-                    type="number" 
-                    value={returnedQuantity} 
-                    onChange={(e) => handleReturnedQuantityChange(e.target.value)} 
-                    max={itemToReturn?.returnable_quantity} 
-                    min={1} 
-                    disabled={!canExchange}
-                  />
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Original Price:</span>
+                    <span>{formatCurrency(parseFloat(itemToReturn?.unit_cost || '0'))}</span>
+                  </div>
+                  <Label htmlFor="returnedQuantity">Return Quantity</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="returnedQuantity"
+                      type="number"
+                      value={returnedQuantity}
+                      onChange={(e) => handleReturnedQuantityChange(e.target.value)}
+                      max={itemToReturn?.returnable_quantity}
+                      min={1}
+                      disabled={!canExchange}
+                      className="flex-1"
+                    />
+                    <span className="text-sm text-muted-foreground">
+                      / Max: {itemToReturn?.returnable_quantity}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-sm font-medium pt-2">
+                    <span>Return Value:</span>
+                    <span className="text-red-600">
+                      {formatCurrency((parseFloat(itemToReturn?.unit_cost || '0') * returnedQuantity))}
+                    </span>
+                  </div>
                 </div>
               </CardContent>
             </Card>
-            
-            <Card>
-              <CardHeader className="bg-muted/50">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <CheckCircle className="h-5 w-5 text-green-500" /> New Item
+
+            {/* New Item Card */}
+            <Card className="border-green-200">
+              <CardHeader className="bg-green-50 border-b border-green-200">
+                <CardTitle className="flex items-center gap-2 text-green-700">
+                  <CheckCircle className="h-5 w-5" /> New Item
                 </CardTitle>
               </CardHeader>
               <CardContent className="pt-4 space-y-4">
-                <p className="font-semibold text-sm">{newItem?.product_name || 'Please select a new item...'}</p>
                 {newItem ? (
-                  <div className="space-y-2">
-                    <Label htmlFor="newQuantity">New Quantity</Label>
-                    <Input 
-                      id="newQuantity" 
-                      type="number" 
-                      value={newQuantity} 
-                      onChange={(e: ChangeEvent<HTMLInputElement>) => setNewQuantity(Number(e.target.value) || 1)} 
-                      min={1}
-                      disabled={!canExchange}
-                    />
-                  </div>
+                  <>
+                    <div>
+                      <p className="font-semibold">{newItem.product_name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        SKU: {newItem.product_sku}
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Stock Available:</span>
+                        <Badge variant="outline" className={newItem.total_stock_quantity > 0 ? 'bg-green-50' : 'bg-red-50'}>
+                          {newItem.total_stock_quantity} units
+                        </Badge>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Unit Price:</span>
+                        <span>{formatCurrency(Number(newItem.current_selling_price || 0))}</span>
+                      </div>
+                      <Label htmlFor="newQuantity">New Quantity</Label>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id="newQuantity"
+                          type="number"
+                          value={newQuantity}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) => handleNewQuantityChange(e.target.value)}
+                          min={1}
+                          max={newItem.total_stock_quantity}
+                          disabled={!canExchange}
+                          className="flex-1"
+                        />
+                        <span className="text-sm text-muted-foreground">
+                          / Max: {newItem.total_stock_quantity}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-sm font-medium pt-2">
+                        <span>New Item Value:</span>
+                        <span className="text-green-600">
+                          {formatCurrency(Number(newItem.current_selling_price || 0) * newQuantity)}
+                        </span>
+                      </div>
+                    </div>
+                  </>
                 ) : (
-                  <Button onClick={() => setIsProductModalOpen(true)} disabled={!canExchange}>Select Product</Button>
+                  <div className="py-8 text-center">
+                    <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                    <p className="text-muted-foreground mb-4">No product selected yet</p>
+                    <Button onClick={() => setIsProductModalOpen(true)} disabled={!canExchange}>
+                      Select Product
+                    </Button>
+                  </div>
                 )}
               </CardContent>
             </Card>
           </div>
-          
+
           {itemToReturn && newItem && (
             <>
+              {/* Financial Summary */}
               <Card>
                 <CardHeader>
-                  <CardTitle>Financial Summary</CardTitle>
+                  <CardTitle>Exchange Summary</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className={`p-4 rounded-lg text-center ${
-                    priceDifference >= 0 ? 'bg-orange-100 text-orange-800' : 'bg-green-100 text-green-800'
-                  }`}>
-                    <p className="text-sm">Price Difference (New - Returned)</p>
-                    <p className="text-2xl font-bold">{formatCurrency(priceDifference)}</p>
-                    <p className="text-xs">
-                      {priceDifference > 0.01 ? 'Additional payment required from customer.' : priceDifference < -0.01 ? 'Credit due to customer.' : 'Value is balanced.'}
-                    </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Return Value:</span>
+                        <span className="font-medium text-red-600">
+                          {formatCurrency(parseFloat(itemToReturn.unit_cost) * returnedQuantity)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">New Item Value:</span>
+                        <span className="font-medium text-green-600">
+                          {formatCurrency(Number(newItem.current_selling_price || 0) * newQuantity)}
+                        </span>
+                      </div>
+                      <Separator />
+                      <div className="flex justify-between font-bold">
+                        <span>Price Difference:</span>
+                        <span className={priceDifference >= 0 ? 'text-orange-600' : 'text-green-600'}>
+                          {priceDifference >= 0 ? '+' : ''}{formatCurrency(priceDifference)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="bg-muted/50 p-4 rounded-lg">
+                      <p className="text-sm font-medium mb-2">What happens next?</p>
+                      <p className="text-sm text-muted-foreground">
+                        {priceDifference > 0.01 ?
+                          'Customer will need to pay the price difference. This exchange requires approval.' :
+                          priceDifference < -0.01 ?
+                            'Customer will receive a credit for the price difference. This exchange requires approval.' :
+                            'Values are balanced. This exchange requires approval.'}
+                      </p>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
-              
+
               <div className="space-y-2">
                 <Label htmlFor="exchangeNotes">Notes (Optional)</Label>
-                <Textarea 
+                <Textarea
                   id="exchangeNotes"
-                  placeholder="Optional notes for this exchange..." 
-                  value={notes} 
-                  onChange={(e) => setNotes(e.target.value)} 
+                  placeholder="Add any additional notes about this exchange..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
                   disabled={!canExchange}
+                  rows={3}
                 />
               </div>
-              
+
               <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setStep('select')}>Back</Button>
-                <Button onClick={handleSubmit} disabled={isSubmitting || !canExchange || !newItem}>
-                  {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                  <span className="ml-2">{isSubmitting ? 'Submitting...' : 'Submit Exchange Request'}</span>
+                <Button variant="outline" onClick={() => setStep('select')}>
+                  Back to Selection
+                </Button>
+                <Button
+                  onClick={handleSubmit}
+                  disabled={isSubmitting || !canExchange || !newItem}
+                  className="min-w-[200px]"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      Submitting...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4 mr-2" />
+                      Submit Exchange Request
+                    </>
+                  )}
                 </Button>
               </div>
             </>
@@ -640,6 +912,7 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
         </div>
       )}
 
+      {/* Product Search Modal */}
       <Dialog open={isProductModalOpen} onOpenChange={setIsProductModalOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
@@ -650,11 +923,11 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
           </DialogHeader>
           <div className="py-4 space-y-4">
             <div className="flex gap-2">
-              <Input 
-                placeholder="Search by name or SKU..." 
-                value={productSearchTerm} 
-                onChange={(e) => setProductSearchTerm(e.target.value)} 
-                onKeyDown={(e) => e.key === 'Enter' && handleProductSearch()} 
+              <Input
+                placeholder="Search by name or SKU..."
+                value={productSearchTerm}
+                onChange={(e) => setProductSearchTerm(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleProductSearch()}
               />
               <Button onClick={handleProductSearch} disabled={isSearchingProducts}>
                 {isSearchingProducts ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
@@ -663,29 +936,45 @@ function CreateExchangeComponent({ invoice }: { invoice: Invoice }) {
             <div className="max-h-[60vh] overflow-y-auto border rounded-lg">
               {isSearchingProducts ? (
                 <div className="text-center p-8"><Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" /></div>
-              ) : (
+              ) : availableProducts.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Product</TableHead>
+                      <TableHead>SKU</TableHead>
                       <TableHead>Stock</TableHead>
                       <TableHead>Price</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {availableProducts.map(p => (
-                      <TableRow 
-                        key={p.id} 
-                        onClick={() => handleSelectNewItem(p)} 
+                      <TableRow
+                        key={p.id}
+                        onClick={() => handleSelectNewItem(p)}
                         className="cursor-pointer hover:bg-muted"
                       >
-                        <TableCell>{p.product_name}</TableCell>
-                        <TableCell>{p.total_stock_quantity}</TableCell>
+                        <TableCell className="font-medium">{p.product_name}</TableCell>
+                        <TableCell>{p.product_sku}</TableCell>
+                        <TableCell>
+                          {p.total_stock_quantity > 0 ? (
+                            <Badge variant="outline" className="bg-green-50">
+                              {p.total_stock_quantity} in stock
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="bg-red-50 text-red-700">
+                              Out of stock
+                            </Badge>
+                          )}
+                        </TableCell>
                         <TableCell>{formatCurrency(p.current_selling_price)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
+              ) : productSearchTerm && (
+                <div className="text-center p-8 text-muted-foreground">
+                  No products found matching "{productSearchTerm}"
+                </div>
               )}
             </div>
           </div>

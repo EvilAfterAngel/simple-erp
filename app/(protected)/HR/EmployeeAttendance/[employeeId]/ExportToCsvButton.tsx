@@ -1,3 +1,4 @@
+//app\(protected)\HR\EmployeeAttendance\[employeeId]\ExportToCsvButton.tsx
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -5,7 +6,7 @@ import { CSVLink } from 'react-csv';
 import { Button } from '@/components/ui/button';
 import { Download } from 'lucide-react';
 import { format } from 'date-fns';
-import { AttendanceRecord } from '../types/employee-attendance-types';
+import { AttendanceRecord } from '@/app/(protected)/HR/types/HRtypes';
 
 // Define the updated props the component will accept
 interface ExportToCsvButtonProps {

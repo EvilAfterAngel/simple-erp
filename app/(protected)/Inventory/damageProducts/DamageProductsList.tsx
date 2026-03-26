@@ -1,4 +1,4 @@
-//app\v2\damageProducts\damageProducts.tsx
+//app\(protected)\Inventory\damageProducts\DamageProductsList.tsx
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -17,15 +17,16 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { DamagedProduct } from './types/DamageProductsTypes';
 import CreateDamagedProductForm from './CreateDamagedProductForm';
 import { useAuth } from "@/context/AuthContext";
+import { Can } from '@/components/Can';
 
 const ITEMS_PER_PAGE = 10;
 
-export default function DamagedProductsListPage({ params }: { params: { slug: string[] }}) {
+export default function DamagedProductsListPage({ params }: { params: { slug: string[] } }) {
     const [damagedProducts, setDamagedProducts] = useState<DamagedProduct[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const { can, user, loading: isUserLoading } = useAuth();
-    
+
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [totalCount, setTotalCount] = useState(0);
@@ -66,11 +67,11 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
             setIsLoading(false);
         }
     }, [fetchDamagedProducts, isCreatePage, isUserLoading]);
-    
+
     useEffect(() => {
-      if (currentPage !== 1) {
-        setCurrentPage(1);
-      }
+        if (currentPage !== 1) {
+            setCurrentPage(1);
+        }
     }, [debouncedSearchTerm, ordering]);
 
 
@@ -92,7 +93,38 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
         }
         return pages;
     };
-    
+    const handleSoftDelete = async (id: number) => {
+        if (!confirm('Are you sure you want to soft delete this damaged product record? This will return the stock to inventory.')) {
+            return;
+        }
+
+        try {
+            await DamagedProductApi.softDeleteDamagedProduct(id);
+            toast.success('Damaged product record soft deleted successfully');
+            fetchDamagedProducts(); // Refresh the list
+        } catch (error) {
+            toast.error('Failed to soft delete record');
+            console.error(error);
+        }
+    }
+
+    const handleRestore = async (id: number) => {
+        if (!confirm('Are you sure you want to restore this damaged product record? This will deduct the stock again.')) {
+            return;
+        }
+
+        try {
+            await DamagedProductApi.restoreDamagedProduct(id);
+            toast.success('Damaged product record restored successfully');
+            fetchDamagedProducts(); // Refresh the list
+        } catch (error: any) {
+            toast.error('Failed to restore record', {
+                description: error?.message
+            });
+            console.error(error);
+        }
+    }
+
     if (isUserLoading) {
         return (
             <div className="flex items-center justify-center h-screen">
@@ -166,7 +198,7 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead>Product ID</TableHead>
+                                            <TableHead>Product</TableHead>
                                             <TableHead>Quantity</TableHead>
                                             <TableHead>Reason</TableHead>
                                             <TableHead>
@@ -175,18 +207,41 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
                                                 </Button>
                                             </TableHead>
                                             <TableHead>Warehouse</TableHead>
+                                            <TableHead>Status</TableHead>
+                                            <TableHead>Created By</TableHead>
                                             <TableHead><span className="sr-only">Actions</span></TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
                                         {damagedProducts.length > 0 ? (
                                             damagedProducts.map((product) => (
-                                                <TableRow key={product.id}>
-                                                    <TableCell className="font-medium">{product.product}</TableCell>
+                                                <TableRow key={product.id} className={!product.is_active ? "opacity-60 bg-muted/30" : ""}>
+                                                    <TableCell className="font-medium">
+                                                        <div>
+                                                            <p>{product.product_name || `ID: ${product.product}`}</p>
+                                                            {product.product_name && (
+                                                                <p className="text-xs text-muted-foreground">ID: {product.product}</p>
+                                                            )}
+                                                        </div>
+                                                    </TableCell>
                                                     <TableCell>{product.quantity}</TableCell>
-                                                    <TableCell>{product.reason}</TableCell>
+                                                    <TableCell className="max-w-xs truncate">{product.reason}</TableCell>
                                                     <TableCell>{formatDate(product.date_occurred)}</TableCell>
-                                                    <TableCell>{product.warehouse || 'N/A'}</TableCell>
+                                                    <TableCell>{product.warehouse_name || product.warehouse || 'N/A'}</TableCell>
+                                                    <TableCell>
+                                                        {product.is_active ? (
+                                                            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                                                Active
+                                                            </span>
+                                                        ) : (
+                                                            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                                                Deleted
+                                                            </span>
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {product.created_by_email || `ID: ${product.created_by}`}
+                                                    </TableCell>
                                                     <TableCell className="text-right">
                                                         <DropdownMenu>
                                                             <DropdownMenuTrigger asChild>
@@ -194,9 +249,41 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
                                                             </DropdownMenuTrigger>
                                                             <DropdownMenuContent align="end">
                                                                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                                <DropdownMenuItem asChild>
-                                                                    <Link href={`/Inventory/damageProducts/${product.id}`}>View Details</Link>
-                                                                </DropdownMenuItem>
+
+                                                                {/* View Details - requires 'view' permission */}
+                                                                <Can perform="view">
+                                                                    <DropdownMenuItem asChild>
+                                                                        <Link href={`/Inventory/damageProducts/${product.id}`}>View Details</Link>
+                                                                    </DropdownMenuItem>
+                                                                </Can>
+
+                                                                {/* Edit - requires 'change' permission AND active record */}
+                                                                <Can perform="change">
+                                                                    {product.is_active && (
+                                                                        <DropdownMenuItem asChild>
+                                                                            <Link href={`/Inventory/damageProducts/${product.id}/edit`}>Edit</Link>
+                                                                        </DropdownMenuItem>
+                                                                    )}
+                                                                </Can>
+
+                                                                {/* Delete/Restore - requires 'delete' permission */}
+                                                                <Can perform="delete">
+                                                                    {product.is_active ? (
+                                                                        <DropdownMenuItem
+                                                                            className="text-destructive"
+                                                                            onClick={() => handleSoftDelete(product.id)}
+                                                                        >
+                                                                            Soft Delete
+                                                                        </DropdownMenuItem>
+                                                                    ) : (
+                                                                        <DropdownMenuItem
+                                                                            className="text-green-600"
+                                                                            onClick={() => handleRestore(product.id)}
+                                                                        >
+                                                                            Restore
+                                                                        </DropdownMenuItem>
+                                                                    )}
+                                                                </Can>
                                                             </DropdownMenuContent>
                                                         </DropdownMenu>
                                                     </TableCell>
@@ -204,7 +291,7 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
                                             ))
                                         ) : (
                                             <TableRow>
-                                                <TableCell colSpan={6} className="h-24 text-center">
+                                                <TableCell colSpan={8} className="h-24 text-center">
                                                     No damaged products found.
                                                 </TableCell>
                                             </TableRow>

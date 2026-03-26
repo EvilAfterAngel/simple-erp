@@ -1,3 +1,4 @@
+// app/(protected)/Inventory/purchaseorder/PurchasePaymentForm.tsx
 "use client";
 
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
@@ -12,12 +13,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { PurchaseOrder, CreatePurchasePaymentPayload } from './types/POtype';
-import { PaymentType, AvailableAccount } from '@/app/(protected)/Accounts/account-transfers/types/AllAccounts.types';
+import { PaymentType, AvailableAccount } from '@/app/(protected)/Accounts/types/AccountsTypes';
 import { createPurchasePayment, getPurchaseOrder } from './actions/POactions';
-import { getAvailableAccounts, getPaymentTypes } from '@/app/(protected)/Accounts/account-transfers/actions/AllAccounts';
+import { getAvailableAccounts, getPaymentTypes } from '@/app/(protected)/Accounts/actions/Accounts';
 import { formatCurrency } from '@/lib/utils/utils';
 
-// --- FIX: Removed supplierCredit from props ---
 interface POSummaryProps {
     orderTotal: number;
     paidOnThisOrder: number;
@@ -31,12 +31,19 @@ const POSummary: React.FC<POSummaryProps> = ({ orderTotal, paidOnThisOrder, dueO
         
         <div className="text-sm space-y-1">
             <p className="font-semibold text-muted-foreground">This Purchase Order</p>
-            <div className="flex justify-between"><span>Order Total:</span><span>{formatCurrency(orderTotal)}</span></div>
-            <div className="flex justify-between"><span>Paid on this Order:</span><span>{formatCurrency(paidOnThisOrder)}</span></div>
-            <div className={`flex justify-between font-medium ${dueOnThisOrder > 0 ? 'text-orange-600' : ''}`}><span>Due on this Order:</span><span>{formatCurrency(dueOnThisOrder)}</span></div>
+            <div className="flex justify-between">
+                <span>Order Total:</span>
+                <span>{formatCurrency(orderTotal)}</span>
+            </div>
+            <div className="flex justify-between">
+                <span>Paid on this Order:</span>
+                <span>{formatCurrency(paidOnThisOrder)}</span>
+            </div>
+            <div className={`flex justify-between font-medium ${dueOnThisOrder > 0 ? 'text-orange-600' : ''}`}>
+                <span>Due on this Order:</span>
+                <span>{formatCurrency(dueOnThisOrder)}</span>
+            </div>
         </div>
-        
-        {/* --- FIX: Removed the entire "Supplier Account" / "Previous Credit" section --- */}
         
         <div className={`flex justify-between font-bold border-t pt-3 mt-3 text-lg ${totalPayable > 0 ? 'text-destructive' : 'text-primary'}`}>
             <span>Total Payable Now:</span>
@@ -44,7 +51,6 @@ const POSummary: React.FC<POSummaryProps> = ({ orderTotal, paidOnThisOrder, dueO
         </div>
     </div>
 );
-
 
 const paymentFormSchema = z.object({
     amount: z.number().min(0.01, "Amount must be at least 0.01"),
@@ -56,7 +62,7 @@ type PaymentFormData = z.infer<typeof paymentFormSchema>;
 
 interface POPaymentSectionProps {
     purchaseOrder: PurchaseOrder;
-    dueOnThisOrder: number; // --- FIX: Pass the correct due amount ---
+    dueOnThisOrder: number;
     paymentTypes: PaymentType[];
     onPaymentSuccess: () => void;
 }
@@ -117,8 +123,8 @@ const POPaymentSection: React.FC<POPaymentSectionProps> = ({ purchaseOrder, dueO
     }, [selectedPaymentTypeId, paymentTypes, form]);
 
     const handleAddPayment: SubmitHandler<PaymentFormData> = async (data) => {
-        // --- FIX: Correct the overpayment check logic ---
-        if (data.amount > dueOnThisOrder + 0.01) { // Check against the actual due amount for this order
+        // Check against the actual due amount for this order
+        if (data.amount > dueOnThisOrder + 0.01) {
             toast.error("Payment cannot exceed the amount due on this specific order.");
             return;
         }
@@ -150,9 +156,21 @@ const POPaymentSection: React.FC<POPaymentSectionProps> = ({ purchaseOrder, dueO
         }
     };
     
-    // --- FIX: Check against dueOnThisOrder ---
-    if (dueOnThisOrder < 0.01) return <div className="text-center p-6 bg-green-50 rounded-lg text-green-700 font-medium">This Purchase Order is fully paid.</div>;
-    if (purchaseOrder.status !== 'ordered' && purchaseOrder.status !== 'completed') return <div className="text-center p-6 bg-yellow-50 rounded-lg text-yellow-700 font-medium">Payments can only be made on orders with 'Ordered' or 'Completed' status.</div>;
+    if (dueOnThisOrder < 0.01) {
+        return (
+            <div className="text-center p-6 bg-green-50 rounded-lg text-green-700 font-medium">
+                This Purchase Order is fully paid.
+            </div>
+        );
+    }
+    
+    if (purchaseOrder.status !== 'ordered' && purchaseOrder.status !== 'completed') {
+        return (
+            <div className="text-center p-6 bg-yellow-50 rounded-lg text-yellow-700 font-medium">
+                Payments can only be made on orders with 'Ordered' or 'Completed' status.
+            </div>
+        );
+    }
 
     return (
         <Form {...form}>
@@ -211,7 +229,11 @@ const POPaymentSection: React.FC<POPaymentSectionProps> = ({ purchaseOrder, dueO
                     render={({ field }) => (
                         <FormItem>
                             <Label>From Account</Label>
-                            <Select onValueChange={field.onChange} value={field.value} disabled={isAccountsLoading || !selectedPaymentTypeId}>
+                            <Select 
+                                onValueChange={field.onChange} 
+                                value={field.value} 
+                                disabled={isAccountsLoading || !selectedPaymentTypeId}
+                            >
                                 <FormControl>
                                     <SelectTrigger>
                                         <SelectValue placeholder={isAccountsLoading ? "Loading..." : "Select account..."} />
@@ -246,7 +268,12 @@ interface PurchasePaymentFormProps {
     purchaseOrderId: number | null;
 }
 
-const PurchasePaymentForm: React.FC<PurchasePaymentFormProps> = ({ onPaymentSuccess, onClose, isOpen, purchaseOrderId }) => {
+const PurchasePaymentForm: React.FC<PurchasePaymentFormProps> = ({ 
+    onPaymentSuccess, 
+    onClose, 
+    isOpen, 
+    purchaseOrderId 
+}) => {
     const [purchaseOrder, setPurchaseOrder] = useState<PurchaseOrder | null>(null);
     const [paymentTypes, setPaymentTypes] = useState<PaymentType[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -259,10 +286,14 @@ const PurchasePaymentForm: React.FC<PurchasePaymentFormProps> = ({ onPaymentSucc
                 getPurchaseOrder(purchaseOrderId),
                 getPaymentTypes()
             ]);
+            
             setPurchaseOrder(poData);
-            setPaymentTypes(ptData);
+            // FIX: Extract results from paginated response
+            setPaymentTypes(ptData.results || []);
+            
         } catch (error) {
             toast.error("Failed to load required data for payment.");
+            console.error("Error fetching payment data:", error);
         } finally {
             setIsLoading(false);
         }
@@ -272,26 +303,26 @@ const PurchasePaymentForm: React.FC<PurchasePaymentFormProps> = ({ onPaymentSucc
         fetchInitialData();
     }, [fetchInitialData]);
     
-    // --- FIX: Major simplification of financial calculations ---
+    // Calculate financial values
     const { orderTotal, paidOnThisOrder, dueOnThisOrder, totalPayable } = useMemo(() => {
         if (!purchaseOrder) return { orderTotal: 0, paidOnThisOrder: 0, dueOnThisOrder: 0, totalPayable: 0 };
         
-        const poTotal = (purchaseOrder.details || []).reduce((sum, item) => sum + parseFloat(item.total_price || '0'), 0);
-        const poPaid = parseFloat(purchaseOrder.paid_amount || '0');
+        // Use total_order_value or total_value from the PO
+        const poTotal = parseFloat(purchaseOrder.total_order_value || purchaseOrder.total_value || "0");
+        const poPaid = parseFloat(purchaseOrder.paid_amount || "0");
         const poDue = poTotal - poPaid;
 
         return {
             orderTotal: poTotal,
             paidOnThisOrder: poPaid,
             dueOnThisOrder: poDue,
-            // The total payable is simply the amount due on this specific order.
             totalPayable: poDue > 0 ? poDue : 0,
         };
     }, [purchaseOrder]);
 
     const handleSuccess = () => {
-        fetchInitialData();
-        onPaymentSuccess();
+        fetchInitialData(); // Refresh data
+        onPaymentSuccess(); // Notify parent
     };
 
     if (!isOpen) return null;
@@ -300,18 +331,25 @@ const PurchasePaymentForm: React.FC<PurchasePaymentFormProps> = ({ onPaymentSucc
         <div className="fixed inset-0 bg-black bg-opacity-60 z-50 flex items-center justify-center p-4">
             <div className="bg-card text-card-foreground rounded-lg shadow-xl w-full max-w-4xl max-h-[95vh] flex flex-col">
                 <div className="flex justify-between items-center p-4 border-b">
-                    <h2 className="text-2xl font-bold">Add Payment for PO #{purchaseOrder?.order_number || purchaseOrderId}</h2>
-                    <Button variant="ghost" size="icon" onClick={onClose}><X className="h-6 w-6" /></Button>
+                    <h2 className="text-2xl font-bold">
+                        Add Payment for PO #{purchaseOrder?.order_number || purchaseOrderId}
+                    </h2>
+                    <Button variant="ghost" size="icon" onClick={onClose}>
+                        <X className="h-6 w-6" />
+                    </Button>
                 </div>
+                
                 {isLoading || !purchaseOrder ? (
-                    <div className="flex-grow flex items-center justify-center p-10"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                    <div className="flex-grow flex items-center justify-center p-10">
+                        <Loader2 className="h-8 w-8 animate-spin" />
+                    </div>
                 ) : (
                     <div className="overflow-y-auto p-4 md:p-6">
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                             <div className="space-y-4">
                                 <POPaymentSection
                                     purchaseOrder={purchaseOrder}
-                                    dueOnThisOrder={dueOnThisOrder} // Pass the correct due amount
+                                    dueOnThisOrder={dueOnThisOrder}
                                     paymentTypes={paymentTypes}
                                     onPaymentSuccess={handleSuccess}
                                 />
