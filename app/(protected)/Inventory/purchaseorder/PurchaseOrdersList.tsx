@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Toaster, toast } from "sonner";
-import { Loader2, MoreHorizontal, Edit, CreditCard, XCircle, Search, ArrowUpDown, PlusCircle, Eye, ArrowLeft } from "lucide-react";
+import { Loader2, MoreHorizontal, Edit, CreditCard, XCircle, Search, ArrowUpDown, PlusCircle, Eye, ArrowLeft, ShieldX } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { useDebounce } from "use-debounce";
@@ -25,6 +25,8 @@ import { Product } from "../product-catalogs/ProductTypes/ProductType";
 import { Supplier } from "../supplier/types/SupplierTypes";
 import { Warehouse } from "@/app/(protected)/Settings/warehouse/types/WarehouseTypes";
 import { formatCurrency } from "@/lib/utils/utils";
+import { useAuth } from "@/context/AuthContext";
+import { Can } from "@/components/Can";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -47,6 +49,7 @@ const getStatusBadgeVariant = (
 };
 
 const PurchaseOrderList: React.FC = () => {
+  const { can, loading: authLoading } = useAuth();
   const [orders, setOrders] = useState<PurchaseOrderWithTotals[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdateFormOpen, setIsUpdateFormOpen] = useState(false);
@@ -62,7 +65,18 @@ const PurchaseOrderList: React.FC = () => {
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
   const [ordering, setOrdering] = useState<string>('-created_at');
 
+  // Permission checks
+  const canView = can('view');
+  const canAdd = can('add');
+  const canEdit = can('edit');
+  const canDelete = can('delete');
+
   const fetchOrders = useCallback(async (page: number, search: string, order: string) => {
+    if (!canView) {
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     try {
       const params = new URLSearchParams({
@@ -77,14 +91,13 @@ const PurchaseOrderList: React.FC = () => {
 
       setOrders(
         ordersData.map((order) => {
-          // Use total_order_value or total_value from API
           const totalValue = parseFloat(order.total_order_value || order.total_value || "0");
           const paidAmount = parseFloat(order.paid_amount || "0");
-          return { 
-            ...order, 
-            totalValue, 
-            paidAmount, 
-            dueAmount: totalValue - paidAmount 
+          return {
+            ...order,
+            totalValue,
+            paidAmount,
+            dueAmount: totalValue - paidAmount
           };
         })
       );
@@ -95,30 +108,36 @@ const PurchaseOrderList: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [canView]);
 
   const fetchDropdownData = useCallback(async () => {
-      try {
-          const [suppliersData, warehousesData, allProductsData] = await Promise.all([
-              getSuppliers(),
-              getWarehouses(),
-              getAllProducts(),
-          ]);
-          setSuppliers(suppliersData.results || []);
-          setWarehouses(warehousesData.results || []);
-          setProducts(allProductsData || []);
-      } catch (error) {
-          toast.error("An error occurred while fetching dropdown data.");
-      }
-  }, []);
+    if (!canView) return;
+
+    try {
+      const [suppliersData, warehousesData, allProductsData] = await Promise.all([
+        getSuppliers(),
+        getWarehouses(),
+        getAllProducts(),
+      ]);
+      setSuppliers(suppliersData.results || []);
+      setWarehouses(warehousesData.results || []);
+      setProducts(allProductsData || []);
+    } catch (error) {
+      toast.error("An error occurred while fetching dropdown data.");
+    }
+  }, [canView]);
 
   useEffect(() => {
-    fetchDropdownData();
-  }, [fetchDropdownData]);
-  
+    if (!authLoading && canView) {
+      fetchDropdownData();
+    }
+  }, [fetchDropdownData, authLoading, canView]);
+
   useEffect(() => {
-    fetchOrders(currentPage, debouncedSearchTerm, ordering);
-  }, [currentPage, debouncedSearchTerm, ordering, fetchOrders]);
+    if (!authLoading && canView) {
+      fetchOrders(currentPage, debouncedSearchTerm, ordering);
+    }
+  }, [currentPage, debouncedSearchTerm, ordering, fetchOrders, authLoading, canView]);
 
   useEffect(() => {
     if (currentPage !== 1) {
@@ -129,20 +148,29 @@ const PurchaseOrderList: React.FC = () => {
   const refetchCurrentPage = () => {
     fetchOrders(currentPage, debouncedSearchTerm, ordering);
   };
-  
+
   const handleUpdateOrder = async (id: number, payload: UpdatePurchaseOrderPayload) => {
+    if (!canEdit) {
+      toast.error("You don't have permission to update purchase orders.");
+      return;
+    }
     await updatePurchaseOrder(id, payload);
   };
 
   const handleCancelOrder = async (id: number) => {
+    if (!canDelete) {
+      toast.error("You don't have permission to cancel purchase orders.");
+      return;
+    }
+
     const toastId = toast.loading("Cancelling order...");
     try {
       const response: CancelOrderResponse = await cancelPurchaseOrder(id);
       toast.success(response.message || "Order cancelled successfully.", { id: toastId });
       refetchCurrentPage();
     } catch (error: any) {
-      toast.error("Failed to cancel order.", { 
-        id: toastId, 
+      toast.error("Failed to cancel order.", {
+        id: toastId,
         description: error?.message || "An unknown error occurred."
       });
     }
@@ -156,11 +184,19 @@ const PurchaseOrderList: React.FC = () => {
   };
 
   const openUpdateForm = (orderId: number) => {
+    if (!canEdit) {
+      toast.error("You don't have permission to edit purchase orders.");
+      return;
+    }
     setSelectedOrderId(orderId);
     setIsUpdateFormOpen(true);
   };
 
   const openPaymentForm = (orderId: number) => {
+    if (!canEdit) {
+      toast.error("You don't have permission to add payments.");
+      return;
+    }
     setSelectedOrderId(orderId);
     setIsPaymentFormOpen(true);
   };
@@ -169,7 +205,7 @@ const PurchaseOrderList: React.FC = () => {
     const newOrdering = ordering === field ? `-${field}` : field;
     setOrdering(newOrdering);
   };
-  
+
   const handlePreviousPage = () => currentPage > 1 && setCurrentPage(currentPage - 1);
   const handleNextPage = () => currentPage < totalPages && setCurrentPage(currentPage + 1);
   const handlePageClick = (page: number) => setCurrentPage(page);
@@ -192,8 +228,37 @@ const PurchaseOrderList: React.FC = () => {
     }
     return pages;
   };
-  
+
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+
+  // Loading state
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  // Access denied for view
+  if (!canView) {
+    return (
+      <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+        <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50 dark:bg-red-900/20">
+          <div className="flex flex-col items-center gap-4">
+            <ShieldX className="h-12 w-12 text-red-600 dark:text-red-400" />
+            <h1 className="text-2xl font-bold text-red-700 dark:text-red-300">Access Denied</h1>
+            <p className="text-red-600 dark:text-red-400">
+              You do not have permission to view purchase orders.
+            </p>
+            <Link href="/Inventory/dashboard">
+              <Button variant="outline">Go to Inventory Dashboard</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-7xl mx-auto mt-8 space-y-6">
@@ -201,24 +266,27 @@ const PurchaseOrderList: React.FC = () => {
 
       <div className="flex items-center justify-between">
         <Button variant="outline" size="sm" asChild className="mb-4">
-            <Link href="/Inventory/dashboard">
-                <span className="flex items-center">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
-                </span>
-            </Link>
+          <Link href="/Inventory/dashboard">
+            <span className="flex items-center">
+              <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
+            </span>
+          </Link>
         </Button>
       </div>
-      
+
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold">Purchase Orders</h1>
-        
+
         <div className="flex items-center gap-2">
+          {/* Create button - requires 'add' permission */}
+          <Can perform="add">
             <Link href="/Inventory/purchaseorder/create" passHref>
-                <Button>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Create Purchase Order
-                </Button>
+              <Button>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Create Purchase Order
+              </Button>
             </Link>
+          </Can>
         </div>
       </div>
 
@@ -226,7 +294,7 @@ const PurchaseOrderList: React.FC = () => {
         <CardHeader>
           <CardTitle>Purchase Order List ({totalCount})</CardTitle>
         </CardHeader>
-        
+
         <div className="px-6 pb-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
@@ -238,7 +306,7 @@ const PurchaseOrderList: React.FC = () => {
             />
           </div>
         </div>
-        
+
         <CardContent className="p-0">
           <Table>
             <TableHeader className="bg-muted">
@@ -301,63 +369,71 @@ const PurchaseOrderList: React.FC = () => {
                         <DropdownMenuContent align="end">
                           <DropdownMenuLabel>Actions</DropdownMenuLabel>
                           <DropdownMenuSeparator />
-                          
-                          {/* View Details */}
-                          <DropdownMenuItem asChild>
-                            <Link href={`/Inventory/purchaseorder/${order.id}`}>
-                              <Eye className="mr-2 h-4 w-4" />
-                              <span>View Details</span>
-                            </Link>
-                          </DropdownMenuItem>
 
-                          {/* Update Order */}
-                          <DropdownMenuItem 
-                            onClick={() => openUpdateForm(order.id)} 
-                            disabled={order.status === "completed" || order.status === "cancelled"}
-                          >
-                            <Edit className="mr-2 h-4 w-4" />
-                            <span>Update Order</span>
-                          </DropdownMenuItem>
+                          {/* View Details - requires 'view' permission */}
+                          <Can perform="view">
+                            <DropdownMenuItem asChild>
+                              <Link href={`/Inventory/purchaseorder/${order.id}`}>
+                                <Eye className="mr-2 h-4 w-4" />
+                                <span>View Details</span>
+                              </Link>
+                            </DropdownMenuItem>
+                          </Can>
 
-                          {/* Add Payment */}
-                          <DropdownMenuItem 
-                            onClick={() => openPaymentForm(order.id)} 
-                            disabled={order.status !== "ordered" || order.dueAmount < 0.01}
-                          >
-                            <CreditCard className="mr-2 h-4 w-4" />
-                            <span>Add Payment</span>
-                          </DropdownMenuItem>
+                          {/* Update Order - requires 'edit' permission and non-completed/cancelled status */}
+                          <Can perform="edit">
+                            <DropdownMenuItem
+                              onClick={() => openUpdateForm(order.id)}
+                              disabled={order.status === "completed" || order.status === "cancelled"}
+                            >
+                              <Edit className="mr-2 h-4 w-4" />
+                              <span>Update Order</span>
+                            </DropdownMenuItem>
+                          </Can>
 
-                          {/* Cancel Order */}
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <DropdownMenuItem 
-                                onSelect={(e) => e.preventDefault()} 
-                                disabled={order.status !== "ordered"} 
-                                className="text-red-600 focus:text-red-600"
-                              >
-                                <XCircle className="mr-2 h-4 w-4" />
-                                <span>Cancel Order</span>
-                              </DropdownMenuItem>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>Are you sure you want to cancel?</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  This will cancel purchase order <strong>{order.order_number}</strong> and reverse all financial impacts. This action cannot be undone.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Close</AlertDialogCancel>
-                                <AlertDialogAction 
-                                  onClick={() => handleCancelOrder(order.id)} 
-                                  className="bg-red-600 hover:bg-red-700"
+                          {/* Add Payment - requires 'edit' permission and eligible order */}
+                          <Can perform="edit">
+                            <DropdownMenuItem
+                              onClick={() => openPaymentForm(order.id)}
+                              disabled={order.status !== "ordered" || order.dueAmount < 0.01}
+                            >
+                              <CreditCard className="mr-2 h-4 w-4" />
+                              <span>Add Payment</span>
+                            </DropdownMenuItem>
+                          </Can>
+
+                          {/* Cancel Order - requires 'delete' permission and ordered status */}
+                          <Can perform="delete">
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <DropdownMenuItem
+                                  onSelect={(e) => e.preventDefault()}
+                                  disabled={order.status !== "ordered"}
+                                  className="text-red-600 focus:text-red-600"
                                 >
-                                  Confirm Cancel
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
+                                  <XCircle className="mr-2 h-4 w-4" />
+                                  <span>Cancel Order</span>
+                                </DropdownMenuItem>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Are you sure you want to cancel?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This will cancel purchase order <strong>{order.order_number}</strong> and reverse all financial impacts. This action cannot be undone.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Close</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => handleCancelOrder(order.id)}
+                                    className="bg-red-600 hover:bg-red-700"
+                                  >
+                                    Confirm Cancel
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </Can>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -382,11 +458,11 @@ const PurchaseOrderList: React.FC = () => {
             <Pagination>
               <PaginationContent>
                 <PaginationItem>
-                  <PaginationPrevious 
-                    href="#" 
-                    onClick={(e) => { e.preventDefault(); handlePreviousPage(); }} 
-                    aria-disabled={currentPage === 1} 
-                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} 
+                  <PaginationPrevious
+                    href="#"
+                    onClick={(e) => { e.preventDefault(); handlePreviousPage(); }}
+                    aria-disabled={currentPage === 1}
+                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
                   />
                 </PaginationItem>
                 {generatePageNumbers().map((page, index) => (
@@ -394,9 +470,9 @@ const PurchaseOrderList: React.FC = () => {
                     {page === '...' ? (
                       <span className="px-4 py-2">...</span>
                     ) : (
-                      <PaginationLink 
-                        href="#" 
-                        isActive={currentPage === page} 
+                      <PaginationLink
+                        href="#"
+                        isActive={currentPage === page}
                         onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}
                       >
                         {page}
@@ -405,11 +481,11 @@ const PurchaseOrderList: React.FC = () => {
                   </PaginationItem>
                 ))}
                 <PaginationItem>
-                  <PaginationNext 
-                    href="#" 
-                    onClick={(e) => { e.preventDefault(); handleNextPage(); }} 
-                    aria-disabled={currentPage === totalPages} 
-                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} 
+                  <PaginationNext
+                    href="#"
+                    onClick={(e) => { e.preventDefault(); handleNextPage(); }}
+                    aria-disabled={currentPage === totalPages}
+                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
                   />
                 </PaginationItem>
               </PaginationContent>
@@ -417,7 +493,7 @@ const PurchaseOrderList: React.FC = () => {
           </CardFooter>
         )}
       </Card>
-      
+
       {isUpdateFormOpen && selectedOrderId && (
         <POUpdateForm
           key={`update-${selectedOrderId}`}

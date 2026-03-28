@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { MoreHorizontal, Search, Loader2, PlusCircle, CheckCircle, Banknote } from "lucide-react"; // Added Banknote icon
+import { MoreHorizontal, Search, Loader2, PlusCircle, CheckCircle, Banknote, ShieldX } from "lucide-react";
 import { useDebounce } from "use-debounce";
 
 // Server Actions & Types
@@ -20,11 +20,8 @@ import { toast } from "sonner";
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationLink, PaginationNext, PaginationEllipsis } from "@/components/ui/pagination";
 import ReturnStatusBadge from "./ReturnStatusBadge";
 import { formatCurrency } from "@/lib/utils/utils";
-
-// --- NEW ---
-// A simple modal component will be needed for processing refunds.
-// For now, we can use a simple prompt or navigate to a new page.
-// We will add a placeholder for a refund processing modal/action.
+import { useAuth } from "@/context/AuthContext";
+import { Can } from "@/components/Can";
 import { useRouter } from "next/navigation";
 
 
@@ -34,6 +31,7 @@ const formatDate = (dateString: string | null | undefined): string => {
 };
 
 export default function PurchaseReturnsTable() {
+  const { can, loading: authLoading } = useAuth();
   const [returns, setReturns] = useState<PurchaseReturn[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,12 +41,22 @@ export default function PurchaseReturnsTable() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const pageSize = 10;
-  
-  // --- NEW ---
+
   const router = useRouter();
 
+  // Permission checks
+  const canView = can('view');
+  const canCreate = can('add');
+  const canApprove = can('approve');
+  const canEdit = can('edit');
+  const canDelete = can('delete');
 
   const fetchPurchaseReturns = useCallback(async () => {
+    if (!canView) {
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
     try {
@@ -61,18 +69,25 @@ export default function PurchaseReturnsTable() {
     } finally {
       setIsLoading(false);
     }
-  }, [currentPage, debouncedSearchTerm]);
+  }, [currentPage, debouncedSearchTerm, canView]);
 
   useEffect(() => {
-    fetchPurchaseReturns();
-  }, [fetchPurchaseReturns]);
+    if (!authLoading) {
+      fetchPurchaseReturns();
+    }
+  }, [fetchPurchaseReturns, authLoading]);
 
   useEffect(() => {
     setCurrentPage(1);
   }, [debouncedSearchTerm]);
 
   const handleDelete = useCallback(async (id: number) => {
-    if (!confirm(`Are you sure you want to delete Purchase Return Claim #${id}?`)) return;
+    if (!canDelete) {
+      toast.error("You don't have permission to delete purchase returns.");
+      return;
+    }
+
+    if (!confirm(`Are you sure you want to delete Purchase Return Claim #${id}? This action cannot be undone.`)) return;
     try {
       await deletePurchaseReturn(id);
       toast.success(`Purchase Return Claim #${id} deleted.`);
@@ -80,11 +95,14 @@ export default function PurchaseReturnsTable() {
     } catch (err: any) {
       toast.error(`Failed to delete Purchase Return Claim #${id}.`, { description: err.message });
     }
-  }, [fetchPurchaseReturns]);
+  }, [fetchPurchaseReturns, canDelete]);
 
-  // --- MODIFIED ---
-  // The 'approve' action now just changes the status, it doesn't mention credit.
   const handleApprove = useCallback(async (id: number) => {
+    if (!canApprove) {
+      toast.error("You don't have permission to approve return claims.");
+      return;
+    }
+
     if (!confirm(`This will approve the return claim and make it ready for refund processing. Continue?`)) return;
     try {
       await approvePurchaseReturn(id);
@@ -95,16 +113,15 @@ export default function PurchaseReturnsTable() {
     } catch (err: any) {
       toast.error(`Failed to approve Purchase Return #${id}.`, { description: err.message });
     }
-  }, [fetchPurchaseReturns]);
+  }, [fetchPurchaseReturns, canApprove]);
 
-  // --- NEW ---
-  // This action will handle navigating to the refund processing page/modal.
   const handleProcessRefund = (id: number) => {
-    // You can either open a modal here or navigate to a dedicated page.
-    // Navigating is often simpler to start with.
+    if (!canEdit) {
+      toast.error("You don't have permission to process refunds.");
+      return;
+    }
     router.push(`/Inventory/returnorexchange/returns/${id}/process-refund`);
   };
-
 
   const handlePageChange = (page: number) => {
     if (page >= 1 && page <= totalPages) {
@@ -128,6 +145,30 @@ export default function PurchaseReturnsTable() {
     return items;
   }, [currentPage, totalPages]);
 
+  // Loading state
+  if (authLoading) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // Access denied for view
+  if (!canView) {
+    return (
+      <Card className="shadow-sm">
+        <CardContent className="p-8 text-center">
+          <div className="flex flex-col items-center gap-4">
+            <ShieldX className="h-12 w-12 text-red-600" />
+            <h3 className="text-lg font-semibold text-red-600">Access Denied</h3>
+            <p className="text-muted-foreground">You do not have permission to view purchase returns.</p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card className="shadow-sm">
       <CardHeader className="flex flex-row items-center justify-between gap-4">
@@ -146,12 +187,15 @@ export default function PurchaseReturnsTable() {
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        <Button asChild>
-          <Link href="/Inventory/returnorexchange/returns/create">
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Create Return
-          </Link>
-        </Button>
+        {/* Create Return button - requires 'add' permission */}
+        {canCreate && (
+          <Button asChild>
+            <Link href="/Inventory/returnorexchange/returns/create">
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Create Return
+            </Link>
+          </Button>
+        )}
       </CardHeader>
       <CardContent>
         {isLoading && returns.length === 0 ? (
@@ -196,61 +240,93 @@ export default function PurchaseReturnsTable() {
                       <TableCell><ReturnStatusBadge status={pr.status} /></TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>
-                          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem asChild><Link href={`/Inventory/returnorexchange/returns/${pr.id}`}>View Details</Link></DropdownMenuItem>
-                            
-                            {/* --- MODIFIED: Conditional Actions --- */}
-                            {pr.status === PurchaseReturnStatus.PENDING_CLAIM && (
+
+                            {/* View Details - requires 'view' permission */}
+                            <DropdownMenuItem asChild>
+                              <Link href={`/Inventory/returnorexchange/returns/${pr.id}`}>
+                                View Details
+                              </Link>
+                            </DropdownMenuItem>
+
+                            {/* Approve Claim - requires 'approve' permission and PENDING status */}
+                            {pr.status === PurchaseReturnStatus.PENDING_CLAIM && canApprove && (
                               <DropdownMenuItem onClick={() => handleApprove(pr.id)}>
                                 <CheckCircle className="mr-2 h-4 w-4" />
                                 Approve Claim
                               </DropdownMenuItem>
                             )}
 
-                            {pr.status === PurchaseReturnStatus.APPROVED && (
+                            {/* Process Refund - requires 'edit' permission and APPROVED status */}
+                            {pr.status === PurchaseReturnStatus.APPROVED && canEdit && (
                               <DropdownMenuItem onClick={() => handleProcessRefund(pr.id)}>
                                 <Banknote className="mr-2 h-4 w-4" />
                                 Process Refund
                               </DropdownMenuItem>
                             )}
-                            
+
                             <DropdownMenuSeparator />
-                            
-                            {/* Can only delete claims that are not yet processed */}
-                            {pr.status !== PurchaseReturnStatus.PROCESSED && (
-                              <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(pr.id)}>
+
+                            {/* Delete Claim - requires 'delete' permission and not processed */}
+                            {pr.status !== PurchaseReturnStatus.PROCESSED && canDelete && (
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onClick={() => handleDelete(pr.id)}
+                              >
                                 Delete Claim
                               </DropdownMenuItem>
                             )}
-
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   ))
                 ) : (
-                  <TableRow><TableCell colSpan={7} className="h-24 text-center">No purchase returns found.</TableCell></TableRow>
+                  <TableRow>
+                    <TableCell colSpan={7} className="h-24 text-center">
+                      No purchase returns found.
+                    </TableCell>
+                  </TableRow>
                 )}
               </TableBody>
             </Table>
             {totalPages > 1 && (
               <Pagination className="mt-6">
                 <PaginationContent>
-                  <PaginationItem><PaginationPrevious onClick={() => handlePageChange(currentPage - 1)} aria-disabled={currentPage === 1} /></PaginationItem>
+                  <PaginationItem>
+                    <PaginationPrevious
+                      onClick={() => handlePageChange(currentPage - 1)}
+                      aria-disabled={currentPage === 1}
+                      className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
+                    />
+                  </PaginationItem>
                   {paginationItems.map((item, index) => (
                     <PaginationItem key={index}>
                       {item === '...' ? (
                         <PaginationEllipsis />
                       ) : (
-                        <PaginationLink onClick={() => handlePageChange(item as number)} isActive={currentPage === item}>
+                        <PaginationLink
+                          onClick={() => handlePageChange(item as number)}
+                          isActive={currentPage === item}
+                        >
                           {item}
                         </PaginationLink>
                       )}
                     </PaginationItem>
                   ))}
-                  <PaginationItem><PaginationNext onClick={() => handlePageChange(currentPage + 1)} aria-disabled={currentPage === totalPages} /></PaginationItem>
+                  <PaginationItem>
+                    <PaginationNext
+                      onClick={() => handlePageChange(currentPage + 1)}
+                      aria-disabled={currentPage === totalPages}
+                      className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
+                    />
+                  </PaginationItem>
                 </PaginationContent>
               </Pagination>
             )}

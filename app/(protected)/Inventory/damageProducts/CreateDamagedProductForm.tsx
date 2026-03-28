@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast, Toaster } from 'sonner';
-import { Loader2, Search, Trash2 } from 'lucide-react';
+import { Loader2, Search, Trash2, ShieldX } from 'lucide-react';
+import Link from 'next/link';
 
 import * as DamagedProductApi from './actions/DamageProductsactions';
 import * as T from './types/DamageProductsTypes';
@@ -21,21 +22,23 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getWarehouses } from '@/app/(protected)/Settings/warehouse/actions/Warehouseactions';
 import { Warehouse } from '@/app/(protected)/Settings/warehouse/types/WarehouseTypes';
+import { useAuth } from '@/context/AuthContext';
 
 // Define the form values type explicitly
 type FormValues = {
-  reason: string;
-  warehouse?: number | null;
-  items: Array<{
-    product: number;
-    quantity: number;
-  }>;
+    reason: string;
+    warehouse?: number | null;
+    items: Array<{
+        product: number;
+        quantity: number;
+    }>;
 };
 
 export default function CreateMultipleDamagedProductsForm() {
     const router = useRouter();
+    const { can } = useAuth();
     const [isSubmitting, setIsSubmitting] = useState(false);
-    
+
     const [productSearch, setProductSearch] = useState('');
     const [productResults, setProductResults] = useState<Product[]>([]);
     const [isProductLoading, setIsProductLoading] = useState(false);
@@ -43,6 +46,24 @@ export default function CreateMultipleDamagedProductsForm() {
 
     const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
     const [isWarehouseLoading, setIsWarehouseLoading] = useState(true);
+
+    // Check 'add' permission
+    if (!can('add')) {
+        return (
+            <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+                <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+                    <div className="flex flex-col items-center gap-4">
+                        <ShieldX className="h-12 w-12 text-red-600" />
+                        <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                        <p className="text-red-600">You do not have permission to report damaged products.</p>
+                        <Link href="/Inventory/damageProducts">
+                            <Button variant="outline">Back to List</Button>
+                        </Link>
+                    </div>
+                </Card>
+            </div>
+        );
+    }
 
     const form = useForm<FormValues>({
         resolver: zodResolver(T.createMultipleDamagedProductsPayloadSchema),
@@ -117,7 +138,7 @@ export default function CreateMultipleDamagedProductsForm() {
         try {
             await DamagedProductApi.createMultipleDamagedProducts(values);
             toast.success("Damaged products reported successfully!", { id: toastId });
-            router.push('/Inventory/damaged-products');
+            router.push('/Inventory/damageProducts');
         } catch (error: any) {
             toast.error("Failed to report products.", { id: toastId, description: error?.message });
         } finally {
@@ -188,17 +209,17 @@ export default function CreateMultipleDamagedProductsForm() {
                                 <FormLabel>Add Products</FormLabel>
                                 <div className="relative">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                    <Input 
-                                        placeholder="Search by name or SKU..." 
-                                        value={productSearch} 
-                                        onChange={(e) => setProductSearch(e.target.value)} 
+                                    <Input
+                                        placeholder="Search by name or SKU..."
+                                        value={productSearch}
+                                        onChange={(e) => setProductSearch(e.target.value)}
                                         className="pl-10"
                                     />
                                 </div>
                                 {productSearch && (
                                     <div className="relative">
                                         <div className="absolute z-10 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto mt-1">
-                                            {isProductLoading ? <div className="p-4 text-center">Loading...</div> : 
+                                            {isProductLoading ? <div className="p-4 text-center">Loading...</div> :
                                                 productResults.length > 0 ? productResults.map(p => (
                                                     <div key={p.id} onClick={() => handleProductSelect(p)} className="p-3 hover:bg-muted cursor-pointer">
                                                         <p className="font-medium">{p.product_name}</p>
@@ -229,11 +250,11 @@ export default function CreateMultipleDamagedProductsForm() {
                                                             render={({ field }) => (
                                                                 <FormItem>
                                                                     <FormControl>
-                                                                        <Input 
-                                                                            type="number" 
+                                                                        <Input
+                                                                            type="number"
                                                                             value={field.value}
-                                                                            onChange={(e) => handleQuantityChange(index, e.target.value)} 
-                                                                            min="1" 
+                                                                            onChange={(e) => handleQuantityChange(index, e.target.value)}
+                                                                            min="1"
                                                                         />
                                                                     </FormControl>
                                                                     <FormMessage />

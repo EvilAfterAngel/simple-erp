@@ -1,11 +1,11 @@
-// app\(protected)\Inventory\returnorexchange\returns\create\page.tsx
+//app\(protected)\Inventory\returnorexchange\returns\create\page.tsx
 "use client";
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, ArrowLeft, Save, PlusCircle, Trash2 } from "lucide-react";
+import { Loader2, ArrowLeft, Save, PlusCircle, Trash2, ShieldX } from "lucide-react";
 import { createPurchaseReturn } from "../../actions/PRactions";
 import { getValidAccessToken } from "@/lib/auth";
 import { API_BASE_URL } from "@/config/defaults";
@@ -18,7 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Toaster, toast } from "sonner";
 import { purchaseReturnFormSchema, PurchaseReturnFormValues } from "../../types/PRtype";
-
+import { useAuth } from "@/context/AuthContext";
+import Link from "next/link";
 
 interface PODetail {
   id: number;
@@ -36,10 +37,15 @@ interface FullPurchaseOrder {
 
 export default function PurchaseReturnCreatePage() {
   const router = useRouter();
+  const { can, loading: authLoading } = useAuth();
   const [purchaseOrders, setPurchaseOrders] = useState<FullPurchaseOrder[]>([]);
   const [selectedPO, setSelectedPO] = useState<FullPurchaseOrder | null>(null);
   const [isLoadingPOs, setIsLoadingPOs] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Permission checks
+  const canCreate = can('add');
+  const canView = can('view');
 
   const form = useForm<PurchaseReturnFormValues>({
     resolver: zodResolver(purchaseReturnFormSchema),
@@ -60,6 +66,11 @@ export default function PurchaseReturnCreatePage() {
 
   useEffect(() => {
     const fetchPurchaseOrders = async () => {
+      if (!canView) {
+        setIsLoadingPOs(false);
+        return;
+      }
+
       setIsLoadingPOs(true);
       try {
         const accessToken = await getValidAccessToken();
@@ -78,10 +89,18 @@ export default function PurchaseReturnCreatePage() {
         setIsLoadingPOs(false);
       }
     };
-    fetchPurchaseOrders();
-  }, []);
+
+    if (!authLoading) {
+      fetchPurchaseOrders();
+    }
+  }, [canView, authLoading]);
 
   const handlePOChange = async (poId: string) => {
+    if (!canCreate) {
+      toast.error("You don't have permission to create purchase returns.");
+      return;
+    }
+
     form.setValue("purchase_order", poId);
     form.setValue("details", []);
     setSelectedPO(null);
@@ -103,6 +122,11 @@ export default function PurchaseReturnCreatePage() {
   };
 
   const addItemToReturn = () => {
+    if (!canCreate) {
+      toast.error("You don't have permission to add items to return.");
+      return;
+    }
+
     const productId = form.getValues("temp_product");
     const quantity = parseInt(form.getValues("temp_quantity") || "0", 10);
     const reason = form.getValues("temp_reason");
@@ -114,10 +138,10 @@ export default function PurchaseReturnCreatePage() {
 
     const productDetail = selectedPO?.details.find(d => d.product.toString() === productId);
     if (!productDetail) return;
-    
+
     if (quantity > productDetail.quantity) {
-      toast.error("Validation Error", { 
-        description: `Return quantity (${quantity}) cannot exceed ordered quantity (${productDetail.quantity}).` 
+      toast.error("Validation Error", {
+        description: `Return quantity (${quantity}) cannot exceed ordered quantity (${productDetail.quantity}).`
       });
       return;
     }
@@ -135,46 +159,80 @@ export default function PurchaseReturnCreatePage() {
       reason: reason,
       max_quantity: productDetail.quantity,
     });
-    
+
     form.setValue("temp_product", "");
     form.setValue("temp_quantity", "");
     form.setValue("temp_reason", "");
   };
 
   const onSubmit = async (values: PurchaseReturnFormValues) => {
-  setIsSubmitting(true);
-  try {
-    const purchaseOrderId = parseInt(values.purchase_order, 10);
-    if (isNaN(purchaseOrderId)) {
-      throw new Error("Invalid purchase order ID");
+    // Check create permission
+    if (!canCreate) {
+      toast.error("You don't have permission to create purchase returns.");
+      return;
     }
 
-    const payload = {
-      purchase_order: purchaseOrderId,
-      notes: values.notes,
-      details: values.details.map(item => ({
-        product: item.product,
-        quantity: item.quantity,
-        reason: item.reason,
-      })),
-    };
+    setIsSubmitting(true);
+    try {
+      const purchaseOrderId = parseInt(values.purchase_order, 10);
+      if (isNaN(purchaseOrderId)) {
+        throw new Error("Invalid purchase order ID");
+      }
 
-    const newReturn = await createPurchaseReturn(payload);
+      const payload = {
+        purchase_order: purchaseOrderId,
+        notes: values.notes,
+        details: values.details.map(item => ({
+          product: item.product,
+          quantity: item.quantity,
+          reason: item.reason,
+        })),
+      };
 
-    toast.success("Purchase Return created successfully!", {
-      description: `Return claim #${newReturn.id} has been created.`,
-    });
+      const newReturn = await createPurchaseReturn(payload);
 
-    // IMPROVED: Redirect to the detail page instead of the list
-    router.push(`/Inventory/returnorexchange/returns/${newReturn.id}`);
-    
-  } catch (err: any) {
-    const errorMsg = err.message || "An unknown error occurred.";
-    toast.error("Creation Failed", { description: errorMsg });
-  } finally {
-    setIsSubmitting(false);
+      toast.success("Purchase Return created successfully!", {
+        description: `Return claim #${newReturn.id} has been created.`,
+      });
+
+      router.push(`/Inventory/returnorexchange/returns/${newReturn.id}`);
+
+    } catch (err: any) {
+      const errorMsg = err.message || "An unknown error occurred.";
+      toast.error("Creation Failed", { description: errorMsg });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Loading state
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
   }
-};
+
+  // Access denied for create
+  if (!canCreate) {
+    return (
+      <div className="w-full max-w-4xl mx-auto mt-8 text-center">
+        <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50 dark:bg-red-900/20">
+          <div className="flex flex-col items-center gap-4">
+            <ShieldX className="h-12 w-12 text-red-600 dark:text-red-400" />
+            <h1 className="text-2xl font-bold text-red-700 dark:text-red-300">Access Denied</h1>
+            <p className="text-red-600 dark:text-red-400">
+              You do not have permission to create purchase returns.
+            </p>
+            <Link href="/Inventory/returnorexchange">
+              <Button variant="outline">Back to Returns</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-4xl mx-auto mt-8 p-4">
@@ -188,7 +246,7 @@ export default function PurchaseReturnCreatePage() {
           <p className="text-muted-foreground">Start a claim for a received Purchase Order.</p>
         </div>
       </div>
-      
+
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <Card>
@@ -200,9 +258,9 @@ export default function PurchaseReturnCreatePage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Purchase Order</FormLabel>
-                    <Select 
-                      onValueChange={handlePOChange} 
-                      defaultValue={field.value} 
+                    <Select
+                      onValueChange={handlePOChange}
+                      defaultValue={field.value}
                       disabled={isLoadingPOs || isSubmitting}
                     >
                       <FormControl>
@@ -260,9 +318,9 @@ export default function PurchaseReturnCreatePage() {
                       <FormItem>
                         <FormLabel>Return Quantity</FormLabel>
                         <FormControl>
-                          <Input 
-                            type="number" 
-                            placeholder="0" 
+                          <Input
+                            type="number"
+                            placeholder="0"
                             {...field}
                             onChange={(e) => field.onChange(e.target.value)}
                           />
@@ -294,7 +352,12 @@ export default function PurchaseReturnCreatePage() {
                   />
                 </div>
                 <div className="flex justify-end mt-4">
-                  <Button type="button" variant="outline" onClick={addItemToReturn}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={addItemToReturn}
+                    disabled={!canCreate}
+                  >
                     <PlusCircle className="mr-2 h-4 w-4" /> Add Item
                   </Button>
                 </div>
@@ -322,10 +385,10 @@ export default function PurchaseReturnCreatePage() {
                         <TableCell>{item.quantity}</TableCell>
                         <TableCell className="capitalize">{item.reason?.replace(/_/g, " ")}</TableCell>
                         <TableCell className="text-right">
-                          <Button 
-                            type="button" 
-                            variant="ghost" 
-                            size="icon" 
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => remove(index)}
                           >
                             <Trash2 className="h-4 w-4 text-destructive" />
@@ -335,10 +398,10 @@ export default function PurchaseReturnCreatePage() {
                     ))}
                   </TableBody>
                 </Table>
-                <FormField 
-                  control={form.control} 
-                  name="details" 
-                  render={() => <FormMessage className="mt-2" />} 
+                <FormField
+                  control={form.control}
+                  name="details"
+                  render={() => <FormMessage className="mt-2" />}
                 />
               </CardContent>
             </Card>
@@ -354,9 +417,9 @@ export default function PurchaseReturnCreatePage() {
                   <FormItem>
                     <FormLabel>Notes (Optional)</FormLabel>
                     <FormControl>
-                      <Textarea 
-                        placeholder="Add any general notes about this return claim..." 
-                        {...field} 
+                      <Textarea
+                        placeholder="Add any general notes about this return claim..."
+                        {...field}
                       />
                     </FormControl>
                     <FormMessage />

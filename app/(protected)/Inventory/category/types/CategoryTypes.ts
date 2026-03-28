@@ -1,3 +1,4 @@
+//app\(protected)\Inventory\category\types\CategoryTypes.ts
 import { z } from 'zod';
 
 export interface PaginatedResponse<T> {

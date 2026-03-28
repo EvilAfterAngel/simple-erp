@@ -1,3 +1,4 @@
+//app\(protected)\Inventory\brand\types\BrandTypes.ts
 export interface PaginatedResponse<T> {
     count: number;
     next: string | null;

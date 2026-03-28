@@ -48,6 +48,7 @@ export default function DamagedProductDetail({ id }: { id: number }) {
         return <div>Record not found</div>;
     }
 
+    // Check 'view' permission
     if (!can('view')) {
         return (
             <div className="w-full max-w-7xl mx-auto mt-8 text-center">
@@ -65,7 +66,7 @@ export default function DamagedProductDetail({ id }: { id: number }) {
     return (
         <div className="w-full max-w-4xl mx-auto mt-8">
             <Toaster richColors position="top-right" />
-            
+
             <Button variant="ghost" onClick={() => router.back()} className="mb-4">
                 <ArrowLeft className="mr-2 h-4 w-4" /> Back
             </Button>
@@ -141,7 +142,8 @@ export default function DamagedProductDetail({ id }: { id: number }) {
                         <Button variant="outline" onClick={() => router.back()}>
                             Close
                         </Button>
-                        {can('change') && record.is_active && (
+                        {/* Edit button - requires 'edit' permission AND active record */}
+                        {can('edit') && record.is_active && (
                             <Link href={`/Inventory/damageProducts/${record.id}/edit`}>
                                 <Button>Edit Record</Button>
                             </Link>

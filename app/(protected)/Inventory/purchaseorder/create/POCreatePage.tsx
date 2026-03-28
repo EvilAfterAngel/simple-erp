@@ -6,7 +6,7 @@ import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Loader2, Search, Package, X, ArrowLeft, ShieldX } from "lucide-react";
+import { Loader2, Search, Package, X, ArrowLeft, ShieldX, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +25,7 @@ import { getWarehouses } from '@/app/(protected)/Settings/warehouse/actions/Ware
 import { getProducts } from '../../product-catalogs/actions/products';
 import { createPurchaseOrder } from '../actions/POactions';
 import { useAuth } from '@/context/AuthContext';
+import { Can } from '@/components/Can';
 
 const formSchema = z.object({
     supplier_id: z.number().min(1, "Supplier is required."),
@@ -60,7 +61,11 @@ const POCreatePage: React.FC = () => {
     const [isWarehouseLoading, setIsWarehouseLoading] = useState(false);
     const [isProductLoading, setIsProductLoading] = useState(false);
     const [allProducts, setAllProducts] = useState<Product[]>([]);
-    const { can, loading } = useAuth();
+    const { can, loading: authLoading } = useAuth();
+
+    // Permission checks
+    const canCreate = can('add');
+    const canView = can('view');
 
     const form = useForm<FormData>({
         resolver: zodResolver(formSchema),
@@ -72,65 +77,77 @@ const POCreatePage: React.FC = () => {
             note: "",
         }
     });
-    
+
     const { fields, append, remove } = useFieldArray({ control: form.control, name: "details" });
 
+    // Fetch suppliers - only if user has view permission
     useEffect(() => {
         const fetchSuppliers = async () => {
+            if (!canView) return;
             if (supplierSearch.trim().length < 2) { setSupplierResults([]); return; }
             setIsSupplierLoading(true);
             try {
                 const response = await getSuppliers({ search: supplierSearch, page_size: 10 });
                 setSupplierResults(response.results);
-            } catch (error) { toast.error("Could not fetch suppliers."); } 
-            finally { setIsSupplierLoading(false); }
+            } catch (error) {
+                toast.error("Could not fetch suppliers.");
+            } finally {
+                setIsSupplierLoading(false);
+            }
         };
         const debounceTimer = setTimeout(() => fetchSuppliers(), 300);
         return () => clearTimeout(debounceTimer);
-    }, [supplierSearch]);
+    }, [supplierSearch, canView]);
 
+    // Fetch warehouses - only if user has view permission
     useEffect(() => {
         const fetchWarehouses = async () => {
+            if (!canView) return;
             if (warehouseSearch.trim().length < 2) { setWarehouseResults([]); return; }
             setIsWarehouseLoading(true);
             try {
                 const response = await getWarehouses({ search: warehouseSearch, page_size: 10 });
                 setWarehouseResults(response.results);
-            } catch (error) { toast.error("Could not fetch warehouses."); } 
-            finally { setIsWarehouseLoading(false); }
+            } catch (error) {
+                toast.error("Could not fetch warehouses.");
+            } finally {
+                setIsWarehouseLoading(false);
+            }
         };
         const debounceTimer = setTimeout(() => fetchWarehouses(), 300);
         return () => clearTimeout(debounceTimer);
-    }, [warehouseSearch]);
+    }, [warehouseSearch, canView]);
 
+    // Fetch products - only if user has view permission
     useEffect(() => {
         const fetchProducts = async () => {
-            if (productSearch.trim().length < 2) { 
-                setProductResults([]); 
-                return; 
+            if (!canView) return;
+            if (productSearch.trim().length < 2) {
+                setProductResults([]);
+                return;
             }
             setIsProductLoading(true);
             try {
                 const params = { search: productSearch, page_size: 10 };
                 const response = await getProducts(params);
                 setProductResults(response.results || []);
-            } catch (error) { 
-                toast.error("Could not fetch products."); 
-            } finally { 
-                setIsProductLoading(false); 
+            } catch (error) {
+                toast.error("Could not fetch products.");
+            } finally {
+                setIsProductLoading(false);
             }
         };
         const debounceTimer = setTimeout(() => fetchProducts(), 300);
         return () => clearTimeout(debounceTimer);
-    }, [productSearch]);
+    }, [productSearch, canView]);
 
-    useEffect(() => { 
-        if (selectedProduct) { 
-            setAddQuantity(1); 
-            setAddDiscount(0); 
-            setAddTax(0); 
-            setAddVat(0); 
-        } 
+    useEffect(() => {
+        if (selectedProduct) {
+            setAddQuantity(1);
+            setAddDiscount(0);
+            setAddTax(0);
+            setAddVat(0);
+        }
     }, [selectedProduct]);
 
     const watchedDetails = form.watch("details");
@@ -153,7 +170,7 @@ const POCreatePage: React.FC = () => {
         const lineTaxAmount = priceAfterDiscount * (taxPercent / 100);
         const lineVatAmount = priceAfterDiscount * (vatPercent / 100);
         const lineTotal = priceAfterDiscount + lineTaxAmount + lineVatAmount;
-        
+
         acc.subtotal += lineSubtotal;
         acc.discount += lineDiscountAmount;
         acc.tax += lineTaxAmount;
@@ -163,20 +180,32 @@ const POCreatePage: React.FC = () => {
     }, { subtotal: 0, discount: 0, tax: 0, vat: 0, grandTotal: 0 });
 
     const handleSupplierSelect = (supplier: Supplier) => {
+        if (!canCreate) {
+            toast.error("You don't have permission to create purchase orders.");
+            return;
+        }
         setSelectedSupplier(supplier);
         form.setValue('supplier_id', supplier.id, { shouldValidate: true });
         setSupplierSearch('');
         setSupplierResults([]);
     };
-    
+
     const handleWarehouseSelect = (warehouse: Warehouse) => {
+        if (!canCreate) {
+            toast.error("You don't have permission to create purchase orders.");
+            return;
+        }
         setSelectedWarehouse(warehouse);
         form.setValue('warehouse_id', warehouse.id, { shouldValidate: true });
         setWarehouseSearch('');
         setWarehouseResults([]);
     };
-    
+
     const handleProductSelect = (product: Product) => {
+        if (!canCreate) {
+            toast.error("You don't have permission to create purchase orders.");
+            return;
+        }
         setSelectedProduct(product);
         if (!allProducts.find(p => p.id === product.id)) {
             setAllProducts(prev => [...prev, product]);
@@ -186,18 +215,27 @@ const POCreatePage: React.FC = () => {
     }
 
     const addProductToOrder = () => {
+        if (!canCreate) {
+            toast.error("You don't have permission to add products to purchase order.");
+            return;
+        }
         if (!selectedProduct) return;
-        append({ 
-            product: selectedProduct.id, 
-            quantity: addQuantity, 
-            discount: addDiscount, 
-            tax: addTax, 
-            vat: addVat 
+        append({
+            product: selectedProduct.id,
+            quantity: addQuantity,
+            discount: addDiscount,
+            tax: addTax,
+            vat: addVat
         });
         setSelectedProduct(null);
     };
-    
+
     const onSubmit: SubmitHandler<FormData> = async (data) => {
+        if (!canCreate) {
+            toast.error("You don't have permission to create purchase orders.");
+            return;
+        }
+
         const payload: CreatePurchaseOrderPayload = {
             supplier_id: data.supplier_id,
             warehouse_id: data.warehouse_id,
@@ -220,7 +258,7 @@ const POCreatePage: React.FC = () => {
         }
     };
 
-    if (loading) {
+    if (authLoading) {
         return (
             <div className="flex items-center justify-center h-screen">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -228,26 +266,48 @@ const POCreatePage: React.FC = () => {
             </div>
         );
     }
-    
-    if (!can('add')) {
+
+    // Check create permission
+    if (!canCreate) {
         return (
             <div className="container mx-auto p-6 text-center">
-              <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50 dark:bg-red-900/20">
-                <div className="flex flex-col items-center gap-4">
-                  <ShieldX className="h-12 w-12 text-red-600 dark:text-red-400" />
-                  <h1 className="text-2xl font-bold text-red-700 dark:text-red-300">Access Denied</h1>
-                  <p className="text-red-600 dark:text-red-400">
-                    You do not have permission to create a new Purchase Order.
-                  </p>
-                  <Link href="/Inventory/purchaseorder">
-                    <Button variant="outline">Back to Purchase Orders</Button>
-                  </Link>
-                </div>
-              </Card>
+                <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50 dark:bg-red-900/20">
+                    <div className="flex flex-col items-center gap-4">
+                        <ShieldX className="h-12 w-12 text-red-600 dark:text-red-400" />
+                        <h1 className="text-2xl font-bold text-red-700 dark:text-red-300">Access Denied</h1>
+                        <p className="text-red-600 dark:text-red-400">
+                            You do not have permission to create a new Purchase Order.
+                        </p>
+                        <Link href="/Inventory/purchaseorder">
+                            <Button variant="outline">Back to Purchase Orders</Button>
+                        </Link>
+                    </div>
+                </Card>
             </div>
         );
     }
-    
+
+    // Check view permission for lookup data
+    if (!canView) {
+        return (
+            <div className="container mx-auto p-6 text-center">
+                <Card className="inline-block p-8 border-dashed border-yellow-500 bg-yellow-50 dark:bg-yellow-900/20">
+                    <div className="flex flex-col items-center gap-4">
+                        <EyeOff className="h-12 w-12 text-yellow-600 dark:text-yellow-400" />
+                        <h1 className="text-2xl font-bold text-yellow-700 dark:text-yellow-300">Limited Access</h1>
+                        <p className="text-yellow-600 dark:text-yellow-400">
+                            You have permission to create purchase orders but cannot view suppliers, warehouses, or products.
+                            Please contact your administrator.
+                        </p>
+                        <Link href="/Inventory/dashboard">
+                            <Button variant="outline">Go to Dashboard</Button>
+                        </Link>
+                    </div>
+                </Card>
+            </div>
+        );
+    }
+
     return (
         <div className="container mx-auto p-6 space-y-6">
             <div className="flex items-center space-x-4">
@@ -261,7 +321,7 @@ const POCreatePage: React.FC = () => {
                     Create Purchase Order
                 </h1>
             </div>
-            
+
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -295,11 +355,12 @@ const POCreatePage: React.FC = () => {
                                                             <TableCell>{product.product_name}</TableCell>
                                                             <TableCell>{formatCurrency(price)}</TableCell>
                                                             <TableCell>
-                                                                <Input 
-                                                                    type="number" 
-                                                                    {...form.register(`details.${index}.quantity`, { valueAsNumber: true })} 
-                                                                    className="w-20" 
+                                                                <Input
+                                                                    type="number"
+                                                                    {...form.register(`details.${index}.quantity`, { valueAsNumber: true })}
+                                                                    className="w-20"
                                                                     min="1"
+                                                                    disabled={!canCreate}
                                                                 />
                                                             </TableCell>
                                                             <TableCell>{discountPercent}%</TableCell>
@@ -307,14 +368,16 @@ const POCreatePage: React.FC = () => {
                                                                 {formatCurrency(total)}
                                                             </TableCell>
                                                             <TableCell>
-                                                                <Button 
-                                                                    type="button" 
-                                                                    variant="ghost" 
-                                                                    size="icon" 
-                                                                    onClick={() => remove(index)}
-                                                                >
-                                                                    <X className="h-4 w-4 text-destructive" />
-                                                                </Button>
+                                                                {canCreate && (
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="ghost"
+                                                                        size="icon"
+                                                                        onClick={() => remove(index)}
+                                                                    >
+                                                                        <X className="h-4 w-4 text-destructive" />
+                                                                    </Button>
+                                                                )}
                                                             </TableCell>
                                                         </TableRow>
                                                     );
@@ -338,19 +401,20 @@ const POCreatePage: React.FC = () => {
                             <div className="border rounded-lg p-6 bg-background">
                                 <h3 className="text-lg font-semibold mb-4">Supplier & Warehouse</h3>
                                 <div className="space-y-4">
-                                    <FormField 
-                                        control={form.control} 
-                                        name="supplier_id" 
+                                    <FormField
+                                        control={form.control}
+                                        name="supplier_id"
                                         render={() => (
                                             <FormItem>
                                                 <FormLabel>Supplier *</FormLabel>
                                                 <div className="relative">
                                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                                    <Input 
-                                                        placeholder="Search supplier..." 
-                                                        value={supplierSearch} 
-                                                        onChange={(e) => setSupplierSearch(e.target.value)} 
-                                                        className="pl-10" 
+                                                    <Input
+                                                        placeholder="Search supplier..."
+                                                        value={supplierSearch}
+                                                        onChange={(e) => setSupplierSearch(e.target.value)}
+                                                        className="pl-10"
+                                                        disabled={!canCreate}
                                                     />
                                                 </div>
                                                 {supplierSearch && (
@@ -359,9 +423,9 @@ const POCreatePage: React.FC = () => {
                                                             <div className="p-4 text-center">Loading...</div>
                                                         ) : (
                                                             supplierResults.map((s) => (
-                                                                <div 
-                                                                    key={s.id} 
-                                                                    className="p-3 hover:bg-muted cursor-pointer" 
+                                                                <div
+                                                                    key={s.id}
+                                                                    className="p-3 hover:bg-muted cursor-pointer"
                                                                     onClick={() => handleSupplierSelect(s)}
                                                                 >
                                                                     {s.supplier_name}
@@ -374,27 +438,28 @@ const POCreatePage: React.FC = () => {
                                             </FormItem>
                                         )}
                                     />
-                                    
+
                                     {selectedSupplier && (
                                         <div className="p-4 rounded-lg bg-muted/50">
                                             <p className="font-medium">{selectedSupplier.supplier_name}</p>
                                             <p className="text-sm text-primary">{selectedSupplier.supplier_telephone_number}</p>
                                         </div>
                                     )}
-                                    
-                                    <FormField 
-                                        control={form.control} 
-                                        name="warehouse_id" 
+
+                                    <FormField
+                                        control={form.control}
+                                        name="warehouse_id"
                                         render={() => (
                                             <FormItem>
                                                 <FormLabel>Deliver to Warehouse *</FormLabel>
                                                 <div className="relative">
                                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                                    <Input 
-                                                        placeholder="Search warehouse..." 
-                                                        value={warehouseSearch} 
-                                                        onChange={(e) => setWarehouseSearch(e.target.value)} 
-                                                        className="pl-10" 
+                                                    <Input
+                                                        placeholder="Search warehouse..."
+                                                        value={warehouseSearch}
+                                                        onChange={(e) => setWarehouseSearch(e.target.value)}
+                                                        className="pl-10"
+                                                        disabled={!canCreate}
                                                     />
                                                 </div>
                                                 {warehouseSearch && (
@@ -403,9 +468,9 @@ const POCreatePage: React.FC = () => {
                                                             <div className="p-4 text-center">Loading...</div>
                                                         ) : (
                                                             warehouseResults.map((w) => (
-                                                                <div 
-                                                                    key={w.id} 
-                                                                    className="p-3 hover:bg-muted cursor-pointer" 
+                                                                <div
+                                                                    key={w.id}
+                                                                    className="p-3 hover:bg-muted cursor-pointer"
                                                                     onClick={() => handleWarehouseSelect(w)}
                                                                 >
                                                                     {w.warehouse_name}
@@ -418,7 +483,7 @@ const POCreatePage: React.FC = () => {
                                             </FormItem>
                                         )}
                                     />
-                                    
+
                                     {selectedWarehouse && (
                                         <div className="p-4 rounded-lg bg-muted/50">
                                             <p className="font-medium">{selectedWarehouse.warehouse_name}</p>
@@ -428,93 +493,95 @@ const POCreatePage: React.FC = () => {
                                 </div>
                             </div>
 
-                            {/* Add Products Section */}
-                            <div className="border rounded-lg p-6 bg-background">
-                                <h3 className="text-lg font-semibold mb-4">Add Products</h3>
-                                <div className="space-y-4">
-                                    <div className="relative">
-                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                        <Input 
-                                            placeholder="Search product..." 
-                                            value={productSearch} 
-                                            onChange={(e) => setProductSearch(e.target.value)} 
-                                            className="pl-10" 
-                                        />
-                                    </div>
-                                    
-                                    {productSearch && (
-                                        <div className="absolute z-20 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto mt-1">
-                                            {isProductLoading ? (
-                                                <div className="p-4 text-center">Loading...</div>
-                                            ) : (
-                                                productResults.map((p) => (
-                                                    <div 
-                                                        key={p.id} 
-                                                        className="p-3 hover:bg-muted cursor-pointer" 
-                                                        onClick={() => handleProductSelect(p)}
-                                                    >
-                                                        {p.product_name}
-                                                    </div>
-                                                ))
-                                            )}
+                            {/* Add Products Section - Only show if user can create */}
+                            {canCreate && (
+                                <div className="border rounded-lg p-6 bg-background">
+                                    <h3 className="text-lg font-semibold mb-4">Add Products</h3>
+                                    <div className="space-y-4">
+                                        <div className="relative">
+                                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                            <Input
+                                                placeholder="Search product..."
+                                                value={productSearch}
+                                                onChange={(e) => setProductSearch(e.target.value)}
+                                                className="pl-10"
+                                            />
                                         </div>
-                                    )}
-                                    
-                                    {selectedProduct && (
-                                        <div className="p-4 rounded-lg bg-muted/50 space-y-4">
-                                            <p className="font-medium">{selectedProduct.product_name}</p>
-                                            <div className="grid grid-cols-2 gap-3">
-                                                <div>
-                                                    <Label>Qty</Label>
-                                                    <Input 
-                                                        type="number" 
-                                                        value={addQuantity} 
-                                                        onChange={e => setAddQuantity(Number(e.target.value) || 1)} 
-                                                        min="1" 
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <Label>Discount (%)</Label>
-                                                    <Input 
-                                                        type="number" 
-                                                        value={addDiscount} 
-                                                        onChange={e => setAddDiscount(Number(e.target.value) || 0)} 
-                                                        min="0" 
-                                                        max="100"
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <Label>Tax (%)</Label>
-                                                    <Input 
-                                                        type="number" 
-                                                        value={addTax} 
-                                                        onChange={e => setAddTax(Number(e.target.value) || 0)} 
-                                                        min="0" 
-                                                        max="100"
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <Label>VAT (%)</Label>
-                                                    <Input 
-                                                        type="number" 
-                                                        value={addVat} 
-                                                        onChange={e => setAddVat(Number(e.target.value) || 0)} 
-                                                        min="0" 
-                                                        max="100"
-                                                    />
-                                                </div>
+
+                                        {productSearch && (
+                                            <div className="absolute z-20 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto mt-1">
+                                                {isProductLoading ? (
+                                                    <div className="p-4 text-center">Loading...</div>
+                                                ) : (
+                                                    productResults.map((p) => (
+                                                        <div
+                                                            key={p.id}
+                                                            className="p-3 hover:bg-muted cursor-pointer"
+                                                            onClick={() => handleProductSelect(p)}
+                                                        >
+                                                            {p.product_name}
+                                                        </div>
+                                                    ))
+                                                )}
                                             </div>
-                                            <Button 
-                                                type="button" 
-                                                onClick={addProductToOrder} 
-                                                className="w-full"
-                                            >
-                                                Add to Order
-                                            </Button>
-                                        </div>
-                                    )}
+                                        )}
+
+                                        {selectedProduct && (
+                                            <div className="p-4 rounded-lg bg-muted/50 space-y-4">
+                                                <p className="font-medium">{selectedProduct.product_name}</p>
+                                                <div className="grid grid-cols-2 gap-3">
+                                                    <div>
+                                                        <Label>Qty</Label>
+                                                        <Input
+                                                            type="number"
+                                                            value={addQuantity}
+                                                            onChange={e => setAddQuantity(Number(e.target.value) || 1)}
+                                                            min="1"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <Label>Discount (%)</Label>
+                                                        <Input
+                                                            type="number"
+                                                            value={addDiscount}
+                                                            onChange={e => setAddDiscount(Number(e.target.value) || 0)}
+                                                            min="0"
+                                                            max="100"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <Label>Tax (%)</Label>
+                                                        <Input
+                                                            type="number"
+                                                            value={addTax}
+                                                            onChange={e => setAddTax(Number(e.target.value) || 0)}
+                                                            min="0"
+                                                            max="100"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <Label>VAT (%)</Label>
+                                                        <Input
+                                                            type="number"
+                                                            value={addVat}
+                                                            onChange={e => setAddVat(Number(e.target.value) || 0)}
+                                                            min="0"
+                                                            max="100"
+                                                        />
+                                                    </div>
+                                                </div>
+                                                <Button
+                                                    type="button"
+                                                    onClick={addProductToOrder}
+                                                    className="w-full"
+                                                >
+                                                    Add to Order
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
+                            )}
 
                             {/* Order Summary */}
                             <div className="border rounded-lg p-6 bg-background">

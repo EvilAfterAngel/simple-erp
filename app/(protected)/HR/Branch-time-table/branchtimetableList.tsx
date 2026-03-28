@@ -7,31 +7,31 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { 
-    Edit, Trash2, Plus, Check, X, Store, 
-    ClockArrowDown, ClockArrowUp, ArrowLeft, Search, 
-    XCircle, ChevronLeft, ChevronRight, ChevronsLeft, 
-    ChevronsRight, Globe 
+import {
+    Edit, Trash2, Plus, Check, X, Store,
+    ClockArrowDown, ClockArrowUp, ArrowLeft, Search,
+    XCircle, ChevronLeft, ChevronRight, ChevronsLeft,
+    ChevronsRight, Globe
 } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
-import { 
-    AlertDialog, AlertDialogAction, AlertDialogCancel, 
-    AlertDialogContent, AlertDialogDescription, AlertDialogFooter, 
-    AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger 
+import {
+    AlertDialog, AlertDialogAction, AlertDialogCancel,
+    AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
+    AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger
 } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { 
-    getBranchAttendanceSettings, 
-    createBranchAttendanceSetting, 
-    updateBranchAttendanceSetting, 
-    deleteBranchAttendanceSetting 
+import {
+    getBranchAttendanceSettings,
+    createBranchAttendanceSetting,
+    updateBranchAttendanceSetting,
+    deleteBranchAttendanceSetting
 } from '@/app/(protected)/HR/actions/HRactions';
-import { 
-    BranchAttendanceSetting, 
-    CreateBranchAttendanceSettingRequest, 
-    UpdateBranchAttendanceSettingRequest, 
-    paginatedBranchAttendanceSettingSchema 
+import {
+    BranchAttendanceSetting,
+    CreateBranchAttendanceSettingRequest,
+    UpdateBranchAttendanceSettingRequest,
+    paginatedBranchAttendanceSettingSchema
 } from '@/app/(protected)/HR/actions/HRschema';
 import { useDebounce } from "use-debounce";
 import { getAllBranches } from '@/app/(protected)/Settings/branch/actions/Branchactions';
@@ -40,15 +40,25 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { useDebouncedCallback } from "use-debounce";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 
 const ITEMS_PER_PAGE = 10;
+
+// Valid days array (must match backend)
+const VALID_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 // Editable fields only
 type FormDataState = {
     branch: number | null;
     clock_in_time: string;
     clock_out_time: string;
-    off_days: string;
+    off_days: string[];
     is_active: boolean;
 };
 
@@ -69,7 +79,7 @@ export default function BranchTimeTableList({ searchParams }: {
         branch: null,
         clock_in_time: "09:00",
         clock_out_time: "17:00",
-        off_days: "",
+        off_days: [],
         is_active: true,
     });
 
@@ -77,7 +87,7 @@ export default function BranchTimeTableList({ searchParams }: {
         branch: null,
         clock_in_time: "09:00",
         clock_out_time: "17:00",
-        off_days: "",
+        off_days: [],
         is_active: true,
     });
 
@@ -101,7 +111,7 @@ export default function BranchTimeTableList({ searchParams }: {
         setLoading(true);
         try {
             const responseData = await getBranchAttendanceSettings(page, ITEMS_PER_PAGE, 'branch__name', search);
-            
+
             // The schema now expects branch_name and branch_timezone from Django
             const parsedData = paginatedBranchAttendanceSettingSchema.parse(responseData);
 
@@ -146,6 +156,27 @@ export default function BranchTimeTableList({ searchParams }: {
         setter((prev) => ({ ...prev, [name]: processedValue }));
     };
 
+    // Handle off days checkbox toggle
+    const handleOffDayToggle = (day: string, isCreate: boolean) => {
+        if (isCreate) {
+            setCreateFormData(prev => {
+                const currentDays = prev.off_days;
+                const updatedDays = currentDays.includes(day)
+                    ? currentDays.filter(d => d !== day)
+                    : [...currentDays, day];
+                return { ...prev, off_days: updatedDays };
+            });
+        } else {
+            setEditFormData(prev => {
+                const currentDays = prev.off_days;
+                const updatedDays = currentDays.includes(day)
+                    ? currentDays.filter(d => d !== day)
+                    : [...currentDays, day];
+                return { ...prev, off_days: updatedDays };
+            });
+        }
+    };
+
     const handleCreateSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!createFormData.branch) {
@@ -154,17 +185,26 @@ export default function BranchTimeTableList({ searchParams }: {
         }
         setIsSubmitting(true);
         try {
+            // Convert off_days array to comma-separated string
             const createData: CreateBranchAttendanceSettingRequest = {
                 branch: createFormData.branch,
                 clock_in_time: createFormData.clock_in_time,
                 clock_out_time: createFormData.clock_out_time,
-                off_days: createFormData.off_days,
+                off_days: createFormData.off_days.join(', '),
                 is_active: createFormData.is_active,
             };
             await createBranchAttendanceSetting(createData);
             setShowForm(false);
             toast.success("Branch attendance setting created successfully!");
             fetchSettings(currentPage, debouncedSearchTerm);
+            // Reset form
+            setCreateFormData({
+                branch: null,
+                clock_in_time: "09:00",
+                clock_out_time: "17:00",
+                off_days: [],
+                is_active: true,
+            });
         } catch (error: any) {
             toast.error(error.message || "Failed to create setting");
         } finally {
@@ -175,11 +215,12 @@ export default function BranchTimeTableList({ searchParams }: {
     const handleUpdateSubmit = async (id: number) => {
         setIsSubmitting(true);
         try {
+            // Convert off_days array to comma-separated string
             const updateData: UpdateBranchAttendanceSettingRequest = {
                 branch: editFormData.branch!,
                 clock_in_time: editFormData.clock_in_time,
                 clock_out_time: editFormData.clock_out_time,
-                off_days: editFormData.off_days,
+                off_days: editFormData.off_days.join(', '),
                 is_active: editFormData.is_active,
             };
             await updateBranchAttendanceSetting(id, updateData);
@@ -207,12 +248,17 @@ export default function BranchTimeTableList({ searchParams }: {
     };
 
     const startEditing = (setting: BranchAttendanceSetting) => {
+        // Convert comma-separated off_days string to array
+        const offDaysArray = setting.off_days
+            ? setting.off_days.split(',').map(day => day.trim())
+            : [];
+
         setEditingId(setting.id);
         setEditFormData({
             branch: setting.branch,
-            clock_in_time: setting.clock_in_time.substring(0, 5), // Convert HH:MM:SS to HH:MM
+            clock_in_time: setting.clock_in_time.substring(0, 5),
             clock_out_time: setting.clock_out_time.substring(0, 5),
-            off_days: setting.off_days || "",
+            off_days: offDaysArray,
             is_active: setting.is_active,
         });
         setShowForm(false);
@@ -227,6 +273,32 @@ export default function BranchTimeTableList({ searchParams }: {
         setSearchTerm(value);
         setCurrentPage(1);
     }, 500);
+
+    // Off Days Checkbox Component
+    const OffDaysSelector = ({ offDays, onToggle, disabled = false }: {
+        offDays: string[],
+        onToggle: (day: string) => void,
+        disabled?: boolean
+    }) => (
+        <div className="grid grid-cols-2 gap-2 mt-2">
+            {VALID_DAYS.map((day) => (
+                <div key={day} className="flex items-center space-x-2">
+                    <Checkbox
+                        id={`off-day-${day}`}
+                        checked={offDays.includes(day)}
+                        onCheckedChange={() => onToggle(day)}
+                        disabled={disabled}
+                    />
+                    <Label
+                        htmlFor={`off-day-${day}`}
+                        className="text-sm font-normal cursor-pointer"
+                    >
+                        {day}
+                    </Label>
+                </div>
+            ))}
+        </div>
+    );
 
     return (
         <div className="container mx-auto py-8 space-y-6">
@@ -252,40 +324,82 @@ export default function BranchTimeTableList({ searchParams }: {
             {/* Create Form Modal */}
             {showForm && (
                 <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <Card className="w-full max-w-md shadow-lg border-2">
+                    <Card className="w-full max-w-md shadow-lg border-2 max-h-[90vh] overflow-y-auto">
                         <CardHeader>
                             <CardTitle>New Branch Schedule</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div className="space-y-2">
                                 <Label>Select Branch</Label>
-                                <select 
-                                    name="branch"
-                                    className="w-full p-2 border rounded-md"
-                                    onChange={(e) => handleFormInputChange(e, setCreateFormData)}
+                                <Select
+                                    value={createFormData.branch?.toString()}
+                                    onValueChange={(value) => {
+                                        setCreateFormData(prev => ({
+                                            ...prev,
+                                            branch: parseInt(value)
+                                        }));
+                                    }}
                                 >
-                                    <option value="">Choose...</option>
-                                    {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-                                </select>
+                                    <SelectTrigger className="w-full">
+                                        <SelectValue placeholder="Choose a branch..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {branches.map(b => (
+                                            <SelectItem key={b.id} value={b.id.toString()}>
+                                                {b.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
                             </div>
+
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <Label>Clock In</Label>
-                                    <Input name="clock_in_time" type="time" value={createFormData.clock_in_time} onChange={(e) => handleFormInputChange(e, setCreateFormData)} />
+                                    <Input
+                                        name="clock_in_time"
+                                        type="time"
+                                        value={createFormData.clock_in_time}
+                                        onChange={(e) => handleFormInputChange(e, setCreateFormData)}
+                                    />
                                 </div>
                                 <div className="space-y-2">
                                     <Label>Clock Out</Label>
-                                    <Input name="clock_out_time" type="time" value={createFormData.clock_out_time} onChange={(e) => handleFormInputChange(e, setCreateFormData)} />
+                                    <Input
+                                        name="clock_out_time"
+                                        type="time"
+                                        value={createFormData.clock_out_time}
+                                        onChange={(e) => handleFormInputChange(e, setCreateFormData)}
+                                    />
                                 </div>
                             </div>
+
                             <div className="space-y-2">
-                                <Label>Off Days (Comma separated)</Label>
-                                <Input name="off_days" placeholder="Friday, Saturday" onChange={(e) => handleFormInputChange(e, setCreateFormData)} />
+                                <Label>Off Days</Label>
+                                <div className="text-sm text-muted-foreground mb-2">
+                                    Select days when the branch is closed
+                                </div>
+                                <OffDaysSelector
+                                    offDays={createFormData.off_days}
+                                    onToggle={(day) => handleOffDayToggle(day, true)}
+                                />
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                <Checkbox
+                                    checked={createFormData.is_active}
+                                    onCheckedChange={(val) =>
+                                        setCreateFormData(prev => ({ ...prev, is_active: val === true }))
+                                    }
+                                />
+                                <Label>Active</Label>
                             </div>
                         </CardContent>
                         <CardFooter className="flex justify-end gap-2">
                             <Button variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button>
-                            <Button onClick={handleCreateSubmit} disabled={isSubmitting}>Save Setting</Button>
+                            <Button onClick={handleCreateSubmit} disabled={isSubmitting}>
+                                {isSubmitting ? "Saving..." : "Save Setting"}
+                            </Button>
                         </CardFooter>
                     </Card>
                 </div>
@@ -372,7 +486,7 @@ export default function BranchTimeTableList({ searchParams }: {
                                                 <AlertDialogHeader>
                                                     <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                                                     <AlertDialogDescription>
-                                                        This will soft-delete the schedule for {setting.branch_name}. 
+                                                        This will soft-delete the schedule for {setting.branch_name}.
                                                         It can be restored by a Superuser.
                                                     </AlertDialogDescription>
                                                 </AlertDialogHeader>
@@ -392,46 +506,87 @@ export default function BranchTimeTableList({ searchParams }: {
                 </Table>
             </div>
 
-            {/* Edit Mode Logic (Standard Table Row edit would go here) */}
+            {/* Edit Mode Modal */}
             {editingId && (
-                 <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                 <Card className="w-full max-w-md shadow-lg border-2 border-primary">
-                     <CardHeader>
-                         <CardTitle>Edit Schedule: {settings.find(s => s.id === editingId)?.branch_name}</CardTitle>
-                     </CardHeader>
-                     <CardContent className="space-y-4">
-                         <div className="grid grid-cols-2 gap-4">
-                             <div className="space-y-2">
-                                 <Label>Clock In</Label>
-                                 <Input name="clock_in_time" type="time" value={editFormData.clock_in_time} onChange={(e) => handleFormInputChange(e, setEditFormData)} />
-                             </div>
-                             <div className="space-y-2">
-                                 <Label>Clock Out</Label>
-                                 <Input name="clock_out_time" type="time" value={editFormData.clock_out_time} onChange={(e) => handleFormInputChange(e, setEditFormData)} />
-                             </div>
-                         </div>
-                         <div className="space-y-2">
-                             <Label>Off Days</Label>
-                             <Input name="off_days" value={editFormData.off_days} onChange={(e) => handleFormInputChange(e, setEditFormData)} />
-                         </div>
-                         <div className="flex items-center gap-2">
-                            <Checkbox checked={editFormData.is_active} onCheckedChange={(val) => setEditFormData(prev => ({...prev, is_active: val === true}))} />
-                            <Label>Active</Label>
-                         </div>
-                     </CardContent>
-                     <CardFooter className="flex justify-end gap-2">
-                         <Button variant="ghost" onClick={() => setEditingId(null)}>Cancel</Button>
-                         <Button onClick={() => handleUpdateSubmit(editingId)} disabled={isSubmitting}>Update</Button>
-                     </CardFooter>
-                 </Card>
-             </div>
+                <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <Card className="w-full max-w-md shadow-lg border-2 border-primary max-h-[90vh] overflow-y-auto">
+                        <CardHeader>
+                            <CardTitle>Edit Schedule: {settings.find(s => s.id === editingId)?.branch_name}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label>Clock In</Label>
+                                    <Input
+                                        name="clock_in_time"
+                                        type="time"
+                                        value={editFormData.clock_in_time}
+                                        onChange={(e) => handleFormInputChange(e, setEditFormData)}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Clock Out</Label>
+                                    <Input
+                                        name="clock_out_time"
+                                        type="time"
+                                        value={editFormData.clock_out_time}
+                                        onChange={(e) => handleFormInputChange(e, setEditFormData)}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label>Off Days</Label>
+                                <div className="text-sm text-muted-foreground mb-2">
+                                    Select days when the branch is closed
+                                </div>
+                                <OffDaysSelector
+                                    offDays={editFormData.off_days}
+                                    onToggle={(day) => handleOffDayToggle(day, false)}
+                                />
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                <Checkbox
+                                    checked={editFormData.is_active}
+                                    onCheckedChange={(val) =>
+                                        setEditFormData(prev => ({ ...prev, is_active: val === true }))
+                                    }
+                                />
+                                <Label>Active</Label>
+                            </div>
+                        </CardContent>
+                        <CardFooter className="flex justify-end gap-2">
+                            <Button variant="ghost" onClick={() => setEditingId(null)}>Cancel</Button>
+                            <Button onClick={() => handleUpdateSubmit(editingId)} disabled={isSubmitting}>
+                                {isSubmitting ? "Updating..." : "Update"}
+                            </Button>
+                        </CardFooter>
+                    </Card>
+                </div>
             )}
 
             {/* Simple Pagination */}
             <div className="flex justify-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => p - 1)} disabled={currentPage === 1}>Prev</Button>
-                <span className="py-2 px-4 text-sm">Page {currentPage} of {totalPages}</span>
-                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => p + 1)} disabled={currentPage === totalPages}>Next</Button>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(p => p - 1)}
+                    disabled={currentPage === 1}
+                >
+                    Prev
+                </Button>
+                <span className="py-2 px-4 text-sm">
+                    Page {currentPage} of {totalPages}
+                </span>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(p => p + 1)}
+                    disabled={currentPage === totalPages}
+                >
+                    Next
+                </Button>
             </div>
         </div>
     );

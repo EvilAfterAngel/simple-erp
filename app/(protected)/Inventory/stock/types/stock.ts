@@ -1,4 +1,4 @@
-// app\(protected)\Inventory\stock\types\stock.ts
+// app/(protected)/Inventory/stock/types/stock.ts
 
 export interface Product {
   id: number;
@@ -10,17 +10,24 @@ export interface Product {
   [key: string]: any;
 }
 
+// Update Warehouse interface to match API response
 export interface Warehouse {
   id: number;
+  branch: number;
   warehouse_name: string;
-  address?: string | null;
-  city?: string | null;
-  country?: string | null;
-  branch?: {
-    id: number;
-    branch_name: string;
-  };
-  [key: string]: any;
+  warehouse_address: string;
+  warehouse_telephone_number: string | null;
+  is_active: boolean;
+  created_by: number | null;
+  created_by_email?: string | null;
+  updated_by?: number | null; // Make this optional with ?
+  updated_by_email?: string | null;
+  created_at: string;
+  created_at_local: string;
+  updated_at: string;
+  updated_at_local: string;
+  deleted_at?: string | null; // ← CHANGE THIS: Make it optional with ?
+  branch_name?: string;
 }
 
 export interface Stock {
@@ -36,8 +43,8 @@ export interface Stock {
   incoming_stock: number;
   pre_sold_stock: number;
   available_for_sale: number;
-  stock_status: 'in_stock' | 'low_stock' | 'out_of_stock';
-  
+  stock_status: "in_stock" | "low_stock" | "out_of_stock";
+
   // Audit fields
   is_active: boolean;
   created_by?: number;

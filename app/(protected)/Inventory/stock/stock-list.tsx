@@ -1,10 +1,13 @@
+// app/(protected)/Inventory/stock/stock-list.tsx
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Loader2, Search } from 'lucide-react';
+import { Loader2, Search, ShieldX } from 'lucide-react';
 import { Stock, StockFilters } from '@/app/(protected)/Inventory/stock/types/stock';
+import { Warehouse } from '@/app/(protected)/Settings/warehouse/types/WarehouseTypes';
 import { getStocks } from './actions/stock';
+import { getAllWarehouses } from '@/app/(protected)/Settings/warehouse/actions/Warehouseactions';
 import { Toaster, toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
@@ -15,6 +18,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDebounce } from 'use-debounce';
+import { useAuth } from '@/context/AuthContext';
+import Link from 'next/link';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -39,18 +44,24 @@ function StockStatusBadge({ status }: { status: string }) {
 }
 
 export default function StockList() {
+  const { can, loading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [stocks, setStocks] = useState<Stock[]>([]);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingWarehouses, setIsLoadingWarehouses] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+
   const [pagination, setPagination] = useState({
     count: 0,
     next: null as string | null,
     previous: null as string | null,
   });
   const [totalPages, setTotalPages] = useState(1);
+
+  // Permission check
+  const canView = can('view');
 
   // Filter states
   const currentPage = useMemo(() => Number(searchParams.get('page')) || 1, [searchParams]);
@@ -65,14 +76,44 @@ export default function StockList() {
   const [minQty, setMinQty] = useState(currentMinQty);
   const [maxQty, setMaxQty] = useState(currentMaxQty);
   const [ordering, setOrdering] = useState(currentOrdering);
-  
+
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
   const [debouncedMinQty] = useDebounce(minQty, 500);
   const [debouncedMaxQty] = useDebounce(maxQty, 500);
 
+  // Fetch warehouses on component mount
+  useEffect(() => {
+    const fetchWarehouses = async () => {
+      if (!canView) {
+        setIsLoadingWarehouses(false);
+        return;
+      }
+
+      setIsLoadingWarehouses(true);
+      try {
+        const data = await getAllWarehouses({ is_active: true });
+        setWarehouses(data);
+      } catch (err) {
+        console.error('Failed to fetch warehouses:', err);
+        toast.error('Failed to load warehouse list');
+      } finally {
+        setIsLoadingWarehouses(false);
+      }
+    };
+
+    if (!authLoading) {
+      fetchWarehouses();
+    }
+  }, [canView, authLoading]);
+
   // Fetch stocks with filters
   useEffect(() => {
     const fetchStocks = async () => {
+      if (!canView) {
+        setIsLoading(false);
+        return;
+      }
+
       setIsLoading(true);
       setError(null);
       try {
@@ -104,28 +145,32 @@ export default function StockList() {
       }
     };
 
-    fetchStocks();
-  }, [currentPage, currentSearch, currentWarehouse, currentMinQty, currentMaxQty, currentOrdering]);
+    if (!authLoading && canView) {
+      fetchStocks();
+    }
+  }, [currentPage, currentSearch, currentWarehouse, currentMinQty, currentMaxQty, currentOrdering, canView, authLoading]);
 
   // Update URL when filters change
   useEffect(() => {
+    if (!canView) return;
+
     const updateUrl = () => {
       const newSearchParams = new URLSearchParams();
-      
+
       if (debouncedSearchTerm) newSearchParams.set('search', debouncedSearchTerm);
-      if (warehouseFilter) newSearchParams.set('warehouse', warehouseFilter);
+      if (warehouseFilter && warehouseFilter !== 'all') newSearchParams.set('warehouse', warehouseFilter);
       if (debouncedMinQty) newSearchParams.set('min_quantity', debouncedMinQty);
       if (debouncedMaxQty) newSearchParams.set('max_quantity', debouncedMaxQty);
       if (ordering) newSearchParams.set('ordering', ordering);
-      
+
       newSearchParams.set('page', '1');
-      
+
       const queryString = newSearchParams.toString();
       router.push(queryString ? `?${queryString}` : '', { scroll: false });
     };
 
     updateUrl();
-  }, [debouncedSearchTerm, warehouseFilter, debouncedMinQty, debouncedMaxQty, ordering, router]);
+  }, [debouncedSearchTerm, warehouseFilter, debouncedMinQty, debouncedMaxQty, ordering, router, canView]);
 
   const clearFilters = () => {
     setSearchTerm('');
@@ -136,10 +181,11 @@ export default function StockList() {
   };
 
   const updatePageInUrl = useCallback((page: number) => {
+    if (!canView) return;
     const currentParams = new URLSearchParams(searchParams.toString());
     currentParams.set('page', String(page));
     router.push(`?${currentParams.toString()}`, { scroll: false });
-  }, [searchParams, router]);
+  }, [searchParams, router, canView]);
 
   const handleNextPage = () => {
     if (currentPage < totalPages) {
@@ -169,10 +215,10 @@ export default function StockList() {
       pages.push(1);
       let start = Math.max(2, currentPage - 1);
       let end = Math.min(totalPages - 1, currentPage + 1);
-      
+
       if (currentPage <= 2) end = 4;
       if (currentPage >= totalPages - 1) start = totalPages - 3;
-      
+
       if (start > 2) pages.push('...');
       for (let i = start; i <= end; i++) {
         pages.push(i);
@@ -192,6 +238,35 @@ export default function StockList() {
     }
     setOrdering(newOrdering);
   };
+
+  // Loading state
+  if (authLoading) {
+    return (
+      <div className="flex justify-center items-center h-screen">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // Access denied for view
+  if (!canView) {
+    return (
+      <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+        <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50 dark:bg-red-900/20">
+          <div className="flex flex-col items-center gap-4">
+            <ShieldX className="h-12 w-12 text-red-600 dark:text-red-400" />
+            <h1 className="text-2xl font-bold text-red-700 dark:text-red-300">Access Denied</h1>
+            <p className="text-red-600 dark:text-red-400">
+              You do not have permission to view inventory stock.
+            </p>
+            <Link href="/Inventory/dashboard">
+              <Button variant="outline">Go to Inventory Dashboard</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-7xl mx-auto mt-8">
@@ -224,20 +299,25 @@ export default function StockList() {
 
             {/* Filters */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              {/* Warehouse Filter - Fixed empty string issue */}
-              <Select 
-                value={warehouseFilter || undefined} 
-                onValueChange={(value) => setWarehouseFilter(value)}
+              {/* Warehouse Filter - Dynamic from API */}
+              <Select
+                value={warehouseFilter || "all"}
+                onValueChange={(value) => setWarehouseFilter(value === "all" ? "" : value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="All Warehouses" />
                 </SelectTrigger>
                 <SelectContent>
-                  {/* Use a special value for "all" instead of empty string */}
                   <SelectItem value="all">All Warehouses</SelectItem>
-                  <SelectItem value="1">Warehouse 1</SelectItem>
-                  <SelectItem value="2">Warehouse 2</SelectItem>
-                  {/* Add dynamic warehouse options here */}
+                  {isLoadingWarehouses ? (
+                    <SelectItem value="loading" disabled>Loading warehouses...</SelectItem>
+                  ) : (
+                    warehouses.map((warehouse) => (
+                      <SelectItem key={warehouse.id} value={String(warehouse.id)}>
+                        {warehouse.warehouse_name} {warehouse.branch_name ? `(${warehouse.branch_name})` : ''}
+                      </SelectItem>
+                    ))
+                  )}
                 </SelectContent>
               </Select>
 
@@ -259,10 +339,10 @@ export default function StockList() {
                 min="0"
               />
 
-              {/* Optional: Add a Sort/Ordering dropdown */}
-              <Select 
-                value={ordering || undefined} 
-                onValueChange={(value) => setOrdering(value === 'none' ? '' : value)}
+              {/* Sort/Ordering dropdown */}
+              <Select
+                value={ordering || "none"}
+                onValueChange={(value) => setOrdering(value === "none" ? "" : value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Sort by" />

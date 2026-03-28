@@ -19,13 +19,27 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Switch } from "@/components/ui/switch";
-import { MoreHorizontal, Trash2, Plus, X, Search, UploadCloud, Star, CheckCircle, ArrowUpDown, Loader2, ShieldX } from "lucide-react";
-import { getProducts, updateProduct, deleteProduct, createProduct, uploadProductImage, deleteProductImage, updateProductImage, createProductPrice, updateProductPrice, getProductPriceById } from "../product-catalogs/actions/products";
+import { MoreHorizontal, Trash2, Plus, X, Search, UploadCloud, Star, CheckCircle, ArrowUpDown, Loader2, ShieldX, Download, Archive, ArchiveRestore } from "lucide-react";
+import {
+    getProducts,
+    updateProduct,
+    deleteProduct,
+    createProduct,
+    uploadProductImage,
+    deleteProductImage,
+    updateProductImage,
+    createProductPrice,
+    updateProductPrice,
+    getProductPriceById,
+    softDeleteProduct,
+    restoreProduct
+} from "../product-catalogs/actions/products";
 import { getAllBrands } from '../brand/actions/Brandsactions';
 import { getAllCategories } from '../category/actions/Categoryactions';
 import * as T from "../product-catalogs/ProductTypes/ProductType";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
+import { Can } from "@/components/Can";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -38,7 +52,7 @@ const initialFormData: T.ProductCreatePayload & { attributes: T.ProductAttribute
     unit_cost: "",
     product_price: "",
     effective_date: new Date().toISOString().split('T')[0],
-    is_active: true, // Default to active for new products
+    is_active: true,
     attributes: []
 };
 
@@ -52,7 +66,7 @@ interface EditFormState {
     unit_cost: string;
     product_price: string;
     product_price_id: number | null;
-    is_active: boolean; // Add this field
+    is_active: boolean;
     attributes: T.ProductAttributePayload[];
 }
 
@@ -73,18 +87,18 @@ export default function ProductsPage() {
     const [addImages, setAddImages] = useState<File[]>([]);
     const [addImagePreviews, setAddImagePreviews] = useState<string[]>([]);
     const [addMainImageFileName, setAddMainImageFileName] = useState<string | null>(null);
-    const [editFormData, setEditFormData] = useState<EditFormState>({ 
-        id: 0, 
-        product_sku: "", 
-        product_name: "", 
-        product_brand_id: 0, 
-        product_category_id: 0, 
-        product_description: "", 
-        unit_cost: "", 
-        product_price: "", 
-        product_price_id: null, 
-        is_active: true, // Add this field
-        attributes: [] 
+    const [editFormData, setEditFormData] = useState<EditFormState>({
+        id: 0,
+        product_sku: "",
+        product_name: "",
+        product_brand_id: 0,
+        product_category_id: 0,
+        product_description: "",
+        unit_cost: "",
+        product_price: "",
+        product_price_id: null,
+        is_active: true,
+        attributes: []
     });
     const [editNewImages, setEditNewImages] = useState<File[]>([]);
     const [editNewImagePreviews, setEditNewImagePreviews] = useState<string[]>([]);
@@ -153,10 +167,70 @@ export default function ProductsPage() {
         if (currentPage !== 1) {
             setCurrentPage(1);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [debouncedSearchTerm, ordering]);
 
     const refetchCurrentPage = () => fetchProducts(currentPage, ordering, debouncedSearchTerm);
+
+    // Export functionality
+    const handleExport = async () => {
+        if (!can('export')) {
+            toast.error("You don't have permission to export products.");
+            return;
+        }
+
+        try {
+            toast.loading("Preparing export...");
+
+            // Fetch all products without pagination
+            const { results } = await getProducts({ page_size: 10000 });
+
+            // Convert to CSV
+            const csvData = results.map(product => ({
+                'SKU': product.product_sku || 'N/A',
+                'Product Name': product.product_name,
+                'Brand': product.product_brand.brand_name,
+                'Category': product.product_category.category_name,
+                'Selling Price': product.current_selling_price,
+                'Cost Price': product.current_buying_price,
+                'Status': product.is_active ? 'Active' : 'Inactive',
+                'Stock Quantity': product.total_stock_quantity,
+                'Created At': new Date(product.created_at).toLocaleString(),
+                'Created By': product.created_by_email || 'N/A',
+                'Last Updated': new Date(product.updated_at).toLocaleString(),
+            }));
+
+            if (csvData.length === 0) {
+                toast.dismiss();
+                toast.warning("No data to export");
+                return;
+            }
+
+            // Convert to CSV string
+            const headers = Object.keys(csvData[0]);
+            const csvRows = [
+                headers.join(','),
+                ...csvData.map(row => headers.map(header => JSON.stringify(row[header as keyof typeof row] || '')).join(','))
+            ];
+            const csvString = csvRows.join('\n');
+
+            // Download CSV
+            const blob = new Blob([csvString], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `products-${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+
+            toast.dismiss();
+            toast.success(`Exported ${results.length} products successfully!`);
+        } catch (error) {
+            toast.dismiss();
+            toast.error(`Failed to export: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        }
+    };
 
     const resetAddForm = () => {
         setAddFormData(initialFormData);
@@ -227,6 +301,7 @@ export default function ProductsPage() {
 
     const handleAddSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        // Check 'add' permission (User, Manager, Administrator)
         if (!can('add')) {
             toast.error("You don't have permission to add products.");
             return;
@@ -272,16 +347,16 @@ export default function ProductsPage() {
 
     const resetEditForm = () => {
         setEditFormData({
-            id: 0, 
-            product_sku: "", 
-            product_name: "", 
-            product_brand_id: 0, 
+            id: 0,
+            product_sku: "",
+            product_name: "",
+            product_brand_id: 0,
             product_category_id: 0,
-            product_description: "", 
-            unit_cost: "", 
-            product_price: "", 
-            product_price_id: null, 
-            is_active: true, // Add this field
+            product_description: "",
+            unit_cost: "",
+            product_price: "",
+            product_price_id: null,
+            is_active: true,
             attributes: []
         });
         setEditNewImages([]);
@@ -293,7 +368,8 @@ export default function ProductsPage() {
     };
 
     const startEditing = (product: T.Product) => {
-        if (!can('change')) {
+        // Check 'edit' permission (Manager, Administrator) - FIXED from 'change' to 'edit'
+        if (!can('edit')) {
             toast.error("You don't have permission to edit products.");
             return;
         }
@@ -307,7 +383,7 @@ export default function ProductsPage() {
             unit_cost: product.current_buying_price || "0.00",
             product_price: product.current_selling_price || "0.00",
             product_price_id: product.product_price_id || null,
-            is_active: product.is_active ?? true, // Add this field with fallback
+            is_active: product.is_active ?? true,
             attributes: product.attributes.map(attr => ({ ...attr, id: attr.id }))
         });
         setEditExistingImages(product.images);
@@ -319,6 +395,69 @@ export default function ProductsPage() {
         const currentMain = product.images.find(img => img.is_main);
         setEditMainImageIdentifier(currentMain?.id || null);
         setShowEditDialog(true);
+    };
+
+    // Soft Delete (Archive)
+    const handleSoftDelete = async (id: number, productName: string) => {
+        if (!can('delete')) {
+            toast.error("You don't have permission to archive products.");
+            return;
+        }
+        setIsSubmitting(true);
+        try {
+            await softDeleteProduct(id);
+            toast.success(`Product "${productName}" archived successfully!`);
+            if (products.length === 1 && currentPage > 1) {
+                setCurrentPage(prev => prev - 1);
+            } else {
+                refetchCurrentPage();
+            }
+        } catch (error) {
+            toast.error("Failed to archive product");
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    // Restore
+    const handleRestore = async (id: number, productName: string) => {
+        // Restore requires 'edit' permission (Manager, Administrator)
+        if (!can('edit')) {
+            toast.error("You don't have permission to restore products.");
+            return;
+        }
+        setIsSubmitting(true);
+        try {
+            await restoreProduct(id);
+            toast.success(`Product "${productName}" restored successfully!`);
+            refetchCurrentPage();
+        } catch (error) {
+            toast.error("Failed to restore product");
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    // Permanent Delete
+    const handlePermanentDelete = async (id: number, productName: string) => {
+        if (!can('delete')) {
+            toast.error("You don't have permission to permanently delete products.");
+            return;
+        }
+        setIsSubmitting(true);
+        try {
+            await deleteProduct(id);
+            toast.success(`Product "${productName}" permanently deleted!`);
+            if (products.length === 1 && currentPage > 1) {
+                setCurrentPage(prev => prev - 1);
+            } else {
+                refetchCurrentPage();
+            }
+        } catch (error) {
+            toast.error("Failed to delete product");
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     const handleEditInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -407,7 +546,8 @@ export default function ProductsPage() {
 
     const handleUpdateSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!can('change')) {
+        // Check 'edit' permission (Manager, Administrator) - FIXED from 'change' to 'edit'
+        if (!can('edit')) {
             toast.error("You don't have permission to update products.");
             return;
         }
@@ -423,13 +563,13 @@ export default function ProductsPage() {
                 product_brand_id: editFormData.product_brand_id,
                 product_category_id: editFormData.product_category_id,
                 product_description: editFormData.product_description,
-                is_active: editFormData.is_active, // Add this line
+                is_active: editFormData.is_active,
                 attributes: editFormData.attributes,
             });
 
             toast.info("Updating product details...");
             await updateProduct(productId, productUpdatePayload);
-            
+
             const currentBuyingPrice = parseFloat(originalProduct?.current_buying_price || "0.00").toFixed(2);
             const currentSellingPrice = parseFloat(originalProduct?.current_selling_price || "0.00").toFixed(2);
 
@@ -520,28 +660,7 @@ export default function ProductsPage() {
         }
     };
 
-    const handleDelete = async (id: number) => {
-        if (!can('delete')) {
-            toast.error("You don't have permission to delete products.");
-            return;
-        }
-        setIsSubmitting(true);
-        try {
-            await deleteProduct(id);
-            toast.success("Product deleted!");
-            if (products.length === 1 && currentPage > 1) {
-                setCurrentPage(prev => prev - 1);
-            } else {
-                refetchCurrentPage();
-            }
-        } catch (error) {
-            toast.error("Failed to delete product");
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    // Enhanced pagination handlers
+    // Pagination handlers
     const handlePreviousPage = () => {
         if (currentPage > 1) {
             setCurrentPage(prev => prev - 1);
@@ -558,7 +677,6 @@ export default function ProductsPage() {
         setCurrentPage(page);
     };
 
-    // Enhanced page number generation (same as invoice pattern)
     const generatePageNumbers = () => {
         const pages: (number | string)[] = [];
         const maxVisiblePages = 5;
@@ -595,7 +713,6 @@ export default function ProductsPage() {
         return pages;
     };
 
-    // Sorting functionality
     const toggleSortOrder = (field: string) => {
         let newOrdering = ordering === field ? `-${field}` : field;
         setOrdering(newOrdering);
@@ -636,143 +753,154 @@ export default function ProductsPage() {
                 <CardHeader>
                     <div className="flex justify-between items-center">
                         <CardTitle>Products ({totalCount})</CardTitle>
-                        <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-                            {can('add') && <DialogTrigger asChild>
-                                <Button size="sm" onClick={() => resetAddForm()}>
-                                    <Plus className="mr-2 h-4 w-4" /> Add New Product
+                        <div className="flex gap-2">
+                            {/* Export button - requires 'export' permission */}
+                            {can('export') && (
+                                <Button variant="outline" size="sm" onClick={handleExport}>
+                                    <Download className="mr-2 h-4 w-4" />
+                                    Export
                                 </Button>
-                            </DialogTrigger>}
-                            <DialogContent className="sm:max-w-full md:max-w-full lg:max-w-5xl xl:max-w-7xl w-[95vw] h-[95vh] flex flex-col">
-                                <DialogHeader>
-                                    <DialogTitle>Add a New Product</DialogTitle>
-                                </DialogHeader>
-                                <form onSubmit={handleAddSubmit} className="flex-1 flex flex-col min-h-0">
-                                    <div className="flex-1 overflow-y-auto p-1 grid grid-cols-1 lg:grid-cols-2 gap-8">
-                                        <div className="space-y-6">
-                                            <div>
-                                                <Label htmlFor="product_name">Product Name *</Label>
-                                                <Input id="product_name" name="product_name" value={addFormData.product_name} onChange={handleAddInputChange} className="mt-1" required />
-                                            </div>
-                                            <div>
-                                                <Label htmlFor="product_sku">Product SKU</Label>
-                                                <Input id="product_sku" name="product_sku" value={addFormData.product_sku || ''} onChange={handleAddInputChange} className="mt-1" />
-                                            </div>
-                                            <div className="grid grid-cols-2 gap-4">
+                            )}
+                            <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+                                {/* Add button - requires 'add' permission */}
+                                {can('add') && (
+                                    <DialogTrigger asChild>
+                                        <Button size="sm" onClick={() => resetAddForm()}>
+                                            <Plus className="mr-2 h-4 w-4" /> Add New Product
+                                        </Button>
+                                    </DialogTrigger>
+                                )}
+                                <DialogContent className="sm:max-w-full md:max-w-full lg:max-w-5xl xl:max-w-7xl w-[95vw] h-[95vh] flex flex-col">
+                                    <DialogHeader>
+                                        <DialogTitle>Add a New Product</DialogTitle>
+                                    </DialogHeader>
+                                    <form onSubmit={handleAddSubmit} className="flex-1 flex flex-col min-h-0">
+                                        <div className="flex-1 overflow-y-auto p-1 grid grid-cols-1 lg:grid-cols-2 gap-8">
+                                            <div className="space-y-6">
                                                 <div>
-                                                    <Label>Brand *</Label>
-                                                    <Select name="product_brand_id" onValueChange={(v) => handleAddSelectChange("product_brand_id", v)} value={String(addFormData.product_brand_id)} required>
-                                                        <SelectTrigger className="mt-1"><SelectValue placeholder="Select brand" /></SelectTrigger>
-                                                        <SelectContent>{brands.map(b => <SelectItem key={b.id} value={String(b.id)}>{b.brand_name}</SelectItem>)}</SelectContent>
-                                                    </Select>
+                                                    <Label htmlFor="product_name">Product Name *</Label>
+                                                    <Input id="product_name" name="product_name" value={addFormData.product_name} onChange={handleAddInputChange} className="mt-1" required />
                                                 </div>
                                                 <div>
-                                                    <Label>Category *</Label>
-                                                    <Select name="product_category_id" onValueChange={(v) => handleAddSelectChange("product_category_id", v)} value={String(addFormData.product_category_id)} required>
-                                                        <SelectTrigger className="mt-1"><SelectValue placeholder="Select category" /></SelectTrigger>
-                                                        <SelectContent>{categories.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.category_name}</SelectItem>)}</SelectContent>
-                                                    </Select>
+                                                    <Label htmlFor="product_sku">Product SKU</Label>
+                                                    <Input id="product_sku" name="product_sku" value={addFormData.product_sku || ''} onChange={handleAddInputChange} className="mt-1" />
                                                 </div>
-                                            </div>
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div>
-                                                    <Label htmlFor="unit_cost">Buying Price (TK) *</Label>
-                                                    <Input id="unit_cost" name="unit_cost" type="number" step="0.01" value={addFormData.unit_cost} onChange={handleAddInputChange} className="mt-1" required />
-                                                </div>
-                                                <div>
-                                                    <Label htmlFor="product_price">Selling Price (TK) *</Label>
-                                                    <Input id="product_price" name="product_price" type="number" step="0.01" value={addFormData.product_price} onChange={handleAddInputChange} className="mt-1" required />
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <Label htmlFor="product_description">Description</Label>
-                                                <Textarea id="product_description" name="product_description" value={addFormData.product_description || ''} onChange={handleAddInputChange} className="mt-1 h-32" />
-                                            </div>
-                                            
-                                            {/* Add Status Switch for Add Form */}
-                                            <div className="flex items-center justify-between pt-2">
-                                                <Label htmlFor="add_is_active">Active Status</Label>
-                                                <div className="flex items-center space-x-2">
-                                                    <Switch
-                                                        id="add_is_active"
-                                                        checked={addFormData.is_active ?? true}
-                                                        onCheckedChange={(checked) => 
-                                                            setAddFormData(prev => ({ ...prev, is_active: checked }))
-                                                        }
-                                                    />
-                                                    <span className="text-sm text-muted-foreground">
-                                                        {addFormData.is_active ? 'Active' : 'Inactive'}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div className="space-y-6">
-                                            <div>
-                                                <Label>Images</Label>
-                                                <Label htmlFor="file-upload" className="mt-1 flex justify-center px-6 pt-8 pb-8 border-2 border-dashed rounded-md cursor-pointer hover:bg-gray-50 transition-colors">
-                                                    <div className="space-y-2 text-center">
-                                                        <UploadCloud className="mx-auto h-12 w-12 text-gray-400" />
-                                                        <p className="text-sm font-medium">Click to upload or drag and drop</p>
-                                                        <p className="text-xs text-gray-500">PNG, JPG, GIF up to 10MB</p>
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div>
+                                                        <Label>Brand *</Label>
+                                                        <Select name="product_brand_id" onValueChange={(v) => handleAddSelectChange("product_brand_id", v)} value={String(addFormData.product_brand_id)} required>
+                                                            <SelectTrigger className="mt-1"><SelectValue placeholder="Select brand" /></SelectTrigger>
+                                                            <SelectContent>{brands.map(b => <SelectItem key={b.id} value={String(b.id)}>{b.brand_name}</SelectItem>)}</SelectContent>
+                                                        </Select>
                                                     </div>
-                                                </Label>
-                                                <Input id="file-upload" name="file-upload" type="file" className="sr-only" multiple onChange={handleAddImageChange} accept="image/*" />
-                                                <div className="mt-4 grid grid-cols-4 gap-4">
-                                                    {addImagePreviews.map((preview, index) => (
-                                                        <div key={addImages[index].name} className="relative group w-24 h-24">
-                                                            <Image src={preview} alt="" width={100} height={100} className="w-full h-full object-cover rounded-md border" unoptimized />
-                                                            <Button type="button" variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity z-10" onClick={() => handleAddRemoveImage(index)}><X className="h-3 w-3" /></Button>
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                className={`absolute bottom-1 left-1 h-6 w-6 rounded-full ${addMainImageFileName === addImages[index].name ? 'bg-blue-500 text-white' : 'bg-gray-700 text-gray-300 opacity-0 group-hover:opacity-100'} transition-opacity flex items-center justify-center`}
-                                                                onClick={() => handleSetAddMainImage(addImages[index].name)}
-                                                                title={addMainImageFileName === addImages[index].name ? "Main Image" : "Set as Main"}
-                                                            >
-                                                                {addMainImageFileName === addImages[index].name ? <Star size={14} fill="currentColor" /> : <Star size={14} />}
-                                                            </Button>
-                                                            {addMainImageFileName === addImages[index].name && (
-                                                                <div className="absolute top-1 left-1 bg-blue-500 text-white rounded-full p-0.5 flex items-center justify-center">
-                                                                    <CheckCircle size={14} />
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    ))}
+                                                    <div>
+                                                        <Label>Category *</Label>
+                                                        <Select name="product_category_id" onValueChange={(v) => handleAddSelectChange("product_category_id", v)} value={String(addFormData.product_category_id)} required>
+                                                            <SelectTrigger className="mt-1"><SelectValue placeholder="Select category" /></SelectTrigger>
+                                                            <SelectContent>{categories.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.category_name}</SelectItem>)}</SelectContent>
+                                                        </Select>
+                                                    </div>
                                                 </div>
-                                                {addImages.length === 0 && (
-                                                    <p className="mt-2 text-sm text-gray-500 text-center">No images selected</p>
-                                                )}
-                                            </div>
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div>
+                                                        <Label htmlFor="unit_cost">Buying Price (TK) *</Label>
+                                                        <Input id="unit_cost" name="unit_cost" type="number" step="0.01" value={addFormData.unit_cost} onChange={handleAddInputChange} className="mt-1" required />
+                                                    </div>
+                                                    <div>
+                                                        <Label htmlFor="product_price">Selling Price (TK) *</Label>
+                                                        <Input id="product_price" name="product_price" type="number" step="0.01" value={addFormData.product_price} onChange={handleAddInputChange} className="mt-1" required />
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <Label htmlFor="product_description">Description</Label>
+                                                    <Textarea id="product_description" name="product_description" value={addFormData.product_description || ''} onChange={handleAddInputChange} className="mt-1 h-32" />
+                                                </div>
 
-                                            <div>
-                                                <div className="flex justify-between items-center mb-2">
-                                                    <Label>Attributes</Label>
-                                                    <Button type="button" variant="outline" size="sm" onClick={handleAddAttribute}><Plus className="mr-1 h-4 w-4" /> Add Attribute</Button>
+                                                <div className="flex items-center justify-between pt-2">
+                                                    <Label htmlFor="add_is_active">Active Status</Label>
+                                                    <div className="flex items-center space-x-2">
+                                                        <Switch
+                                                            id="add_is_active"
+                                                            checked={addFormData.is_active ?? true}
+                                                            onCheckedChange={(checked) =>
+                                                                setAddFormData(prev => ({ ...prev, is_active: checked }))
+                                                            }
+                                                        />
+                                                        <span className="text-sm text-muted-foreground">
+                                                            {addFormData.is_active ? 'Active' : 'Inactive'}
+                                                        </span>
+                                                    </div>
                                                 </div>
-                                                <div className="space-y-3 max-h-60 overflow-y-auto p-3 border rounded-md">
-                                                    {addFormData.attributes.map((attr, index) => (
-                                                        <div key={index} className="p-3 border rounded-md space-y-3">
-                                                            <div className="flex gap-2 items-start">
-                                                                <Input placeholder="Title (e.g., Color)" value={attr.title} onChange={(e) => handleAddAttributeChange(index, 'title', e.target.value)} className="flex-1" />
-                                                                <Button type="button" variant="ghost" size="icon" onClick={() => handleAddRemoveAttribute(index)}><Trash2 className="h-4 w-4 text-red-500" /></Button>
-                                                            </div>
-                                                            <Textarea placeholder="Content (e.g., Red)" value={attr.content} onChange={(e) => handleAddAttributeChange(index, 'content', e.target.value)} className="resize-none" />
+                                            </div>
+                                            <div className="space-y-6">
+                                                <div>
+                                                    <Label>Images</Label>
+                                                    <Label htmlFor="file-upload" className="mt-1 flex justify-center px-6 pt-8 pb-8 border-2 border-dashed rounded-md cursor-pointer hover:bg-gray-50 transition-colors">
+                                                        <div className="space-y-2 text-center">
+                                                            <UploadCloud className="mx-auto h-12 w-12 text-gray-400" />
+                                                            <p className="text-sm font-medium">Click to upload or drag and drop</p>
+                                                            <p className="text-xs text-gray-500">PNG, JPG, GIF up to 10MB</p>
                                                         </div>
-                                                    ))}
-                                                    {addFormData.attributes.length === 0 && (
-                                                        <div className="text-center py-4 text-gray-500">No attributes added yet</div>
+                                                    </Label>
+                                                    <Input id="file-upload" name="file-upload" type="file" className="sr-only" multiple onChange={handleAddImageChange} accept="image/*" />
+                                                    <div className="mt-4 grid grid-cols-4 gap-4">
+                                                        {addImagePreviews.map((preview, index) => (
+                                                            <div key={addImages[index].name} className="relative group w-24 h-24">
+                                                                <Image src={preview} alt="" width={100} height={100} className="w-full h-full object-cover rounded-md border" unoptimized />
+                                                                <Button type="button" variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity z-10" onClick={() => handleAddRemoveImage(index)}><X className="h-3 w-3" /></Button>
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    className={`absolute bottom-1 left-1 h-6 w-6 rounded-full ${addMainImageFileName === addImages[index].name ? 'bg-blue-500 text-white' : 'bg-gray-700 text-gray-300 opacity-0 group-hover:opacity-100'} transition-opacity flex items-center justify-center`}
+                                                                    onClick={() => handleSetAddMainImage(addImages[index].name)}
+                                                                    title={addMainImageFileName === addImages[index].name ? "Main Image" : "Set as Main"}
+                                                                >
+                                                                    {addMainImageFileName === addImages[index].name ? <Star size={14} fill="currentColor" /> : <Star size={14} />}
+                                                                </Button>
+                                                                {addMainImageFileName === addImages[index].name && (
+                                                                    <div className="absolute top-1 left-1 bg-blue-500 text-white rounded-full p-0.5 flex items-center justify-center">
+                                                                        <CheckCircle size={14} />
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                    {addImages.length === 0 && (
+                                                        <p className="mt-2 text-sm text-gray-500 text-center">No images selected</p>
                                                     )}
                                                 </div>
+
+                                                <div>
+                                                    <div className="flex justify-between items-center mb-2">
+                                                        <Label>Attributes</Label>
+                                                        <Button type="button" variant="outline" size="sm" onClick={handleAddAttribute}><Plus className="mr-1 h-4 w-4" /> Add Attribute</Button>
+                                                    </div>
+                                                    <div className="space-y-3 max-h-60 overflow-y-auto p-3 border rounded-md">
+                                                        {addFormData.attributes.map((attr, index) => (
+                                                            <div key={index} className="p-3 border rounded-md space-y-3">
+                                                                <div className="flex gap-2 items-start">
+                                                                    <Input placeholder="Title (e.g., Color)" value={attr.title} onChange={(e) => handleAddAttributeChange(index, 'title', e.target.value)} className="flex-1" />
+                                                                    <Button type="button" variant="ghost" size="icon" onClick={() => handleAddRemoveAttribute(index)}><Trash2 className="h-4 w-4 text-red-500" /></Button>
+                                                                </div>
+                                                                <Textarea placeholder="Content (e.g., Red)" value={attr.content} onChange={(e) => handleAddAttributeChange(index, 'content', e.target.value)} className="resize-none" />
+                                                            </div>
+                                                        ))}
+                                                        {addFormData.attributes.length === 0 && (
+                                                            <div className="text-center py-4 text-gray-500">No attributes added yet</div>
+                                                        )}
+                                                    </div>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
-                                    <DialogFooter className="pt-6 border-t mt-6 flex-shrink-0">
-                                        <Button type="button" variant="outline" onClick={() => setShowAddDialog(false)} disabled={isSubmitting}>Cancel</Button>
-                                        <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Creating..." : "Create Product"}</Button>
-                                    </DialogFooter>
-                                </form>
-                            </DialogContent>
-                        </Dialog>
+                                        <DialogFooter className="pt-6 border-t mt-6 flex-shrink-0">
+                                            <Button type="button" variant="outline" onClick={() => setShowAddDialog(false)} disabled={isSubmitting}>Cancel</Button>
+                                            <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Creating..." : "Create Product"}</Button>
+                                        </DialogFooter>
+                                    </form>
+                                </DialogContent>
+                            </Dialog>
+                        </div>
                     </div>
                 </CardHeader>
                 <div className="px-6 pb-4 border-t">
@@ -800,7 +928,6 @@ export default function ProductsPage() {
                                 </TableHead>
                                 <TableHead className="font-semibold text-foreground py-3">Brand</TableHead>
                                 <TableHead className="font-semibold text-foreground py-3">Category</TableHead>
-                                {/* Status column */}
                                 <TableHead className="font-semibold text-foreground py-3">
                                     <Button
                                         variant="ghost"
@@ -828,7 +955,8 @@ export default function ProductsPage() {
                             {pageLoading ? (
                                 <TableRow>
                                     <TableCell colSpan={7} className="text-center py-8">
-                                        Loading...
+                                        <Loader2 className="h-6 w-6 animate-spin mx-auto" />
+                                        <span className="ml-2">Loading products...</span>
                                     </TableCell>
                                 </TableRow>
                             ) : products.length === 0 ? (
@@ -839,7 +967,7 @@ export default function ProductsPage() {
                                 </TableRow>
                             ) : (
                                 products.map((product, index) => (
-                                    <TableRow key={product.id} className="border-b hover:bg-muted/50 transition-colors">
+                                    <TableRow key={product.id} className={`border-b hover:bg-muted/50 transition-colors ${!product.is_active ? "opacity-60 bg-muted/30" : ""}`}>
                                         <TableCell className="py-4 text-center font-medium">
                                             {startIndex + index + 1}
                                         </TableCell>
@@ -849,14 +977,12 @@ export default function ProductsPage() {
                                         </TableCell>
                                         <TableCell className="py-4">{product.product_brand.brand_name}</TableCell>
                                         <TableCell className="py-4">{product.product_category.category_name}</TableCell>
-                                        {/* Status cell with badge */}
                                         <TableCell className="py-4">
-                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                                product.is_active
+                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${product.is_active
                                                     ? 'bg-green-100 text-green-800'
                                                     : 'bg-red-100 text-red-800'
                                                 }`}>
-                                                {product.is_active ? 'Active' : 'Inactive'}
+                                                {product.is_active ? 'Active' : 'Archived'}
                                             </span>
                                         </TableCell>
                                         <TableCell className="py-4">TK {product.current_selling_price || "0.00"}</TableCell>
@@ -868,28 +994,85 @@ export default function ProductsPage() {
                                                     </Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end" className="w-48">
-                                                    {can('change') && <DropdownMenuItem onClick={() => startEditing(product)}>Edit</DropdownMenuItem>}
-                                                    {can('delete') && <AlertDialog>
-                                                        <AlertDialogTrigger asChild>
-                                                            <DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={(e) => e.preventDefault()}>
-                                                                Delete
-                                                            </DropdownMenuItem>
-                                                        </AlertDialogTrigger>
-                                                        <AlertDialogContent>
-                                                            <AlertDialogHeader>
-                                                                <AlertDialogTitle>Delete {product.product_name}?</AlertDialogTitle>
-                                                                <AlertDialogDescription>
-                                                                    This action cannot be undone and will permanently delete the product.
-                                                                </AlertDialogDescription>
-                                                            </AlertDialogHeader>
-                                                            <AlertDialogFooter>
-                                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                                <AlertDialogAction onClick={() => handleDelete(product.id)} className="bg-red-600 hover:bg-red-700">
-                                                                    Delete
-                                                                </AlertDialogAction>
-                                                            </AlertDialogFooter>
-                                                        </AlertDialogContent>
-                                                    </AlertDialog>}
+                                                    {/* View - all authenticated users */}
+                                                    <DropdownMenuItem asChild>
+                                                        <Link href={`/Inventory/productlist/${product.id}`}>View Details</Link>
+                                                    </DropdownMenuItem>
+
+                                                    {/* Edit - requires 'edit' permission */}
+                                                    {can('edit') && (
+                                                        <DropdownMenuItem onClick={() => startEditing(product)}>
+                                                            Edit
+                                                        </DropdownMenuItem>
+                                                    )}
+
+                                                    {/* Archive/Restore based on active status */}
+                                                    {product.is_active ? (
+                                                        // Archive - requires 'delete' permission
+                                                        can('delete') && (
+                                                            <AlertDialog>
+                                                                <AlertDialogTrigger asChild>
+                                                                    <DropdownMenuItem className="text-amber-600" onSelect={(e) => e.preventDefault()}>
+                                                                        <Archive className="mr-2 h-4 w-4" />
+                                                                        Archive
+                                                                    </DropdownMenuItem>
+                                                                </AlertDialogTrigger>
+                                                                <AlertDialogContent>
+                                                                    <AlertDialogHeader>
+                                                                        <AlertDialogTitle>Archive {product.product_name}?</AlertDialogTitle>
+                                                                        <AlertDialogDescription>
+                                                                            This product will be archived and won't appear in the main catalog.
+                                                                            You can restore it later if needed.
+                                                                        </AlertDialogDescription>
+                                                                    </AlertDialogHeader>
+                                                                    <AlertDialogFooter>
+                                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                        <AlertDialogAction onClick={() => handleSoftDelete(product.id, product.product_name)}>
+                                                                            Archive
+                                                                        </AlertDialogAction>
+                                                                    </AlertDialogFooter>
+                                                                </AlertDialogContent>
+                                                            </AlertDialog>
+                                                        )
+                                                    ) : (
+                                                        <>
+                                                            {/* Restore - requires 'edit' permission */}
+                                                            {can('edit') && (
+                                                                <DropdownMenuItem
+                                                                    className="text-green-600"
+                                                                    onClick={() => handleRestore(product.id, product.product_name)}
+                                                                >
+                                                                    <ArchiveRestore className="mr-2 h-4 w-4" />
+                                                                    Restore
+                                                                </DropdownMenuItem>
+                                                            )}
+                                                            {/* Permanent Delete - requires 'delete' permission */}
+                                                            {can('delete') && (
+                                                                <AlertDialog>
+                                                                    <AlertDialogTrigger asChild>
+                                                                        <DropdownMenuItem className="text-red-600" onSelect={(e) => e.preventDefault()}>
+                                                                            <Trash2 className="mr-2 h-4 w-4" />
+                                                                            Delete Permanently
+                                                                        </DropdownMenuItem>
+                                                                    </AlertDialogTrigger>
+                                                                    <AlertDialogContent>
+                                                                        <AlertDialogHeader>
+                                                                            <AlertDialogTitle>Permanently Delete {product.product_name}?</AlertDialogTitle>
+                                                                            <AlertDialogDescription>
+                                                                                This action cannot be undone. This will permanently delete the product.
+                                                                            </AlertDialogDescription>
+                                                                        </AlertDialogHeader>
+                                                                        <AlertDialogFooter>
+                                                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                            <AlertDialogAction onClick={() => handlePermanentDelete(product.id, product.product_name)}>
+                                                                                Delete
+                                                                            </AlertDialogAction>
+                                                                        </AlertDialogFooter>
+                                                                    </AlertDialogContent>
+                                                                </AlertDialog>
+                                                            )}
+                                                        </>
+                                                    )}
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
                                         </TableCell>
@@ -995,15 +1178,14 @@ export default function ProductsPage() {
                                     <Label htmlFor="edit_product_description">Description</Label>
                                     <Textarea id="edit_product_description" name="product_description" value={editFormData.product_description || ''} onChange={handleEditInputChange} className="mt-1 h-32" />
                                 </div>
-                                
-                                {/* Add Status Switch for Edit Form */}
+
                                 <div className="flex items-center justify-between pt-2">
                                     <Label htmlFor="edit_is_active">Active Status</Label>
                                     <div className="flex items-center space-x-2">
                                         <Switch
                                             id="edit_is_active"
                                             checked={editFormData.is_active ?? true}
-                                            onCheckedChange={(checked) => 
+                                            onCheckedChange={(checked) =>
                                                 setEditFormData(prev => ({ ...prev, is_active: checked }))
                                             }
                                         />

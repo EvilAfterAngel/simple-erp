@@ -93,6 +93,7 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
         }
         return pages;
     };
+
     const handleSoftDelete = async (id: number) => {
         if (!confirm('Are you sure you want to soft delete this damaged product record? This will return the stock to inventory.')) {
             return;
@@ -133,6 +134,7 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
         );
     }
 
+    // Check 'view' permission
     if (!can('view')) {
         return (
             <div className="w-full max-w-7xl mx-auto mt-8 text-center">
@@ -155,7 +157,17 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
             <Toaster richColors position="top-right" />
 
             {isCreatePage ? (
-                can('add') ? <CreateDamagedProductForm /> : <div>Access Denied</div>
+                // Check 'add' permission for create page
+                can('add') ? <CreateDamagedProductForm /> : (
+                    <div className="text-center py-8">
+                        <ShieldX className="h-12 w-12 text-red-600 mx-auto mb-4" />
+                        <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                        <p className="text-red-600">You do not have permission to create damaged product records.</p>
+                        <Link href="/Inventory/damageProducts">
+                            <Button variant="outline" className="mt-4">Back to List</Button>
+                        </Link>
+                    </div>
+                )
             ) : (
                 <>
                     <div className="flex items-center justify-between mb-6 gap-4">
@@ -163,11 +175,12 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
                             <h1 className="text-3xl font-bold text-foreground">Damaged Products</h1>
                             <p className="text-muted-foreground">Manage records of damaged products.</p>
                         </div>
-                        {can('add') && (
+                        {/* Create button - requires 'add' permission */}
+                        <Can perform="add">
                             <Link href="/Inventory/damageProducts/create" passHref>
                                 <Button>Create</Button>
                             </Link>
-                        )}
+                        </Can>
                     </div>
 
                     <Card className="bg-card text-card-foreground shadow-sm">
@@ -257,8 +270,8 @@ export default function DamagedProductsListPage({ params }: { params: { slug: st
                                                                     </DropdownMenuItem>
                                                                 </Can>
 
-                                                                {/* Edit - requires 'change' permission AND active record */}
-                                                                <Can perform="change">
+                                                                {/* Edit - requires 'edit' permission AND active record */}
+                                                                <Can perform="edit">
                                                                     {product.is_active && (
                                                                         <DropdownMenuItem asChild>
                                                                             <Link href={`/Inventory/damageProducts/${product.id}/edit`}>Edit</Link>

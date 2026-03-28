@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Loader2, ArrowLeft, ArrowRight, XCircle, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { Loader2, ArrowLeft, ArrowRight, XCircle, TrendingUp, TrendingDown, Minus, ShieldX } from "lucide-react";
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ import { PurchaseExchange, PurchaseReturn } from "../../types/PRtype";
 import { PurchaseOrderDetail } from "@/app/(protected)/Inventory/purchaseorder/types/POtype";
 import { getPurchaseExchange, getPurchaseReturn } from "../../actions/PRactions";
 import { getPurchaseOrderDetailById } from "@/app/(protected)/Inventory/purchaseorder/actions/POactions";
+import { useAuth } from "@/context/AuthContext";
+import Link from "next/link";
 
 
 const formatDate = (dateString: string | null | undefined): string => {
@@ -30,6 +32,7 @@ const formatDate = (dateString: string | null | undefined): string => {
 export default function PurchaseExchangeDetailsPage() {
   const params = useParams();
   const router = useRouter();
+  const { can, loading: authLoading } = useAuth();
 
   const [exchange, setExchange] = useState<PurchaseExchange | null>(null);
   const [returnedItem, setReturnedItem] = useState<PurchaseReturn | null>(null);
@@ -39,7 +42,15 @@ export default function PurchaseExchangeDetailsPage() {
 
   const exchangeId = Number(params.id);
 
+  // Permission checks
+  const canView = can('view');
+
   const fetchDetails = useCallback(async () => {
+    if (!canView) {
+      setIsLoading(false);
+      return;
+    }
+
     if (isNaN(exchangeId)) {
       setError("Invalid Purchase Exchange ID.");
       setIsLoading(false);
@@ -66,11 +77,42 @@ export default function PurchaseExchangeDetailsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [exchangeId]);
+  }, [exchangeId, canView]);
 
   useEffect(() => {
-    fetchDetails();
-  }, [fetchDetails]);
+    if (!authLoading) {
+      fetchDetails();
+    }
+  }, [fetchDetails, authLoading]);
+
+  // Loading state
+  if (authLoading) {
+    return (
+      <div className="flex justify-center items-center h-screen">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // Access denied for view
+  if (!canView) {
+    return (
+      <div className="w-full max-w-4xl mx-auto mt-8 text-center">
+        <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50 dark:bg-red-900/20">
+          <div className="flex flex-col items-center gap-4">
+            <ShieldX className="h-12 w-12 text-red-600 dark:text-red-400" />
+            <h1 className="text-2xl font-bold text-red-700 dark:text-red-300">Access Denied</h1>
+            <p className="text-red-600 dark:text-red-400">
+              You do not have permission to view purchase exchange details.
+            </p>
+            <Link href="/Inventory/returnorexchange/exchanges">
+              <Button variant="outline">Back to Exchanges</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   if (isLoading) return (
     <div className="flex justify-center items-center h-screen">
@@ -102,8 +144,7 @@ export default function PurchaseExchangeDetailsPage() {
   const newValue = parseFloat(newItem.total_price);
   const priceDifference = newValue - returnedValue;
 
-  // FIX: Access product and order details correctly
-  // Assuming newItem has product and order relationships
+  // Access product and order details correctly
   const newItemProductName = (newItem as any).product?.product_name || 'Unknown Product';
   const newItemOrderNumber = (newItem as any).purchase_order?.order_number || 'N/A';
 
@@ -124,6 +165,13 @@ export default function PurchaseExchangeDetailsPage() {
           {exchange.supplier_name && (
             <p className="text-sm text-muted-foreground mt-1">
               Supplier: {exchange.supplier_name}
+            </p>
+          )}
+          {/* View-only indicator for users without edit permission */}
+          {!can('edit') && (
+            <p className="text-sm text-amber-600 mt-2 flex items-center gap-1">
+              <ShieldX className="h-3 w-3" />
+              View Only Mode
             </p>
           )}
         </div>
@@ -291,7 +339,7 @@ export default function PurchaseExchangeDetailsPage() {
               <p className="font-medium mt-1">{exchange.created_by_email || 'System'}</p>
               <p className="text-xs text-muted-foreground">{formatDate(exchange.created_at)}</p>
             </div>
-            
+
             {exchange.updated_by_email && (
               <div>
                 <p className="text-muted-foreground">Last Updated By</p>
@@ -299,12 +347,21 @@ export default function PurchaseExchangeDetailsPage() {
                 <p className="text-xs text-muted-foreground">{formatDate(exchange.updated_at)}</p>
               </div>
             )}
-            
+
             <div>
               <p className="text-muted-foreground">Exchange ID</p>
               <p className="font-medium mt-1">#{exchange.id}</p>
             </div>
           </div>
+
+          {/* Audit Information - Shows when record was soft deleted if applicable */}
+          {exchange.deleted_at && (
+            <div className="mt-4 p-3 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-800">
+              <p className="text-sm text-red-600 dark:text-red-400">
+                <span className="font-medium">Archived:</span> This exchange was archived on {formatDate(exchange.deleted_at)}
+              </p>
+            </div>
+          )}
         </CardContent>
       </Card>
 

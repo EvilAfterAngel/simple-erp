@@ -2,7 +2,6 @@
 import { Branch } from "./inventory";
 import { Department } from "./inventory";
 
-
 export interface Permission {
   id: number;
   name: string;
@@ -11,7 +10,7 @@ export interface Permission {
 
 export interface Group {
   id: number;
-  name: string;
+  name: string; // This will be 'User', 'Manager', or 'Administrator'
   permissions: Permission[];
 }
 
@@ -26,7 +25,7 @@ export interface User {
   last_name?: string;
   is_active?: boolean;
   is_staff?: boolean;
-  groups: Group[];
+  groups: Group[]; // Already correct
   branch?: Branch | null;
   department?: { department_name: string };
   last_login?: Date | null;
@@ -52,7 +51,24 @@ export interface User {
   originalDepartmentId?: number;
   password?: string;
   is_superuser: boolean;
-  allowedRoutes: string[];
+  allowedRoutes: string[]; // Already there
+}
+
+// Add this new type for UI rules
+export interface UiRule {
+  id?: number;
+  group_name: string; // 'User', 'Manager', or 'Administrator'
+  department_name: string;
+  route_patterns: string[]; // e.g., ['/inventory/*', '/pos/*']
+  name?: string;
+}
+
+// Add this for API response wrappers
+export interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
 }
 
 export interface ChangePasswordData {
@@ -91,6 +107,7 @@ export interface UserListResponse {
   users: User[];
   total: number;
 }
+
 export interface UserWithPassword extends User {
   password: string;
 }

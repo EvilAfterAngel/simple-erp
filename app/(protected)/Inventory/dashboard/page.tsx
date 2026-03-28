@@ -1,4 +1,5 @@
-// app/Inventory/inventory/dashboard/page.tsx
+// app/(protected)/Inventory/dashboard/page.tsx
+
 import { Metadata } from 'next'
 import { AppSidebar } from "@/components/app-sidebar";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -44,38 +45,61 @@ const OperationsQueue = ({ data }: { data: InventoryDashboardData['operational_s
   </div>
 );
 
-const QuickNavigation = ({ isInventoryDepartmentUser = false }: { isInventoryDepartmentUser?: boolean }) => {
-  if (isInventoryDepartmentUser) {
+// Updated QuickNavigation with role-based visibility
+const QuickNavigation = ({ userRole }: { userRole: 'administrator' | 'manager' | 'user' }) => {
+  // Administrator sees everything
+  if (userRole === 'administrator') {
     return (
       <div className="bg-muted/50 rounded-xl p-4">
         <h3 className="font-semibold text-lg mb-3 text-muted-foreground">Quick Navigation</h3>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          <Link href="/Inventory/supplier" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Supplier</Link>
+          <Link href="/Inventory/brand" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Brands</Link>
+          <Link href="/Inventory/category" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Categories</Link>
+          <Link href="/Inventory/productlist" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Product Management</Link>
+          <Link href="/Inventory/product-catalogs" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Product Catalogs</Link>
           <Link href="/Inventory/stock" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Inventory Stock</Link>
+          <Link href="/Inventory/purchaseorder" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Purchase Orders</Link>
           <Link href="/Inventory/grn" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Goods Receipt Notes</Link>
+          <Link href="/Inventory/returnorexchange" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Purchase Returns</Link>
+          <Link href="/Inventory/StockTransfer" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Stock Transfer</Link>
+          <Link href="/Inventory/damageProducts" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Damage Products</Link>
+          <Link href="/Inventory/Inventory-Adjustment" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Adjustments</Link>
+          <Link href="/Inventory/Inventory-Audit" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Inventory Audit</Link>
           <Link href="/Inventory/purchasechallan" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Purchase Challans</Link>
         </div>
       </div>
     );
   }
 
+  // Manager sees core operational links
+  if (userRole === 'manager') {
+    return (
+      <div className="bg-muted/50 rounded-xl p-4">
+        <h3 className="font-semibold text-lg mb-3 text-muted-foreground">Quick Navigation</h3>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          <Link href="/Inventory/productlist" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Product Management</Link>
+          <Link href="/Inventory/product-catalogs" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Product Catalogs</Link>
+          <Link href="/Inventory/stock" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Inventory Stock</Link>
+          <Link href="/Inventory/purchaseorder" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Purchase Orders</Link>
+          <Link href="/Inventory/grn" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Goods Receipt Notes</Link>
+          <Link href="/Inventory/returnorexchange" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Purchase Returns</Link>
+          <Link href="/Inventory/StockTransfer" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Stock Transfer</Link>
+          <Link href="/Inventory/damageProducts" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Damage Products</Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Regular user sees basic operational links
   return (
     <div className="bg-muted/50 rounded-xl p-4">
       <h3 className="font-semibold text-lg mb-3 text-muted-foreground">Quick Navigation</h3>
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-        <Link href="/Inventory/supplier" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Supplier</Link>
-        <Link href="/Inventory/brand" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Brands</Link>
-        <Link href="/Inventory/category" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Categories</Link>
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
         <Link href="/Inventory/productlist" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Product Management</Link>
         <Link href="/Inventory/product-catalogs" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Product Catalogs</Link>
         <Link href="/Inventory/stock" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Inventory Stock</Link>
         <Link href="/Inventory/purchaseorder" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Purchase Orders</Link>
-        <Link href="/Inventory/grn" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Goods Receipt Notes</Link>
-        <Link href="/Inventory/returnorexchange" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Purchase Returns</Link>
-        <Link href="/Inventory/StockTransfer" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Stock Transfer</Link>
-        <Link href="/Inventory/damageProducts" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Damage Products</Link>
-        <Link href="/Inventory/Inventory-Adjustment" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Adjustments</Link>
-        <Link href="/Inventory/Inventory-Audit" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Inventory Audit</Link>
-        <Link href="/Inventory/purchasechallan" className="flex items-center justify-center p-3 bg-background rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">Purchase Challans</Link>
       </div>
     </div>
   );
@@ -86,7 +110,7 @@ export const metadata: Metadata = {
   description: 'Comprehensive inventory management dashboard with stock tracking, warehouse analytics, purchase order management, and inventory performance insights',
   keywords: [
     'inventory dashboard',
-    'stock management', 
+    'stock management',
     'warehouse analytics',
     'purchase orders',
     'inventory tracking',
@@ -104,12 +128,12 @@ export const metadata: Metadata = {
   },
   metadataBase: new URL('https://yourdomain.com'),
   alternates: {
-    canonical: '/Inventory/inventory/dashboard',
+    canonical: '/Inventory/dashboard',
   },
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://yourdomain.com/Inventory/inventory/dashboard',
+    url: 'https://yourdomain.com/Inventory/dashboard',
     title: 'Inventory Dashboard | Stock Management & Analytics',
     description: 'Real-time inventory tracking, stock analytics, and warehouse management insights',
     siteName: 'Your Inventory Management System',
@@ -131,7 +155,7 @@ export const metadata: Metadata = {
     },
   },
 }
-  
+
 export default async function InventoryDashboardPage() {
   const [dashboardData, currentUser] = await Promise.all([
     fetchInventoryDashboardData(),
@@ -139,67 +163,25 @@ export default async function InventoryDashboardPage() {
   ]);
 
   const { kpis, operational_status, insights } = dashboardData;
+
+  // Get user groups - matching backend: 'User', 'Manager', 'Administrator'
   const userGroups = currentUser?.groups?.map(group => group.name) ?? [];
-  const userDepartmentName = currentUser?.department?.department_name;
-  
-  // New permission flags based on backend
+
+  // Determine user role based on backend groups
   const isSuperuser = currentUser?.is_superuser ?? false;
-  const isAdmin = isSuperuser || userGroups.includes('Admin');
-  const isManager = isAdmin || userGroups.includes('Manager'); // Manager also sees admin content, unless specifically restricted below
-  const isInventoryDepartmentUser = userDepartmentName === 'Inventory'; // Corresponds to the 'Inventory' core department
 
-  // The previous logic for 'Inventory Support' was very restrictive.
-  // We need to decide: does ANYONE in the 'Inventory' department see a restricted view,
-  // or only if they *also* don't have Manager/Admin group roles?
+  // Role hierarchy: Administrator > Manager > User
+  const isAdministrator = isSuperuser || userGroups.includes('Administrator');
+  const isManager = isAdministrator || userGroups.includes('Manager');
+  const isUser = isManager || userGroups.includes('User');
 
-  // Let's assume the most restrictive view applies if the user is in the 'Inventory' department
-  // AND is NOT an Admin or Manager group member.
-  const showRestrictedInventoryDepartmentView = isInventoryDepartmentUser && !isAdmin && !isManager;
+  // Determine user role string for component display
+  const userRole: 'administrator' | 'manager' | 'user' = isAdministrator ? 'administrator' : isManager ? 'manager' : 'user';
 
+  // Department check for additional context (but not for permission restriction)
+  const userDepartmentName = currentUser?.department?.department_name;
+  const isInventoryDepartment = userDepartmentName === 'Inventory';
 
-  if (showRestrictedInventoryDepartmentView) {
-    return (
-      <SidebarProvider>
-        <AppSidebar />
-        <SidebarInset>
-          <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-            <div className="flex items-center gap-2 px-4">
-              <SidebarTrigger className="-ml-1" />
-              <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-              <Breadcrumb>
-                <BreadcrumbList>
-                  <BreadcrumbItem className="hidden md:block">
-                    <BreadcrumbLink href="#">Dashboard</BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator className="hidden md:block" />
-                  <BreadcrumbItem>
-                    <BreadcrumbPage>Inventory Overview</BreadcrumbPage>
-                  </BreadcrumbItem>
-                </BreadcrumbList>
-              </Breadcrumb>
-            </div>
-          </header>
-
-          <div className="flex flex-1 flex-col gap-4 p-4 pt-0 overflow-y-auto">
-            <div className="grid grid-cols-1 gap-4">
-              {/* Only show Quick Navigation for specific Inventory Department users */}
-              <QuickNavigation isInventoryDepartmentUser={true} />
-            </div>
-             {/* Perhaps some basic inventory KPIs that are always visible to ANY inventory user */}
-             <div className="grid auto-rows-min gap-4 md:grid-cols-2 lg:grid-cols-3">
-                <KpiCard title="Total Unique Products" value={kpis.total_skus} />
-                <KpiCard title="Items with Low Stock" value={kpis.low_stock_items_count} href="/Inventory/stock?status=low_stock"/>
-                <KpiCard title="Items Out of Stock" value={kpis.out_of_stock_items_count} href="/Inventory/stock?status=out_of_stock"/>
-            </div>
-            <OperationsQueue data={operational_status} /> {/* Operational queue seems relevant for all inventory roles */}
-          </div>
-        </SidebarInset>
-      </SidebarProvider>
-    );
-  }
-
-  // This is the default comprehensive view for Admin, Manager, or users not in Inventory department but with other roles (e.g., 'User' group in Sale department)
-  // or a user in Inventory department who *is* an Admin/Manager.
   return (
     <SidebarProvider>
       <AppSidebar />
@@ -223,21 +205,50 @@ export default async function InventoryDashboardPage() {
         </header>
 
         <div className="flex flex-1 flex-col gap-4 p-4 pt-0 overflow-y-auto">
+
+          {/* KPIs Section - Role-based visibility */}
           <div className="grid auto-rows-min gap-4 md:grid-cols-2 lg:grid-cols-5">
-            {/* These KPIs are now shown to Admin or Manager groups */}
-            {(isAdmin || isManager) && (
+
+            {/* Administrator-only KPIs (financial data) */}
+            {isAdministrator && (
               <>
-                <KpiCard title="Total Inventory Value" value={`Tk ${kpis.total_inventory_value.toFixed(2)}`} />
-                <KpiCard title="Value of Open POs" value={`Tk ${kpis.open_po_value.toFixed(2)}`} />
+                <KpiCard
+                  title="Total Inventory Value"
+                  value={`Tk ${kpis.total_inventory_value.toFixed(2)}`}
+                />
+                <KpiCard
+                  title="Value of Open POs"
+                  value={`Tk ${kpis.open_po_value.toFixed(2)}`}
+                />
               </>
             )}
-            <KpiCard title="Total Unique Products" value={kpis.total_skus} />
-            <KpiCard title="Items with Low Stock" value={kpis.low_stock_items_count} href="/Inventory/stock?status=low_stock"/>
-            <KpiCard title="Items Out of Stock" value={kpis.out_of_stock_items_count} href="/Inventory/stock?status=out_of_stock"/>
+
+            {/* Manager+ KPIs */}
+            {isManager && (
+              <KpiCard
+                title="Total Unique Products"
+                value={kpis.total_skus}
+              />
+            )}
+
+            {/* Available to all authenticated users */}
+            <KpiCard
+              title="Items with Low Stock"
+              value={kpis.low_stock_items_count}
+              href="/Inventory/stock?status=low_stock"
+            />
+            <KpiCard
+              title="Items Out of Stock"
+              value={kpis.out_of_stock_items_count}
+              href="/Inventory/stock?status=out_of_stock"
+            />
           </div>
+
+          {/* Charts Row 1 */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Stock Value by Warehouse chart is shown to Admin or Manager groups */}
-            {(isAdmin || isManager) && (
+
+            {/* Stock Value by Warehouse - Administrator only */}
+            {isAdministrator && (
               <div className="lg:col-span-2 bg-muted/50 rounded-xl p-4">
                 <h2 className="font-semibold text-lg mb-2">Stock Value by Warehouse</h2>
                 {insights.stock_value_by_warehouse.length > 0 ? (
@@ -249,32 +260,50 @@ export default async function InventoryDashboardPage() {
                 )}
               </div>
             )}
-            {/* Operations Queue is now visible to all non-restricted users */}
-            <div className={!(isAdmin || isManager) ? "lg:col-span-3" : ""}> 
+
+            {/* Operations Queue - Available to all authenticated users */}
+            <div className={!isAdministrator ? "lg:col-span-3" : ""}>
               <OperationsQueue data={operational_status} />
             </div>
           </div>
+
+          {/* Charts Row 2 */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+            {/* Best Selling - Available to all authenticated users */}
             <div className="bg-muted/50 rounded-xl p-4">
               <h2 className="font-semibold text-lg mb-2">Top 5 Best-Selling Products</h2>
               {insights.best_selling_products.length > 0 ? (
-                <HorizontalBarChart data={insights.best_selling_products} nameKey="product__product_name" dataKey="total_sold" />
+                <HorizontalBarChart
+                  data={insights.best_selling_products}
+                  nameKey="product__product_name"
+                  dataKey="total_sold"
+                />
               ) : (
-                <div className="flex h-[300px] items-center justify-center text-muted-foreground">No sales data</div>
+                <div className="flex h-[300px] items-center justify-center text-muted-foreground">
+                  No sales data
+                </div>
               )}
             </div>
-            
+
+            {/* Damaged Products - Available to all authenticated users */}
             <div className="bg-muted/50 rounded-xl p-4">
               <h2 className="font-semibold text-lg mb-2">Top 5 Damaged Products</h2>
               {insights.top_damaged_products.length > 0 ? (
-                <HorizontalBarChart data={insights.top_damaged_products} nameKey="product__product_name" dataKey="total_damaged" />
+                <HorizontalBarChart
+                  data={insights.top_damaged_products}
+                  nameKey="product__product_name"
+                  dataKey="total_damaged"
+                />
               ) : (
-                <div className="flex h-[300px] items-center justify-center text-muted-foreground">No damaged product data</div>
+                <div className="flex h-[300px] items-center justify-center text-muted-foreground">
+                  No damaged product data
+                </div>
               )}
             </div>
-            
-            {/* Top 5 Suppliers by Value chart is shown to Admin or Manager groups */}
-            {(isAdmin || isManager) && (
+
+            {/* Top Suppliers - Administrator only */}
+            {isAdministrator && (
               <div className="bg-muted/50 rounded-xl p-4">
                 <h2 className="font-semibold text-lg mb-2">Top 5 Suppliers by Value</h2>
                 {insights.top_suppliers.length > 0 ? (
@@ -284,14 +313,19 @@ export default async function InventoryDashboardPage() {
                     dataKey="purchase_value"
                   />
                 ) : (
-                  <div className="flex h-[300px] items-center justify-center text-muted-foreground">No purchase data</div>
+                  <div className="flex h-[300px] items-center justify-center text-muted-foreground">
+                    No purchase data
+                  </div>
                 )}
               </div>
             )}
           </div>
+
+          {/* Quick Navigation - Role-based */}
           <div className="grid grid-cols-1 gap-4">
-            <QuickNavigation isInventoryDepartmentUser={false} /> {/* Full navigation for non-restricted users */}
+            <QuickNavigation userRole={userRole} />
           </div>
+
         </div>
       </SidebarInset>
     </SidebarProvider>

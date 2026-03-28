@@ -19,30 +19,38 @@ export interface MinimalUser {
 }
 
 export const userBranchSchema = z.object({
-    id: z.number(),
-    name: z.string(),
-    address: z.string(),
-    phone_number: z.string().nullable(),
-    warehouse: z.number(),
-    warehouse_name: z.string(),
-    is_active: z.boolean(),
-    created_by: z.number().nullable(),
-    created_by_email: z.string().nullable(),
-    branch_created_at: z.string(),
-    branch_updated_at: z.string(),
+  id: z.number(),
+  name: z.string(),
+  code: z.string(),
+  timezone: z.string(),
+  address: z.string(),
+  phone_number: z.string().nullable(),
+  primary_warehouse: z.number(),
+  warehouse_name: z.string(),
+  is_active: z.boolean(),
+  created_by: z.number().nullable(),
+  created_by_email: z.string().nullable(),
+  updated_by: z.number().nullable(),
+  updated_by_email: z.string().nullable(),
+  created_at: z.string(),
+  created_at_local: z.string(),
+  updated_at: z.string(),
+  updated_at_local: z.string(),
+  deleted_at: z.string().nullable(),
 });
 export type UserBranch = z.infer<typeof userBranchSchema>;
 
 export const userDepartmentSchema = z.object({
-    id: z.number(),
-    department_name: z.string(),
-    created_by: z.number().nullable(),
-    department_created_at: z.string(),
-    department_updated_at: z.string(),
-    created_by_email: z.string().nullable(),
-    is_active: z.boolean(),
-    is_core_department: z.boolean(),
-    warnings: z.string(),
+  id: z.number(),
+  department_name: z.string(),
+  created_by: z.number().nullable(),
+  department_created_at: z.string(),
+  department_updated_at: z.string(),
+  created_by_email: z.string().nullable(),
+  is_active: z.boolean(),
+  is_core_department: z.boolean(),
+  warnings: z.string(),
+  department_created_at_local: z.string(), // Add this - it's in the API response
 });
 export type UserDepartment = z.infer<typeof userDepartmentSchema>;
 

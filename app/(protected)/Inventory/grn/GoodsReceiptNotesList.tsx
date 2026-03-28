@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { MoreHorizontal, Search, Loader2, ArrowUpDown, ShieldX } from "lucide-react";
+import { MoreHorizontal, Search, Loader2, ArrowUpDown, ShieldX, Plus } from "lucide-react";
 import { getGrns, approveGRN, reviewGRN } from "./actions/GRNactions";
 import { GoodsReceiptNote, GRNStatus } from "./types/GRNTypes";
 import { Toaster, toast } from "sonner";
@@ -19,6 +19,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { formatDate } from "@/lib/utils/utils";
 import { useDebounce } from "use-debounce";
 import { useAuth } from "@/context/AuthContext";
+import { Can } from "@/components/Can";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -26,7 +27,7 @@ const getStatusBadgeVariant = (
   status: GRNStatus
 ): "default" | "secondary" | "destructive" | "outline" | null | undefined => {
   switch (status) {
-    case "pending": return "default"; // Changed from "destructive" to "default" for pending
+    case "pending": return "default";
     case "reviewed": return "secondary";
     case "approved": return "outline";
     default: return "secondary";
@@ -44,7 +45,6 @@ export default function GoodsReceiptNotesList() {
   const [totalCount, setTotalCount] = useState(0);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<GRNStatus | "all">("all");
-  // Updated default ordering to match backend field name
   const [ordering, setOrdering] = useState<string>("-created_at");
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
   const { can, loading } = useAuth();
@@ -84,9 +84,10 @@ export default function GoodsReceiptNotesList() {
   }, [debouncedSearchTerm, statusFilter, ordering]);
 
   const handleReviewClick = (grnId: number) => {
-    if (!can('review_grn')) {
-        toast.error("You don't have permission to review GRNs.");
-        return;
+    // Check 'review' permission (Manager, Administrator)
+    if (!can('review')) {
+      toast.error("You don't have permission to review GRNs.");
+      return;
     }
     setSelectedGrnId(grnId);
     setIsReviewAlertOpen(true);
@@ -111,9 +112,10 @@ export default function GoodsReceiptNotesList() {
   };
 
   const handleApproveClick = (grnId: number) => {
-    if (!can('approve_grn')) {
-        toast.error("You don't have permission to approve GRNs.");
-        return;
+    // Check 'approve' permission (Manager, Administrator)
+    if (!can('approve')) {
+      toast.error("You don't have permission to approve GRNs.");
+      return;
     }
     setSelectedGrnId(grnId);
     setIsApproveAlertOpen(true);
@@ -125,15 +127,14 @@ export default function GoodsReceiptNotesList() {
     const toastId = toast.loading("Approving GRN...");
     try {
       const result = await approveGRN(selectedGrnId, { createReturnForDiscrepancies: createReturn });
-      
-      // Better success message based on response
+
       let description = "Stock levels have been updated.";
       if (result.return_claim_created) {
         description = "A return claim was auto-generated for discrepancies.";
       } else if (result.discrepancies_found) {
         description = "Discrepancies were noted but no return claim was created.";
       }
-      
+
       toast.success("GRN approved successfully!", { id: toastId, description });
       fetchGrns();
     } catch (error: any) {
@@ -145,17 +146,17 @@ export default function GoodsReceiptNotesList() {
       setSelectedGrnId(null);
     }
   };
-  
+
   const handleSort = (field: string) => {
     const newOrdering = ordering === field ? `-${field}` : field;
     setOrdering(newOrdering);
   };
-  
+
   const generatePageNumbers = () => {
     const pages = [];
     const maxVisiblePages = 5;
-    if (totalPages <= maxVisiblePages) { 
-      for (let i = 1; i <= totalPages; i++) pages.push(i); 
+    if (totalPages <= maxVisiblePages) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
     } else {
       pages.push(1);
       let start = Math.max(2, currentPage - 1);
@@ -171,28 +172,29 @@ export default function GoodsReceiptNotesList() {
   };
 
   if (loading) {
-      return (
-          <div className="flex items-center justify-center h-screen">
-              <Loader2 className="h-8 w-8 animate-spin" />
-          </div>
-      );
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
   }
 
-  if (!can('view_grn')) {
-      return (
-          <div className="w-full max-w-7xl mx-auto mt-8 text-center">
-              <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
-                  <div className="flex flex-col items-center gap-4">
-                      <ShieldX className="h-12 w-12 text-red-600" />
-                      <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
-                      <p className="text-red-600">You do not have permission to view Goods Receipt Notes.</p>
-                      <Link href="/Inventory/dashboard">
-                          <Button variant="outline">Go to Inventory Dashboard</Button>
-                      </Link>
-                  </div>
-              </Card>
+  // Check 'view' permission (User, Manager, Administrator)
+  if (!can('view')) {
+    return (
+      <div className="w-full max-w-7xl mx-auto mt-8 text-center">
+        <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50">
+          <div className="flex flex-col items-center gap-4">
+            <ShieldX className="h-12 w-12 text-red-600" />
+            <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+            <p className="text-red-600">You do not have permission to view Goods Receipt Notes.</p>
+            <Link href="/Inventory/dashboard">
+              <Button variant="outline">Go to Inventory Dashboard</Button>
+            </Link>
           </div>
-      );
+        </Card>
+      </div>
+    );
   }
 
   return (
@@ -203,6 +205,15 @@ export default function GoodsReceiptNotesList() {
           <h1 className="text-3xl font-bold text-foreground">Goods Receipt Notes</h1>
           <p className="text-muted-foreground">Manage incoming deliveries from suppliers.</p>
         </div>
+        {/* Create button - requires 'add' or 'create' permission */}
+        <Can perform="add">
+          <Link href="/Inventory/grn/create" passHref>
+            <Button>
+              <Plus className="mr-2 h-4 w-4" />
+              Create GRN
+            </Button>
+          </Link>
+        </Can>
       </div>
       <Card className="bg-card text-card-foreground shadow-sm">
         <CardHeader>
@@ -239,15 +250,14 @@ export default function GoodsReceiptNotesList() {
                 <TableHead>PO #</TableHead>
                 <TableHead>Supplier</TableHead>
                 <TableHead>
-                    <Button variant="ghost" className="px-1" onClick={() => handleSort('purchase_order__estimated_delivery_date')}>
-                        Expected Date <ArrowUpDown className="ml-2 h-4 w-4" />
-                    </Button>
+                  <Button variant="ghost" className="px-1" onClick={() => handleSort('purchase_order__estimated_delivery_date')}>
+                    Expected Date <ArrowUpDown className="ml-2 h-4 w-4" />
+                  </Button>
                 </TableHead>
                 <TableHead>
-                    {/* CHANGED: Updated to sort by created_at instead of received_at */}
-                    <Button variant="ghost" className="px-1" onClick={() => handleSort('created_at')}>
-                        Received At <ArrowUpDown className="ml-2 h-4 w-4" />
-                    </Button>
+                  <Button variant="ghost" className="px-1" onClick={() => handleSort('created_at')}>
+                    Received At <ArrowUpDown className="ml-2 h-4 w-4" />
+                  </Button>
                 </TableHead>
                 <TableHead className="text-center">Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -272,15 +282,12 @@ export default function GoodsReceiptNotesList() {
                       </Link>
                     </TableCell>
                     <TableCell>
-                      {/* CHANGED: Use supplier_name from serializer or fallback to nested supplier */}
                       {grn.supplier_name || grn.purchase_order?.supplier?.supplier_name || "N/A"}
                     </TableCell>
                     <TableCell>
-                      {/* CHANGED: Get estimated delivery date from purchase_order */}
                       {formatDate(grn.purchase_order?.estimated_delivery_date)}
                     </TableCell>
                     <TableCell>
-                      {/* CHANGED: Use created_at instead of received_at */}
                       {formatDate(grn.created_at)}
                     </TableCell>
                     <TableCell className="text-center">
@@ -302,25 +309,33 @@ export default function GoodsReceiptNotesList() {
                               {grn.status === "pending" ? "Process Receipt" : "View Details"}
                             </Link>
                           </DropdownMenuItem>
-                          {grn.status === "pending" && can('review_grn') && (
-                            <DropdownMenuItem 
-                              onSelect={(e) => { 
-                                e.preventDefault(); 
-                                handleReviewClick(grn.id); 
-                              }}
-                            >
-                              Mark as Reviewed
-                            </DropdownMenuItem>
+
+                          {/* Review - requires 'review' permission (Manager, Administrator) */}
+                          {grn.status === "pending" && (
+                            <Can perform="review">
+                              <DropdownMenuItem
+                                onSelect={(e) => {
+                                  e.preventDefault();
+                                  handleReviewClick(grn.id);
+                                }}
+                              >
+                                Mark as Reviewed
+                              </DropdownMenuItem>
+                            </Can>
                           )}
-                          {grn.status === "reviewed" && can('approve_grn') && (
-                            <DropdownMenuItem 
-                              onSelect={(e) => { 
-                                e.preventDefault(); 
-                                handleApproveClick(grn.id); 
-                              }}
-                            >
-                              Approve
-                            </DropdownMenuItem>
+
+                          {/* Approve - requires 'approve' permission (Manager, Administrator) */}
+                          {grn.status === "reviewed" && (
+                            <Can perform="approve">
+                              <DropdownMenuItem
+                                onSelect={(e) => {
+                                  e.preventDefault();
+                                  handleApproveClick(grn.id);
+                                }}
+                              >
+                                Approve
+                              </DropdownMenuItem>
+                            </Can>
                           )}
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -340,19 +355,19 @@ export default function GoodsReceiptNotesList() {
         {totalPages > 1 && (
           <CardFooter className="flex items-center justify-between border-t py-4">
             <div className="text-xs text-muted-foreground">
-                Showing <strong>{(currentPage - 1) * ITEMS_PER_PAGE + 1}-{Math.min(currentPage * ITEMS_PER_PAGE, totalCount)}</strong> of <strong>{totalCount}</strong> GRNs
+              Showing <strong>{(currentPage - 1) * ITEMS_PER_PAGE + 1}-{Math.min(currentPage * ITEMS_PER_PAGE, totalCount)}</strong> of <strong>{totalCount}</strong> GRNs
             </div>
             <Pagination>
               <PaginationContent>
                 <PaginationItem>
-                  <PaginationPrevious 
-                    href="#" 
-                    onClick={(e) => { 
-                      e.preventDefault(); 
-                      if (currentPage > 1) setCurrentPage(p => p - 1); 
-                    }} 
-                    aria-disabled={currentPage === 1} 
-                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} 
+                  <PaginationPrevious
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (currentPage > 1) setCurrentPage(p => p - 1);
+                    }}
+                    aria-disabled={currentPage === 1}
+                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
                   />
                 </PaginationItem>
                 {generatePageNumbers().map((page, index) => (
@@ -360,12 +375,12 @@ export default function GoodsReceiptNotesList() {
                     {page === '...' ? (
                       <span className="px-4 py-2">...</span>
                     ) : (
-                      <PaginationLink 
-                        href="#" 
-                        isActive={currentPage === page} 
-                        onClick={(e) => { 
-                          e.preventDefault(); 
-                          setCurrentPage(page as number); 
+                      <PaginationLink
+                        href="#"
+                        isActive={currentPage === page}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setCurrentPage(page as number);
                         }}
                       >
                         {page}
@@ -374,14 +389,14 @@ export default function GoodsReceiptNotesList() {
                   </PaginationItem>
                 ))}
                 <PaginationItem>
-                  <PaginationNext 
-                    href="#" 
-                    onClick={(e) => { 
-                      e.preventDefault(); 
-                      if (currentPage < totalPages) setCurrentPage(p => p + 1); 
-                    }} 
-                    aria-disabled={currentPage === totalPages} 
-                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} 
+                  <PaginationNext
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (currentPage < totalPages) setCurrentPage(p => p + 1);
+                    }}
+                    aria-disabled={currentPage === totalPages}
+                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
                   />
                 </PaginationItem>
               </PaginationContent>
@@ -396,7 +411,7 @@ export default function GoodsReceiptNotesList() {
           <AlertDialogHeader>
             <AlertDialogTitle>Approve this Goods Receipt?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will finalize the receipt and update stock levels. 
+              This will finalize the receipt and update stock levels.
               {selectedGrnId && grns.find(g => g.id === selectedGrnId)?.status === "reviewed" && (
                 <span className="block mt-2 text-sm">
                   The GRN must be in "Reviewed" status before approval.
@@ -410,8 +425,8 @@ export default function GoodsReceiptNotesList() {
               Cancel
             </AlertDialogCancel>
             <div className="flex flex-col sm:flex-row gap-2">
-              <AlertDialogAction 
-                onClick={() => confirmApprove(false)} 
+              <AlertDialogAction
+                onClick={() => confirmApprove(false)}
                 className="bg-secondary text-secondary-foreground hover:bg-secondary/80"
               >
                 Approve Only

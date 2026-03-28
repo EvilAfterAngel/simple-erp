@@ -194,7 +194,7 @@ const PendingApprovalsCard = ({ stats, leaves, holidays }: any) => {
           </div>
           
           <Button variant="outline" size="sm" className="w-full" asChild>
-            <a href="/HR/approvals">View All Approvals</a>
+            <a href="/HR/Holidays?tab=leave-request">View All Approvals</a>
           </Button>
         </div>
       </CardContent>

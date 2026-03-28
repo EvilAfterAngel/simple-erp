@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2, Save, ArrowLeftRight } from "lucide-react";
+import { Loader2, Save, ArrowLeftRight, ShieldX } from "lucide-react";
 import { toast } from "sonner";
 
 // Server Actions & Types
@@ -44,12 +44,12 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useAuth } from "@/context/AuthContext";
 
 // Zod schema for form validation
 const formSchema = z.object({
-  // This will be a hidden field, but we keep it for validation consistency
   returned_item_return: z.number().int().positive(),
-  // The new item is selected from a dropdown, so its value will be a string
   new_purchased_item: z.string().min(1, "You must select a new replacement item."),
 });
 
@@ -57,15 +57,18 @@ type FormData = z.infer<typeof formSchema>;
 
 interface CreateExchangeModalProps {
   purchaseReturn: PurchaseReturn;
-  // Callback to the parent page to trigger data re-fetching
   onSuccess: () => void;
 }
 
 export default function CreateExchangeModal({ purchaseReturn, onSuccess }: CreateExchangeModalProps) {
+  const { can } = useAuth();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [poDetails, setPoDetails] = useState<PurchaseOrderDetailForSelect[]>([]);
   const [isLoadingItems, setIsLoadingItems] = useState(false);
+
+  // Permission check - only users with edit permission can create exchanges
+  const canCreateExchange = can('edit');
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -77,13 +80,12 @@ export default function CreateExchangeModal({ purchaseReturn, onSuccess }: Creat
 
   const { isSubmitting } = form.formState;
 
-  // Fetch potential replacement items (all PO details) when the modal is opened
+  // Fetch potential replacement items when the modal is opened
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && canCreateExchange) {
       const fetchPODetails = async () => {
         setIsLoadingItems(true);
         try {
-          // Fetching a generic list of PO details for the user to select from
           const details = await getPurchaseOrderDetailsForSelect();
           setPoDetails(details);
         } catch (err: any) {
@@ -94,9 +96,14 @@ export default function CreateExchangeModal({ purchaseReturn, onSuccess }: Creat
       };
       fetchPODetails();
     }
-  }, [isOpen]);
+  }, [isOpen, canCreateExchange]);
 
   const onSubmit = async (values: FormData) => {
+    if (!canCreateExchange) {
+      toast.error("You don't have permission to create purchase exchanges.");
+      return;
+    }
+
     try {
       const payload = {
         returned_item_return: values.returned_item_return,
@@ -104,16 +111,15 @@ export default function CreateExchangeModal({ purchaseReturn, onSuccess }: Creat
       };
 
       await createPurchaseExchange(payload);
-      
+
       toast.success("Exchange recorded successfully!", {
         description: "The supplier balance has been updated.",
       });
 
-      onSuccess(); // Trigger re-fetch on the parent (detail) page
-      setIsOpen(false); // Close the modal
-      form.reset(); // Reset form for next use
-      
-      // Optionally, redirect to the main exchanges list to see the new entry
+      onSuccess();
+      setIsOpen(false);
+      form.reset();
+
       setTimeout(() => {
         router.push('/Inventory/returnorexchange/exchanges');
       }, 1500);
@@ -128,10 +134,21 @@ export default function CreateExchangeModal({ purchaseReturn, onSuccess }: Creat
     0
   ).toFixed(2);
 
+  // Don't show trigger button if user doesn't have permission
+  if (!canCreateExchange) {
+    return null;
+  }
+
+  // Check if return is approved
+  const isReturnApproved = purchaseReturn.status === 'approved';
+
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button disabled={purchaseReturn.status !== 'approved'}>
+        <Button
+          disabled={!isReturnApproved}
+          variant="outline"
+        >
           <ArrowLeftRight className="mr-2 h-4 w-4" />
           Record Exchange
         </Button>
@@ -144,9 +161,19 @@ export default function CreateExchangeModal({ purchaseReturn, onSuccess }: Creat
           </DialogDescription>
         </DialogHeader>
 
+        {/* Status warning if return is not approved */}
+        {!isReturnApproved && (
+          <Alert variant="destructive">
+            <ShieldX className="h-4 w-4" />
+            <AlertDescription>
+              This return claim must be approved before creating an exchange.
+              Current status: {purchaseReturn.status.replace(/_/g, " ")}
+            </AlertDescription>
+          </Alert>
+        )}
+
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            {/* Hidden field to pass the return ID */}
             <FormField
               control={form.control}
               name="returned_item_return"
@@ -177,7 +204,7 @@ export default function CreateExchangeModal({ purchaseReturn, onSuccess }: Creat
                   <Select
                     onValueChange={field.onChange}
                     defaultValue={field.value}
-                    disabled={isLoadingItems || isSubmitting}
+                    disabled={!isReturnApproved || isLoadingItems || isSubmitting}
                   >
                     <FormControl>
                       <SelectTrigger>
@@ -206,12 +233,17 @@ export default function CreateExchangeModal({ purchaseReturn, onSuccess }: Creat
                 </FormItem>
               )}
             />
-            
+
             <DialogFooter className="pt-4">
-               <DialogClose asChild>
-                  <Button type="button" variant="ghost">Cancel</Button>
-               </DialogClose>
-               <Button type="submit" disabled={isLoadingItems || isSubmitting}>
+              <DialogClose asChild>
+                <Button type="button" variant="ghost" disabled={isSubmitting}>
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button
+                type="submit"
+                disabled={!isReturnApproved || isLoadingItems || isSubmitting}
+              >
                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                 {isSubmitting ? "Recording..." : "Record Exchange"}
               </Button>

@@ -1,4 +1,4 @@
-// app\v1\dashboard\actions\DashboardActions.ts
+// app\(protected)\Inventory\actions\DashboardActions.ts
 
 'use server';
 

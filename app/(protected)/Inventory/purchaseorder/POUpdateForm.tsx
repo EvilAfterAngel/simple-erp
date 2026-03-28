@@ -1,3 +1,4 @@
+//app\(protected)\Inventory\purchaseorder\POUpdateForm.tsx
 "use client";
 
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
@@ -5,19 +6,21 @@ import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { PlusCircle, Trash2, Loader2, X, AlertTriangle } from "lucide-react";
+import { PlusCircle, Trash2, Loader2, X, AlertTriangle, ShieldX, Edit } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, } from "@/components/ui/alert-dialog"
+import { Card } from "@/components/ui/card";
 import { Product } from '../product-catalogs/ProductTypes/ProductType';
 import { PurchaseOrder, UpdatePurchaseOrderPayload } from './types/POtype';
 import { getPurchaseOrder } from './actions/POactions';
 import { Supplier } from '../supplier/types/SupplierTypes';
 import { Warehouse } from '@/app/(protected)/Settings/warehouse/types/WarehouseTypes';
 import { formatCurrency } from "@/lib/utils/utils";
+import { useAuth } from '@/context/AuthContext';
 
 const poFormSchema = z.object({
     id: z.number(),
@@ -60,6 +63,7 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
     isOpen,
     id
 }) => {
+    const { can, loading: authLoading } = useAuth();
     const [purchaseOrder, setPurchaseOrder] = useState<PurchaseOrder | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isCancelling, setIsCancelling] = useState(false);
@@ -75,8 +79,13 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
     const [supplierAddress, setSupplierAddress] = useState<string>("");
     const [warehousePhone, setWarehousePhone] = useState<string>("N/A");
     const [warehouseAddress, setWarehouseAddress] = useState<string>("");
-    
-    const form = useForm<POFormData>({ 
+
+    // Permission checks
+    const canEdit = can('edit');
+    const canDelete = can('delete');
+    const canView = can('view');
+
+    const form = useForm<POFormData>({
         resolver: zodResolver(poFormSchema),
         defaultValues: {
             id: 0,
@@ -87,11 +96,14 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
             details: []
         }
     });
-    
+
     const { fields, append, remove, update } = useFieldArray({ control: form.control, name: "details", keyName: "fieldId" });
     const orderStatus = form.watch("status");
     const watchedDetails = form.watch("details");
-    const isLocked = orderStatus === "ordered" || orderStatus === "cancelled";
+
+    // Check if user can edit based on status and permissions
+    const isLocked = orderStatus === "ordered" || orderStatus === "cancelled" || !canEdit;
+    const canCancelOrder = canDelete && orderStatus === 'ordered';
 
     const getProductPrice = useCallback((productId: number): number => {
         const product = products.find(p => p.id === productId);
@@ -102,26 +114,33 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
 
     const fetchPurchaseOrderData = useCallback(async () => {
         if (!isOpen || !id) return;
+        if (!canView) {
+            toast.error("You don't have permission to view purchase orders.");
+            onClose();
+            return;
+        }
+
         setIsLoading(true);
         try {
             const data = await getPurchaseOrder(id);
             setPurchaseOrder(data);
-            
+
             const selectedSupplier = suppliers.find(s => s.id === data.supplier.id);
             setSupplierPhone(selectedSupplier?.supplier_telephone_number || "N/A");
             setSupplierAddress(selectedSupplier?.supplier_address || "N/A");
 
             const selectedWarehouse = warehouses.find(w => w.id === data.warehouse.id);
-            setWarehousePhone(selectedWarehouse?.warehouse_telephone_number || "N/A"); 
+            setWarehousePhone(selectedWarehouse?.warehouse_telephone_number || "N/A");
             setWarehouseAddress(selectedWarehouse?.warehouse_address || "N/A");
-            
+
             form.reset({
                 id: data.id,
                 status: data.status,
                 supplier_id: data.supplier.id,
                 warehouse_id: data.warehouse.id,
                 estimated_delivery_date: data.estimated_delivery_date || null,
-                details: data.details.map((detail: any) => ({
+                // FIX: Add null check for data.details
+                details: (data.details || []).map((detail: any) => ({
                     id: detail.id,
                     product: typeof detail.product === 'number' ? detail.product : detail.product.id,
                     quantity: detail.quantity,
@@ -130,16 +149,18 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                     vat: Number(detail.vat) || 0
                 }))
             });
-        } catch (error) { 
-            toast.error("Failed to load purchase order data."); 
-        } finally { 
-            setIsLoading(false); 
+        } catch (error) {
+            toast.error("Failed to load purchase order data.");
+        } finally {
+            setIsLoading(false);
         }
-    }, [isOpen, id, form, suppliers, warehouses]);
-    
-    useEffect(() => { 
-        fetchPurchaseOrderData(); 
-    }, [fetchPurchaseOrderData]);
+    }, [isOpen, id, form, suppliers, warehouses, canView, onClose]);
+
+    useEffect(() => {
+        if (isOpen) {
+            fetchPurchaseOrderData();
+        }
+    }, [fetchPurchaseOrderData, isOpen]);
 
     const finalTotals = useMemo(() => {
         let subtotal = 0;
@@ -165,7 +186,10 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
         return { subtotal, grandTotal };
     }, [watchedDetails, products, getProductPrice]);
 
-    const filteredProducts = useMemo(() => products.filter(p => `${p.product_sku} ${p.product_name}`.toLowerCase().includes(productSearchQuery.toLowerCase())), [products, productSearchQuery]);
+    const filteredProducts = useMemo(() =>
+        products.filter(p => `${p.product_sku} ${p.product_name}`.toLowerCase().includes(productSearchQuery.toLowerCase())),
+        [products, productSearchQuery]
+    );
 
     const handleSupplierChange = (value: string) => {
         const newSupplierId = Number(value);
@@ -182,6 +206,10 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
     };
 
     const addProductToOrder = () => {
+        if (!canEdit) {
+            toast.error("You don't have permission to edit purchase orders.");
+            return;
+        }
         if (!selectedProduct) return;
         const selectedQuantity = parseInt(quantity, 10) || 1;
         const selectedDiscount = parseFloat(discount) || 0;
@@ -221,11 +249,19 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
     };
 
     const removeItem = (index: number) => {
+        if (!canEdit) {
+            toast.error("You don't have permission to remove items.");
+            return;
+        }
         remove(index);
     };
 
     const onSubmit: SubmitHandler<POFormData> = async (data) => {
         if (!purchaseOrder) return;
+        if (!canEdit) {
+            toast.error("You don't have permission to update purchase orders.");
+            return;
+        }
 
         if (data.status === 'ordered' && purchaseOrder.status === 'draft') {
             toast.info("Changing status to 'Ordered' will lock the product list. This is your final chance to make changes.");
@@ -259,6 +295,10 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
 
     const handleCancelOrder = async () => {
         if (!purchaseOrder || purchaseOrder.status !== 'ordered') return;
+        if (!canDelete) {
+            toast.error("You don't have permission to cancel purchase orders.");
+            return;
+        }
 
         setIsCancelling(true);
         const toastId = toast.loading("Cancelling purchase order...");
@@ -287,11 +327,48 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
 
     if (!isOpen) return null;
 
+    // Check view permission
+    if (!canView && !authLoading) {
+        return (
+            <div className="fixed inset-0 z-50 bg-background overflow-y-auto">
+                <div className="container mx-auto px-4 py-8">
+                    <div className="flex justify-between items-center mb-6">
+                        <h1 className="text-3xl font-bold">Purchase Order #{id}</h1>
+                        <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full">
+                            <X className="h-6 w-6" />
+                        </Button>
+                    </div>
+                    <Card className="p-8 text-center border-dashed border-red-500 bg-red-50 dark:bg-red-900/20">
+                        <div className="flex flex-col items-center gap-4">
+                            <ShieldX className="h-12 w-12 text-red-600 dark:text-red-400" />
+                            <h2 className="text-2xl font-bold text-red-700 dark:text-red-300">Access Denied</h2>
+                            <p className="text-red-600 dark:text-red-400">
+                                You do not have permission to view purchase orders.
+                            </p>
+                            <Button variant="outline" onClick={onClose}>Close</Button>
+                        </div>
+                    </Card>
+                </div>
+            </div>
+        );
+    }
+
+    // Show permission warning if user can view but not edit
+    const showReadOnlyWarning = !canEdit && purchaseOrder && purchaseOrder.status !== 'cancelled';
+
     return (
         <div className="fixed inset-0 z-50 bg-background overflow-y-auto">
             <div className="container mx-auto px-4 py-8">
                 <div className="flex justify-between items-center mb-6">
-                    <h1 className="text-3xl font-bold">Update Purchase Order #{purchaseOrder?.order_number || id}</h1>
+                    <div>
+                        <h1 className="text-3xl font-bold">Purchase Order #{purchaseOrder?.order_number || id}</h1>
+                        {showReadOnlyWarning && (
+                            <p className="text-sm text-amber-600 mt-1 flex items-center gap-1">
+                                <ShieldX className="h-4 w-4" />
+                                View Only Mode - You don't have permission to edit
+                            </p>
+                        )}
+                    </div>
                     <Button
                         variant="ghost"
                         size="icon"
@@ -301,6 +378,7 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                         <X className="h-6 w-6" />
                     </Button>
                 </div>
+
                 {isLoading || !purchaseOrder ? (
                     <div className="flex-grow flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>
                 ) : (
@@ -337,6 +415,7 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                                     )}
                                 />
                             </div>
+
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <FormField
                                     control={form.control}
@@ -361,6 +440,7 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                                     )}
                                 />
                             </div>
+
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                 <div>
                                     <FormField
@@ -369,12 +449,12 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                                         render={({ field }) => (
                                             <FormItem className="space-y-2">
                                                 <FormLabel>Supplier *</FormLabel>
-                                                <Select 
+                                                <Select
                                                     onValueChange={(value) => {
                                                         field.onChange(Number(value));
                                                         handleSupplierChange(value);
-                                                    }} 
-                                                    value={field.value?.toString() || ""} 
+                                                    }}
+                                                    value={field.value?.toString() || ""}
                                                     disabled={isLocked}
                                                 >
                                                     <FormControl>
@@ -406,12 +486,12 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                                         render={({ field }) => (
                                             <FormItem className="space-y-2">
                                                 <FormLabel>Warehouse *</FormLabel>
-                                                <Select 
+                                                <Select
                                                     onValueChange={(value) => {
                                                         field.onChange(Number(value));
                                                         handleWarehouseChange(value);
-                                                    }} 
-                                                    value={field.value?.toString() || ""} 
+                                                    }}
+                                                    value={field.value?.toString() || ""}
                                                     disabled={isLocked}
                                                 >
                                                     <FormControl>
@@ -438,7 +518,8 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                                 </div>
                             </div>
 
-                            {orderStatus === "draft" && (
+                            {/* Add Products Section - Only show if user can edit */}
+                            {orderStatus === "draft" && canEdit && (
                                 <>
                                     <div className="relative pt-2">
                                         <Input
@@ -532,6 +613,16 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                                 </>
                             )}
 
+                            {/* Read-only notice for non-edit users */}
+                            {!canEdit && orderStatus === "draft" && (
+                                <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-amber-700">
+                                    <div className="flex items-center gap-2">
+                                        <ShieldX className="h-5 w-5" />
+                                        <p className="text-sm">This order is in draft mode but you don't have permission to edit it. Contact your administrator.</p>
+                                    </div>
+                                </div>
+                            )}
+
                             <div>
                                 {form.formState.errors.details?.root && (
                                     <p className="text-sm font-medium text-destructive mb-2">
@@ -549,7 +640,7 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                                             <TableHead>VAT%</TableHead>
                                             <TableHead>Subtotal</TableHead>
                                             <TableHead>Net Total</TableHead>
-                                            {orderStatus === "draft" && <TableHead>Action</TableHead>}
+                                            {(orderStatus === "draft" && canEdit) && <TableHead>Action</TableHead>}
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -572,74 +663,74 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                                                 <TableRow key={item.fieldId}>
                                                     <TableCell className='font-medium'>{product?.product_name}</TableCell>
                                                     <TableCell>
-                                                        <FormField 
-                                                            control={form.control} 
-                                                            name={`details.${index}.quantity`} 
+                                                        <FormField
+                                                            control={form.control}
+                                                            name={`details.${index}.quantity`}
                                                             render={({ field }) => (
-                                                                <Input 
-                                                                    type="number" 
-                                                                    {...field} 
-                                                                    onChange={(e) => field.onChange(Number(e.target.value))} 
-                                                                    min="1" 
-                                                                    className="w-16 h-8" 
-                                                                    disabled={orderStatus !== "draft"} 
+                                                                <Input
+                                                                    type="number"
+                                                                    {...field}
+                                                                    onChange={(e) => field.onChange(Number(e.target.value))}
+                                                                    min="1"
+                                                                    className="w-16 h-8"
+                                                                    disabled={isLocked}
                                                                 />
-                                                            )} 
+                                                            )}
                                                         />
                                                     </TableCell>
                                                     <TableCell>{formatCurrency(price)}</TableCell>
                                                     <TableCell>
-                                                        <FormField 
-                                                            control={form.control} 
-                                                            name={`details.${index}.discount`} 
+                                                        <FormField
+                                                            control={form.control}
+                                                            name={`details.${index}.discount`}
                                                             render={({ field }) => (
-                                                                <Input 
-                                                                    type="number" 
-                                                                    {...field} 
-                                                                    onChange={(e) => field.onChange(Number(e.target.value))} 
-                                                                    min="0" 
-                                                                    max="100" 
-                                                                    className="w-16 h-8" 
-                                                                    disabled={orderStatus !== "draft"} 
+                                                                <Input
+                                                                    type="number"
+                                                                    {...field}
+                                                                    onChange={(e) => field.onChange(Number(e.target.value))}
+                                                                    min="0"
+                                                                    max="100"
+                                                                    className="w-16 h-8"
+                                                                    disabled={isLocked}
                                                                 />
-                                                            )} 
+                                                            )}
                                                         />
                                                     </TableCell>
                                                     <TableCell>
-                                                        <FormField 
-                                                            control={form.control} 
-                                                            name={`details.${index}.tax`} 
+                                                        <FormField
+                                                            control={form.control}
+                                                            name={`details.${index}.tax`}
                                                             render={({ field }) => (
-                                                                <Input 
-                                                                    type="number" 
-                                                                    {...field} 
-                                                                    onChange={(e) => field.onChange(Number(e.target.value))} 
-                                                                    min="0" 
-                                                                    className="w-16 h-8" 
-                                                                    disabled={orderStatus !== "draft"} 
+                                                                <Input
+                                                                    type="number"
+                                                                    {...field}
+                                                                    onChange={(e) => field.onChange(Number(e.target.value))}
+                                                                    min="0"
+                                                                    className="w-16 h-8"
+                                                                    disabled={isLocked}
                                                                 />
-                                                            )} 
+                                                            )}
                                                         />
                                                     </TableCell>
                                                     <TableCell>
-                                                        <FormField 
-                                                            control={form.control} 
-                                                            name={`details.${index}.vat`} 
+                                                        <FormField
+                                                            control={form.control}
+                                                            name={`details.${index}.vat`}
                                                             render={({ field }) => (
-                                                                <Input 
-                                                                    type="number" 
-                                                                    {...field} 
-                                                                    onChange={(e) => field.onChange(Number(e.target.value))} 
-                                                                    min="0" 
-                                                                    className="w-16 h-8" 
-                                                                    disabled={orderStatus !== "draft"} 
+                                                                <Input
+                                                                    type="number"
+                                                                    {...field}
+                                                                    onChange={(e) => field.onChange(Number(e.target.value))}
+                                                                    min="0"
+                                                                    className="w-16 h-8"
+                                                                    disabled={isLocked}
                                                                 />
-                                                            )} 
+                                                            )}
                                                         />
                                                     </TableCell>
                                                     <TableCell>{formatCurrency(subtotal)}</TableCell>
                                                     <TableCell>{formatCurrency(netTotal)}</TableCell>
-                                                    {orderStatus === "draft" && (
+                                                    {(orderStatus === "draft" && canEdit) && (
                                                         <TableCell>
                                                             <Button type="button" variant="ghost" size="icon" onClick={() => removeItem(index)}>
                                                                 <Trash2 className="h-4 w-4" />
@@ -676,7 +767,7 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                             </div>
 
                             <div className="flex justify-end gap-3 pt-4">
-                                {orderStatus === 'ordered' && (
+                                {canCancelOrder && (
                                     <Button type="button" variant="destructive" onClick={() => setIsCancelAlertOpen(true)} disabled={isCancelling}>
                                         {isCancelling ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <AlertTriangle className="mr-2 h-4 w-4" />}
                                         Cancel This Order
@@ -685,9 +776,11 @@ const POUpdateForm: React.FC<POUpdateFormProps> = ({
                                 <Button type="button" variant="outline" onClick={onClose} disabled={form.formState.isSubmitting}>
                                     Close
                                 </Button>
-                                <Button type="submit" disabled={form.formState.isSubmitting || finalTotals.grandTotal <= 0} className="bg-black text-white hover:bg-gray-800">
-                                    {form.formState.isSubmitting ? "Updating..." : "Update Order"}
-                                </Button>
+                                {canEdit && (
+                                    <Button type="submit" disabled={form.formState.isSubmitting || finalTotals.grandTotal <= 0} className="bg-black text-white hover:bg-gray-800">
+                                        {form.formState.isSubmitting ? "Updating..." : "Update Order"}
+                                    </Button>
+                                )}
                             </div>
                         </form>
                     </Form>

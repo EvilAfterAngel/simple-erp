@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, ShieldX } from "lucide-react";
 import { StockTransfer, PaginatedResponse } from "@/app/(protected)/Inventory/stock/types/stock";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { getStockTransfers } from "@/app/(protected)/Inventory/stock/actions/stock";
@@ -13,14 +13,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext, PaginationLink } from "@/components/ui/pagination";
 import React from "react";
+import { useAuth } from "@/context/AuthContext";
+import Link from "next/link";
 
 interface StockTransferListProps {
   openForm: () => void;
+  canCreate: boolean; // Add this prop
 }
 
 const ITEMS_PER_PAGE = 10;
 
-export default function StockTransferList({ openForm }: StockTransferListProps) {
+export default function StockTransferList({ openForm, canCreate }: StockTransferListProps) {
+  const { can, loading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -37,7 +41,15 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
 
   const currentPage = useMemo(() => Number(searchParams.get('page')) || 1, [searchParams]);
 
+  // Permission check
+  const canView = can('view');
+
   const fetchStockTransfers = useCallback(async (page: number = 1, search: string = '') => {
+    if (!canView) {
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
     try {
@@ -60,13 +72,15 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [canView]);
 
   useEffect(() => {
-    const currentSearchTerm = searchParams.get('search') || '';
-    setSearchTerm(currentSearchTerm);
-    fetchStockTransfers(currentPage, currentSearchTerm);
-  }, [currentPage, searchParams, fetchStockTransfers]);
+    if (!authLoading && canView) {
+      const currentSearchTerm = searchParams.get('search') || '';
+      setSearchTerm(currentSearchTerm);
+      fetchStockTransfers(currentPage, currentSearchTerm);
+    }
+  }, [currentPage, searchParams, fetchStockTransfers, canView, authLoading]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,6 +136,48 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
     return pages;
   };
 
+  // Loading state
+  if (authLoading) {
+    return (
+      <Card className="border rounded-lg overflow-hidden">
+        <CardHeader className="bg-muted/50">
+          <CardTitle className="text-lg font-semibold">
+            <Skeleton className="h-6 w-1/2" />
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-6">
+          <div className="space-y-4">
+            {Array.from({ length: 5 }).map((_, index) => (
+              <Skeleton key={index} className="h-8 w-full" />
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Access denied for view
+  if (!canView) {
+    return (
+      <Card className="border rounded-lg overflow-hidden">
+        <CardHeader className="bg-muted/50">
+          <CardTitle className="text-lg font-semibold">Stock Transfers</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="py-16 text-center">
+            <div className="flex flex-col items-center gap-4">
+              <ShieldX className="h-12 w-12 text-red-600" />
+              <p className="text-red-600">You do not have permission to view stock transfers.</p>
+              <Link href="/Inventory/dashboard">
+                <Button variant="outline">Go to Inventory Dashboard</Button>
+              </Link>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   if (isLoading && stockTransfers.length === 0) {
     return (
       <Card className="border rounded-lg overflow-hidden">
@@ -174,13 +230,16 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
               />
               <button type="submit" className="sr-only">Search</button>
             </form>
-            <Button
-              className="whitespace-nowrap"
-              onClick={openForm}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              Create Transfer
-            </Button>
+            {/* Create button - only show if user has create permission */}
+            {canCreate && (
+              <Button
+                className="whitespace-nowrap"
+                onClick={openForm}
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                Create Transfer
+              </Button>
+            )}
           </div>
         </div>
       </CardHeader>
@@ -207,48 +266,48 @@ export default function StockTransferList({ openForm }: StockTransferListProps) 
                 </TableRow>
               </TableHeader>
               <TableBody>
-  {stockTransfers.map((transfer) => (
-    <React.Fragment key={transfer.id}>
-      {/* First item row with transfer details */}
-      <TableRow className="border-b-0">
-        <TableCell className="font-medium align-top" rowSpan={transfer.items.length}>
-          #{transfer.id}
-        </TableCell>
-        <TableCell>
-          <div className="font-medium">{transfer.items[0]?.product.product_name}</div>
-          {transfer.items.length > 1 && (
-            <span className="text-xs text-muted-foreground">
-              +{transfer.items.length - 1} more items
-            </span>
-          )}
-        </TableCell>
-        <TableCell>{transfer.items[0]?.product.product_sku || '-'}</TableCell>
-        <TableCell>{transfer.items[0]?.quantity}</TableCell>
-        <TableCell className="align-top" rowSpan={transfer.items.length}>
-          <div className="font-medium">{transfer.from_warehouse.warehouse_name}</div>
-        </TableCell>
-        <TableCell className="align-top" rowSpan={transfer.items.length}>
-          <div className="font-medium">{transfer.to_warehouse.warehouse_name}</div>
-        </TableCell>
-        <TableCell className="align-top" rowSpan={transfer.items.length}>
-          {new Date(transfer.transfer_date).toLocaleDateString()}
-        </TableCell>
-        <TableCell className="align-top" rowSpan={transfer.items.length}>
-          {transfer.created_by_email}
-        </TableCell>
-      </TableRow>
-      
-      {/* Additional items if any */}
-      {transfer.items.slice(1).map((item, index) => (
-        <TableRow key={`${transfer.id}-${index}`}>
-          <TableCell>{item.product.product_name}</TableCell>
-          <TableCell>{item.product.product_sku || '-'}</TableCell>
-          <TableCell>{item.quantity}</TableCell>
-        </TableRow>
-      ))}
-    </React.Fragment>
-  ))}
-</TableBody>
+                {stockTransfers.map((transfer) => (
+                  <React.Fragment key={transfer.id}>
+                    {/* First item row with transfer details */}
+                    <TableRow className="border-b-0">
+                      <TableCell className="font-medium align-top" rowSpan={transfer.items.length}>
+                        #{transfer.id}
+                      </TableCell>
+                      <TableCell>
+                        <div className="font-medium">{transfer.items[0]?.product.product_name}</div>
+                        {transfer.items.length > 1 && (
+                          <span className="text-xs text-muted-foreground">
+                            +{transfer.items.length - 1} more items
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell>{transfer.items[0]?.product.product_sku || '-'}</TableCell>
+                      <TableCell>{transfer.items[0]?.quantity}</TableCell>
+                      <TableCell className="align-top" rowSpan={transfer.items.length}>
+                        <div className="font-medium">{transfer.from_warehouse.warehouse_name}</div>
+                      </TableCell>
+                      <TableCell className="align-top" rowSpan={transfer.items.length}>
+                        <div className="font-medium">{transfer.to_warehouse.warehouse_name}</div>
+                      </TableCell>
+                      <TableCell className="align-top" rowSpan={transfer.items.length}>
+                        {new Date(transfer.transfer_date).toLocaleDateString()}
+                      </TableCell>
+                      <TableCell className="align-top" rowSpan={transfer.items.length}>
+                        {transfer.created_by_email}
+                      </TableCell>
+                    </TableRow>
+
+                    {/* Additional items if any */}
+                    {transfer.items.slice(1).map((item, index) => (
+                      <TableRow key={`${transfer.id}-${index}`}>
+                        <TableCell>{item.product.product_name}</TableCell>
+                        <TableCell>{item.product.product_sku || '-'}</TableCell>
+                        <TableCell>{item.quantity}</TableCell>
+                      </TableRow>
+                    ))}
+                  </React.Fragment>
+                ))}
+              </TableBody>
             </Table>
           </div>
         )}

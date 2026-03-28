@@ -3,7 +3,7 @@ import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Plus, X } from "lucide-react";
+import { Plus, X, ShieldX } from "lucide-react";
 import {
   Form,
   FormControl,
@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Product, StockTransferCreateDto, Warehouse } from '@/app/(protected)/Inventory/stock/types/stock';
 import { createStockTransfer } from '../stock/actions/stock';
+import { useAuth } from '@/context/AuthContext';
 
 interface StockTransferFormProps {
   products: Product[];
@@ -46,15 +47,20 @@ const formSchema = z.object({
 
 type FormData = z.infer<typeof formSchema>;
 
-const StockTransferForm: React.FC<StockTransferFormProps> = ({ 
-  products, 
-  warehouses, 
-  closeForm, 
-  onCreateTransfer 
+const StockTransferForm: React.FC<StockTransferFormProps> = ({
+  products,
+  warehouses,
+  closeForm,
+  onCreateTransfer
 }) => {
+  const { can } = useAuth();
   const [isCreating, setIsCreating] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [addQuantity, setAddQuantity] = useState(1);
+
+  // Permission checks
+  const canCreate = can('add');
+  const canView = can('view');
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -73,21 +79,31 @@ const StockTransferForm: React.FC<StockTransferFormProps> = ({
   const selectedFromWarehouse = form.watch("from_warehouse_id");
 
   const addItem = () => {
+    if (!canCreate) {
+      toast.error("You don't have permission to add items to stock transfer.");
+      return;
+    }
+
     if (!selectedProduct) {
       toast.error("Please select a product");
       return;
     }
-    
+
     append({
       product_id: selectedProduct.id.toString(),
       quantity: addQuantity.toString(),
     });
-    
+
     setSelectedProduct(null);
     setAddQuantity(1);
   };
 
   const onSubmit = async (values: FormData) => {
+    if (!canCreate) {
+      toast.error("You don't have permission to create stock transfers.");
+      return;
+    }
+
     setIsCreating(true);
     try {
       const createData: StockTransferCreateDto = {
@@ -115,6 +131,61 @@ const StockTransferForm: React.FC<StockTransferFormProps> = ({
       setIsCreating(false);
     }
   };
+
+  // Check create permission
+  if (!canCreate) {
+    return (
+      <div className="container mx-auto py-10">
+        <Card className="max-w-7xl mx-auto">
+          <CardHeader>
+            <CardTitle className="text-2xl">Create Stock Transfer</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-center p-8 border-dashed border-red-500 bg-red-50 dark:bg-red-900/20 rounded-lg">
+              <div className="flex flex-col items-center gap-4">
+                <ShieldX className="h-12 w-12 text-red-600 dark:text-red-400" />
+                <h3 className="text-lg font-semibold text-red-700 dark:text-red-300">Access Denied</h3>
+                <p className="text-red-600 dark:text-red-400">
+                  You do not have permission to create stock transfers.
+                </p>
+                <Button variant="outline" onClick={closeForm}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Check view permission for lookup data
+  if (!canView) {
+    return (
+      <div className="container mx-auto py-10">
+        <Card className="max-w-7xl mx-auto">
+          <CardHeader>
+            <CardTitle className="text-2xl">Create Stock Transfer</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-center p-8 border-dashed border-amber-500 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
+              <div className="flex flex-col items-center gap-4">
+                <ShieldX className="h-12 w-12 text-amber-600 dark:text-amber-400" />
+                <h3 className="text-lg font-semibold text-amber-700 dark:text-amber-300">Limited Access</h3>
+                <p className="text-amber-600 dark:text-amber-400">
+                  You have permission to create stock transfers but cannot view products or warehouses.
+                  Please contact your administrator.
+                </p>
+                <Button variant="outline" onClick={closeForm}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto py-10">
@@ -206,7 +277,7 @@ const StockTransferForm: React.FC<StockTransferFormProps> = ({
 
               <div className="border rounded-lg p-4">
                 <h3 className="font-medium mb-4">Products to Transfer</h3>
-                
+
                 {/* Add Product Section */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                   <div>
@@ -230,7 +301,7 @@ const StockTransferForm: React.FC<StockTransferFormProps> = ({
                       </SelectContent>
                     </Select>
                   </div>
-                  
+
                   <div>
                     <FormLabel>Quantity</FormLabel>
                     <Input
@@ -240,12 +311,12 @@ const StockTransferForm: React.FC<StockTransferFormProps> = ({
                       onChange={(e) => setAddQuantity(Number(e.target.value) || 1)}
                     />
                   </div>
-                  
+
                   <div className="flex items-end">
-                    <Button 
-                      type="button" 
+                    <Button
+                      type="button"
                       onClick={addItem}
-                      disabled={!selectedProduct}
+                      disabled={!selectedProduct || isCreating}
                       className="w-full"
                     >
                       <Plus className="mr-2 h-4 w-4" />
@@ -293,7 +364,7 @@ const StockTransferForm: React.FC<StockTransferFormProps> = ({
                     </Table>
                   </div>
                 )}
-                
+
                 {form.formState.errors.items && (
                   <p className="text-sm text-red-500 mt-2">
                     {form.formState.errors.items.message}

@@ -6,7 +6,7 @@ import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Loader2, Search, Package, Warehouse as WarehouseIcon, X, ArrowLeft, ArrowRight } from "lucide-react";
+import { Loader2, Search, Package, Warehouse as WarehouseIcon, X, ArrowLeft, ArrowRight, ShieldX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +18,8 @@ import { getWarehouses } from '@/app/(protected)/Settings/warehouse/actions/Ware
 import { getProducts } from '@/app/(protected)/Inventory/product-catalogs/actions/products';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
+import { Card } from "@/components/ui/card";
 
 const formSchema = z.object({
     from_warehouse_id: z.number().min(1, "Source warehouse is required."),
@@ -34,6 +36,7 @@ const formSchema = z.object({
 type FormData = z.infer<typeof formSchema>;
 
 export default function StockTransferCreatePage() {
+    const { can, loading: authLoading } = useAuth();
     const router = useRouter();
     const [selectedFromWarehouse, setSelectedFromWarehouse] = useState<Warehouse | null>(null);
     const [selectedToWarehouse, setSelectedToWarehouse] = useState<Warehouse | null>(null);
@@ -51,6 +54,10 @@ export default function StockTransferCreatePage() {
 
     const [allProducts, setAllProducts] = useState<Product[]>([]);
 
+    // Permission checks
+    const canView = can('view');
+    const canCreate = can('add');
+
     const form = useForm<FormData>({
         resolver: zodResolver(formSchema),
         mode: 'onChange',
@@ -60,12 +67,14 @@ export default function StockTransferCreatePage() {
             items: [],
         }
     });
-    
+
     const { fields, append, remove } = useFieldArray({ control: form.control, name: "items" });
 
     // Debounced search for warehouses
     useEffect(() => {
         const fetchWarehouses = async (searchTerm: string) => {
+            if (!canView) return;
+
             if (searchTerm.trim().length < 1) {
                 setWarehouseResults([]);
                 return;
@@ -87,11 +96,13 @@ export default function StockTransferCreatePage() {
         }, 300);
 
         return () => clearTimeout(debounceTimer);
-    }, [fromWarehouseSearch, toWarehouseSearch]);
+    }, [fromWarehouseSearch, toWarehouseSearch, canView]);
 
     // Debounced search for products
     useEffect(() => {
         const fetchProducts = async () => {
+            if (!canView) return;
+
             if (productSearch.trim().length < 2) {
                 setProductResults([]);
                 return;
@@ -100,7 +111,6 @@ export default function StockTransferCreatePage() {
             try {
                 const response = await getProducts({ search: productSearch, page_size: 10 });
                 setProductResults(response.results);
-                // Cache products to display their names later
                 setAllProducts(prev => {
                     const existingIds = new Set(prev.map(p => p.id));
                     const newProducts = response.results.filter(p => !existingIds.has(p.id));
@@ -118,16 +128,24 @@ export default function StockTransferCreatePage() {
         }, 300);
 
         return () => clearTimeout(debounceTimer);
-    }, [productSearch]);
+    }, [productSearch, canView]);
 
     const handleFromWarehouseSelect = (warehouse: Warehouse) => {
+        if (!canCreate) {
+            toast.error("You don't have permission to create stock transfers.");
+            return;
+        }
         setSelectedFromWarehouse(warehouse);
         form.setValue('from_warehouse_id', warehouse.id, { shouldValidate: true });
         setFromWarehouseSearch('');
         setWarehouseResults([]);
     };
-    
+
     const handleToWarehouseSelect = (warehouse: Warehouse) => {
+        if (!canCreate) {
+            toast.error("You don't have permission to create stock transfers.");
+            return;
+        }
         setSelectedToWarehouse(warehouse);
         form.setValue('to_warehouse_id', warehouse.id, { shouldValidate: true });
         setToWarehouseSearch('');
@@ -135,44 +153,105 @@ export default function StockTransferCreatePage() {
     };
 
     const handleProductSelect = (product: Product) => {
+        if (!canCreate) {
+            toast.error("You don't have permission to add items to stock transfer.");
+            return;
+        }
         setSelectedProduct(product);
         setProductSearch('');
         setProductResults([]);
-        setAddQuantity(1); // Reset quantity on new product selection
+        setAddQuantity(1);
     }
 
     const addItemToTransfer = () => {
+        if (!canCreate) {
+            toast.error("You don't have permission to add items to stock transfer.");
+            return;
+        }
         if (!selectedProduct || addQuantity <= 0) return;
 
         append({
-            product_id: selectedProduct.id, 
-            quantity: addQuantity, 
+            product_id: selectedProduct.id,
+            quantity: addQuantity,
         });
         setSelectedProduct(null);
         setAddQuantity(1);
     };
 
     const onSubmit: SubmitHandler<FormData> = async (data) => {
-  const toastId = toast.loading("Processing stock transfer...");
+        if (!canCreate) {
+            toast.error("You don't have permission to create stock transfers.");
+            return;
+        }
 
-  try {
-    // Now you can send all items in one request
-    await createStockTransfer({
-      from_warehouse_id: data.from_warehouse_id,
-      to_warehouse_id: data.to_warehouse_id,
-      items: data.items.map(item => ({
-        product_id: item.product_id,
-        quantity: item.quantity,
-      }))
-    });
+        const toastId = toast.loading("Processing stock transfer...");
 
-    toast.success("Stock transfer created successfully!", { id: toastId, duration: 2000 });
-    router.push('/Inventory/StockTransfer');
+        try {
+            await createStockTransfer({
+                from_warehouse_id: data.from_warehouse_id,
+                to_warehouse_id: data.to_warehouse_id,
+                items: data.items.map(item => ({
+                    product_id: item.product_id,
+                    quantity: item.quantity,
+                }))
+            });
 
-  } catch (error: any) {
-    toast.error("Failed to create stock transfer.", { id: toastId, description: error.message });
-  }
-};
+            toast.success("Stock transfer created successfully!", { id: toastId, duration: 2000 });
+            router.push('/Inventory/StockTransfer');
+
+        } catch (error: any) {
+            toast.error("Failed to create stock transfer.", { id: toastId, description: error.message });
+        }
+    };
+
+    // Loading state
+    if (authLoading) {
+        return (
+            <div className="flex items-center justify-center h-screen">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        );
+    }
+
+    // Check view permission for lookup data
+    if (!canView) {
+        return (
+            <div className="container mx-auto p-6 text-center">
+                <Card className="inline-block p-8 border-dashed border-red-500 bg-red-50 dark:bg-red-900/20">
+                    <div className="flex flex-col items-center gap-4">
+                        <ShieldX className="h-12 w-12 text-red-600 dark:text-red-400" />
+                        <h1 className="text-2xl font-bold text-red-700 dark:text-red-300">Access Denied</h1>
+                        <p className="text-red-600 dark:text-red-400">
+                            You do not have permission to view stock transfer data.
+                        </p>
+                        <Link href="/Inventory/dashboard">
+                            <Button variant="outline">Go to Dashboard</Button>
+                        </Link>
+                    </div>
+                </Card>
+            </div>
+        );
+    }
+
+    // Check create permission
+    if (!canCreate) {
+        return (
+            <div className="container mx-auto p-6 text-center">
+                <Card className="inline-block p-8 border-dashed border-amber-500 bg-amber-50 dark:bg-amber-900/20">
+                    <div className="flex flex-col items-center gap-4">
+                        <ShieldX className="h-12 w-12 text-amber-600 dark:text-amber-400" />
+                        <h1 className="text-2xl font-bold text-amber-700 dark:text-amber-300">Permission Required</h1>
+                        <p className="text-amber-600 dark:text-amber-400">
+                            You have view-only access. You do not have permission to create stock transfers.
+                        </p>
+                        <Link href="/Inventory/StockTransfer">
+                            <Button variant="outline">Back to Stock Transfers</Button>
+                        </Link>
+                    </div>
+                </Card>
+            </div>
+        );
+    }
 
     return (
         <div className="container mx-auto p-6 space-y-6">
@@ -244,14 +323,21 @@ export default function StockTransferCreatePage() {
                                 <div className="space-y-4">
                                     {/* From Warehouse */}
                                     <FormField
-                                        control={form.control} name="from_warehouse_id"
+                                        control={form.control}
+                                        name="from_warehouse_id"
                                         render={() => (
                                             <FormItem>
                                                 <FormLabel>From Warehouse *</FormLabel>
                                                 <div className="relative">
                                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                                     <FormControl>
-                                                        <Input placeholder="Search source warehouse..." value={fromWarehouseSearch} onChange={(e) => { setFromWarehouseSearch(e.target.value); setToWarehouseSearch(''); }} autoComplete="off" className="pl-10" />
+                                                        <Input
+                                                            placeholder="Search source warehouse..."
+                                                            value={fromWarehouseSearch}
+                                                            onChange={(e) => { setFromWarehouseSearch(e.target.value); setToWarehouseSearch(''); }}
+                                                            autoComplete="off"
+                                                            className="pl-10"
+                                                        />
                                                     </FormControl>
                                                 </div>
                                                 {fromWarehouseSearch && (
@@ -270,14 +356,21 @@ export default function StockTransferCreatePage() {
                                     />
                                     {/* To Warehouse */}
                                     <FormField
-                                        control={form.control} name="to_warehouse_id"
+                                        control={form.control}
+                                        name="to_warehouse_id"
                                         render={() => (
                                             <FormItem>
                                                 <FormLabel>To Warehouse *</FormLabel>
                                                 <div className="relative">
                                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                                     <FormControl>
-                                                        <Input placeholder="Search destination warehouse..." value={toWarehouseSearch} onChange={(e) => { setToWarehouseSearch(e.target.value); setFromWarehouseSearch(''); }} autoComplete="off" className="pl-10" />
+                                                        <Input
+                                                            placeholder="Search destination warehouse..."
+                                                            value={toWarehouseSearch}
+                                                            onChange={(e) => { setToWarehouseSearch(e.target.value); setFromWarehouseSearch(''); }}
+                                                            autoComplete="off"
+                                                            className="pl-10"
+                                                        />
                                                     </FormControl>
                                                 </div>
                                                 {toWarehouseSearch && (
@@ -296,7 +389,7 @@ export default function StockTransferCreatePage() {
                                     />
                                 </div>
                             </div>
-                            
+
                             <div className="border rounded-lg p-6 bg-background">
                                 <h3 className="text-lg font-semibold mb-4">Add Products</h3>
                                 <div className="space-y-4">
@@ -304,7 +397,13 @@ export default function StockTransferCreatePage() {
                                         <Label>Product Search</Label>
                                         <div className="relative">
                                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                            <Input placeholder="Search by name or SKU..." value={productSearch} onChange={(e) => setProductSearch(e.target.value)} autoComplete="off" className="pl-10" />
+                                            <Input
+                                                placeholder="Search by name or SKU..."
+                                                value={productSearch}
+                                                onChange={(e) => setProductSearch(e.target.value)}
+                                                autoComplete="off"
+                                                className="pl-10"
+                                            />
                                         </div>
                                         {productSearch && (
                                             <div className="absolute z-20 w-full bg-card border rounded-md shadow-lg max-h-60 overflow-auto mt-1">
@@ -324,9 +423,19 @@ export default function StockTransferCreatePage() {
                                             <div className="grid grid-cols-2 gap-3 items-end">
                                                 <div>
                                                     <Label htmlFor="addQty" className="text-sm">Quantity</Label>
-                                                    <Input id="addQty" type="number" value={addQuantity} onChange={e => setAddQuantity(Number(e.target.value) || 1)} min="1" />
+                                                    <Input
+                                                        id="addQty"
+                                                        type="number"
+                                                        value={addQuantity}
+                                                        onChange={e => setAddQuantity(Number(e.target.value) || 1)}
+                                                        min="1"
+                                                    />
                                                 </div>
-                                                <Button type="button" onClick={addItemToTransfer} disabled={!selectedProduct || addQuantity < 1}>
+                                                <Button
+                                                    type="button"
+                                                    onClick={addItemToTransfer}
+                                                    disabled={!selectedProduct || addQuantity < 1}
+                                                >
                                                     <Package className="mr-2 h-4 w-4" /> Add Item
                                                 </Button>
                                             </div>
@@ -336,12 +445,17 @@ export default function StockTransferCreatePage() {
                             </div>
                         </div>
                     </div>
-                    
+
                     <div className="flex gap-4 justify-end">
                         <Link href="/Inventory/StockTransfer">
-                            <Button type="button" variant="outline" disabled={form.formState.isSubmitting}>Cancel</Button>
+                            <Button type="button" variant="outline" disabled={form.formState.isSubmitting}>
+                                Cancel
+                            </Button>
                         </Link>
-                        <Button type="submit" disabled={!form.formState.isValid || form.formState.isSubmitting}>
+                        <Button
+                            type="submit"
+                            disabled={!form.formState.isValid || form.formState.isSubmitting}
+                        >
                             {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Create Stock Transfer
                         </Button>

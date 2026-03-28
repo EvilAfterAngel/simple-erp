@@ -1,3 +1,4 @@
+//app\(protected)\Inventory\category\categories.tsx
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -6,9 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { 
-    Tag, MoreHorizontal, Edit, Trash2, Plus, Check, X, Calendar, 
-    ArrowUpDown, Search, Loader2, ShieldX, Archive, ArchiveRestore, Power 
+import {
+    Tag, MoreHorizontal, Edit, Trash2, Plus, Check, X, Calendar,
+    ArrowUpDown, Search, Loader2, ShieldX, Archive, ArchiveRestore, Power
 } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
@@ -18,10 +19,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, } from "@/components/ui/pagination";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { 
-    getCategories, 
-    createCategory, 
-    updateCategory, 
+import {
+    getCategories,
+    createCategory,
+    updateCategory,
     deleteCategory,
     softDeleteCategory,
     restoreCategory
@@ -49,6 +50,11 @@ export default function Categories() {
     const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
     const { can, user, loading } = useAuth();
 
+    // Get user groups for debugging (optional)
+    const userGroups = user?.groups?.map(g => typeof g === 'string' ? g : g.name) ?? [];
+    const isAdministrator = user?.is_superuser || userGroups.includes('Administrator');
+    const isManager = isAdministrator || userGroups.includes('Manager');
+
     const fetchCategories = useCallback(async (page: number, order: string, search: string, showInactive: boolean) => {
         setPageLoading(true);
         try {
@@ -59,7 +65,7 @@ export default function Categories() {
             if (order) queryParams.ordering = order;
             if (search) queryParams.search = search;
             if (!showInactive) queryParams.is_active = true;
-            
+
             const { results, count } = await getCategories(queryParams);
             if (Array.isArray(results)) {
                 setCategories(results);
@@ -101,15 +107,16 @@ export default function Categories() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        // Check 'add' permission (User, Manager, Administrator)
         if (!can('add')) {
             toast.error("You don't have permission to add categories.");
             return;
         }
-        if (!formData.category_name.trim()) { 
-            toast.error("Please enter a category name"); 
-            return; 
+        if (!formData.category_name.trim()) {
+            toast.error("Please enter a category name");
+            return;
         }
-        
+
         setIsSubmitting(true);
         try {
             await createCategory(formData);
@@ -125,15 +132,16 @@ export default function Categories() {
     };
 
     const handleUpdate = async (id: number) => {
-        if (!can('change')) {
+        // Check 'edit' permission (Manager, Administrator)
+        if (!can('edit')) {
             toast.error("You don't have permission to update categories.");
             return;
         }
-        if (!editData.category_name.trim()) { 
-            toast.error("Please enter a category name"); 
-            return; 
+        if (!editData.category_name.trim()) {
+            toast.error("Please enter a category name");
+            return;
         }
-        
+
         setIsSubmitting(true);
         try {
             await updateCategory(id, editData);
@@ -148,11 +156,12 @@ export default function Categories() {
     };
 
     const handleSoftDelete = async (id: number, categoryName: string) => {
-        if (!can('delete')) {
-            toast.error("You don't have permission to delete categories.");
+        // Archive (soft delete) - available to Managers and Admins (edit permission)
+        if (!can('edit')) {
+            toast.error("You don't have permission to archive categories.");
             return;
         }
-        
+
         setIsSubmitting(true);
         try {
             await softDeleteCategory(id);
@@ -170,11 +179,12 @@ export default function Categories() {
     };
 
     const handleRestore = async (id: number, categoryName: string) => {
-        if (!can('delete')) {
+        // Restore - available to Managers and Admins (edit permission)
+        if (!can('edit')) {
             toast.error("You don't have permission to restore categories.");
             return;
         }
-        
+
         setIsSubmitting(true);
         try {
             await restoreCategory(id);
@@ -188,11 +198,12 @@ export default function Categories() {
     };
 
     const handlePermanentDelete = async (id: number, categoryName: string) => {
+        // Permanent delete - only Administrators
         if (!can('delete')) {
-            toast.error("You don't have permission to delete categories.");
+            toast.error("You don't have permission to permanently delete categories.");
             return;
         }
-        
+
         setIsSubmitting(true);
         try {
             await deleteCategory(id);
@@ -209,27 +220,27 @@ export default function Categories() {
         }
     };
 
-    const handleAddClick = () => { 
-        setShowForm(true); 
-        setFormData({ category_name: "", is_active: true }); 
-        setEditingId(null); 
+    const handleAddClick = () => {
+        setShowForm(true);
+        setFormData({ category_name: "", is_active: true });
+        setEditingId(null);
     };
-    
-    const startEditing = (category: Category) => { 
-        setEditingId(category.id); 
-        setEditData({ 
+
+    const startEditing = (category: Category) => {
+        setEditingId(category.id);
+        setEditData({
             category_name: category.category_name,
-            is_active: category.is_active 
-        }); 
-        setShowForm(false); 
+            is_active: category.is_active
+        });
+        setShowForm(false);
     };
-    
+
     const cancelEditing = () => setEditingId(null);
     const handleCancelAdd = () => setShowForm(false);
-    
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>, setter: React.Dispatch<React.SetStateAction<CategoryPayload>>) => { 
-        const { name, value } = e.target; 
-        setter(prev => ({ ...prev, [name]: value })); 
+
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>, setter: React.Dispatch<React.SetStateAction<CategoryPayload>>) => {
+        const { name, value } = e.target;
+        setter(prev => ({ ...prev, [name]: value }));
     };
 
     const handleSwitchChange = (checked: boolean, setter: React.Dispatch<React.SetStateAction<CategoryPayload>>) => {
@@ -240,9 +251,9 @@ export default function Categories() {
         if (!dateString) return 'N/A';
         return new Date(dateString).toLocaleString();
     };
-    
+
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-    
+
     const generatePageNumbers = () => {
         const pages = [];
         const maxVisiblePages = 5;
@@ -255,7 +266,7 @@ export default function Categories() {
             pages.push(1);
             let start = Math.max(2, currentPage - 1);
             let end = Math.min(totalPages - 1, currentPage + 1);
-            
+
             if (currentPage <= 2) {
                 end = 4;
             }
@@ -293,7 +304,7 @@ export default function Categories() {
     const handlePageClick = (page: number) => {
         setCurrentPage(page);
     };
-    
+
     if (loading) {
         return (
             <div className="flex items-center justify-center h-screen">
@@ -302,6 +313,7 @@ export default function Categories() {
         );
     }
 
+    // Check 'view' permission (User, Manager, Administrator)
     if (!can('view')) {
         return (
             <div className="w-full max-w-7xl mx-auto mt-8 text-center">
@@ -337,6 +349,7 @@ export default function Categories() {
                                     />
                                     <Label htmlFor="show-inactive">Show Archived</Label>
                                 </div>
+                                {/* Add button - visible to users with 'add' permission */}
                                 {can('add') && (
                                     <Button size="sm" onClick={handleAddClick} disabled={isSubmitting}>
                                         <Plus className="mr-2 h-4 w-4" /> Add New
@@ -359,7 +372,8 @@ export default function Categories() {
                             />
                         </div>
                     </div>
-                    
+
+                    {/* Add Form - only visible if user has 'add' permission */}
                     {showForm && can('add') && (
                         <form onSubmit={handleSubmit}>
                             <CardContent className="space-y-4 border-t pt-4">
@@ -394,7 +408,7 @@ export default function Categories() {
                             </CardFooter>
                         </form>
                     )}
-                    
+
                     <CardContent className="p-0">
                         <div className="rounded-md border-t">
                             <Table>
@@ -436,7 +450,7 @@ export default function Categories() {
                                                     {startIndex + index + 1}
                                                 </TableCell>
                                                 <TableCell className="font-medium">
-                                                    {editingId === category.id && can('change') ? (
+                                                    {editingId === category.id && can('edit') ? (
                                                         <div className="space-y-2">
                                                             <Label htmlFor={`name-${category.id}`} className="text-xs">
                                                                 Category Name *
@@ -453,7 +467,7 @@ export default function Categories() {
                                                                 <Switch
                                                                     id={`edit-active-${category.id}`}
                                                                     checked={editData.is_active}
-                                                                    onCheckedChange={(checked) => 
+                                                                    onCheckedChange={(checked) =>
                                                                         setEditData(prev => ({ ...prev, is_active: checked }))
                                                                     }
                                                                     disabled={isSubmitting}
@@ -487,18 +501,18 @@ export default function Categories() {
                                                 <TableCell className="text-right">
                                                     {editingId === category.id ? (
                                                         <div className="flex justify-end gap-2">
-                                                            <Button 
-                                                                variant="ghost" 
-                                                                size="sm" 
-                                                                onClick={() => handleUpdate(category.id)} 
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                onClick={() => handleUpdate(category.id)}
                                                                 disabled={isSubmitting}
                                                             >
                                                                 <Check className="h-4 w-4 stroke-green-500" />
                                                             </Button>
-                                                            <Button 
-                                                                variant="ghost" 
-                                                                size="sm" 
-                                                                onClick={cancelEditing} 
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                onClick={cancelEditing}
                                                                 disabled={isSubmitting}
                                                             >
                                                                 <X className="h-4 w-4 stroke-red-500" />
@@ -513,19 +527,20 @@ export default function Categories() {
                                                                     </Button>
                                                                 </DropdownMenuTrigger>
                                                                 <DropdownMenuContent align="end">
-                                                                    {can('change') && (
+                                                                    {/* Edit option - visible to users with 'edit' permission */}
+                                                                    {can('edit') && (
                                                                         <DropdownMenuItem onClick={() => startEditing(category)}>
                                                                             <Edit className="mr-2 h-4 w-4" />
                                                                             <span>Edit</span>
                                                                         </DropdownMenuItem>
                                                                     )}
-                                                                    
+
                                                                     {category.is_active ? (
-                                                                        // Soft delete (archive) for active categories
-                                                                        can('delete') && (
+                                                                        // Archive (soft delete) - visible to users with 'edit' permission
+                                                                        can('edit') && (
                                                                             <AlertDialog>
                                                                                 <AlertDialogTrigger asChild>
-                                                                                    <DropdownMenuItem 
+                                                                                    <DropdownMenuItem
                                                                                         className="text-amber-600 focus:text-amber-600"
                                                                                         onSelect={(e) => e.preventDefault()}
                                                                                     >
@@ -542,7 +557,7 @@ export default function Categories() {
                                                                                     </AlertDialogHeader>
                                                                                     <AlertDialogFooter>
                                                                                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                                                        <AlertDialogAction 
+                                                                                        <AlertDialogAction
                                                                                             onClick={() => handleSoftDelete(category.id, category.category_name)}
                                                                                             className="bg-amber-600 hover:bg-amber-700"
                                                                                         >
@@ -553,53 +568,53 @@ export default function Categories() {
                                                                             </AlertDialog>
                                                                         )
                                                                     ) : (
-                                                                        // Restore option for archived categories
-                                                                        can('delete') && (
-                                                                            <>
-                                                                                <DropdownMenuItem 
+                                                                        <>
+                                                                            {/* Restore option - visible to users with 'edit' permission */}
+                                                                            {can('edit') && (
+                                                                                <DropdownMenuItem
                                                                                     onClick={() => handleRestore(category.id, category.category_name)}
                                                                                     className="text-green-600 focus:text-green-600"
                                                                                 >
                                                                                     <ArchiveRestore className="mr-2 h-4 w-4" />
                                                                                     <span>Restore</span>
                                                                                 </DropdownMenuItem>
-                                                                                
-                                                                                {/* Permanent delete option (only for superusers/admins) */}
-                                                                                {can('delete') && (
-                                                                                    <>
-                                                                                        <DropdownMenuSeparator />
-                                                                                        <AlertDialog>
-                                                                                            <AlertDialogTrigger asChild>
-                                                                                                <DropdownMenuItem 
-                                                                                                    className="text-red-600 focus:text-red-600"
-                                                                                                    onSelect={(e) => e.preventDefault()}
+                                                                            )}
+
+                                                                            {/* Permanent delete - only for Administrators (delete permission) */}
+                                                                            {can('delete') && (
+                                                                                <>
+                                                                                    <DropdownMenuSeparator />
+                                                                                    <AlertDialog>
+                                                                                        <AlertDialogTrigger asChild>
+                                                                                            <DropdownMenuItem
+                                                                                                className="text-red-600 focus:text-red-600"
+                                                                                                onSelect={(e) => e.preventDefault()}
+                                                                                            >
+                                                                                                <Trash2 className="mr-2 h-4 w-4" />
+                                                                                                <span>Delete Permanently</span>
+                                                                                            </DropdownMenuItem>
+                                                                                        </AlertDialogTrigger>
+                                                                                        <AlertDialogContent>
+                                                                                            <AlertDialogHeader>
+                                                                                                <AlertDialogTitle>Permanently Delete {category.category_name}?</AlertDialogTitle>
+                                                                                                <AlertDialogDescription>
+                                                                                                    This action cannot be undone. This will permanently delete the category.
+                                                                                                </AlertDialogDescription>
+                                                                                            </AlertDialogHeader>
+                                                                                            <AlertDialogFooter>
+                                                                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                                                <AlertDialogAction
+                                                                                                    onClick={() => handlePermanentDelete(category.id, category.category_name)}
+                                                                                                    className="bg-red-600 hover:bg-red-700"
                                                                                                 >
-                                                                                                    <Trash2 className="mr-2 h-4 w-4" />
-                                                                                                    <span>Delete Permanently</span>
-                                                                                                </DropdownMenuItem>
-                                                                                            </AlertDialogTrigger>
-                                                                                            <AlertDialogContent>
-                                                                                                <AlertDialogHeader>
-                                                                                                    <AlertDialogTitle>Permanently Delete {category.category_name}?</AlertDialogTitle>
-                                                                                                    <AlertDialogDescription>
-                                                                                                        This action cannot be undone. This will permanently delete the category.
-                                                                                                    </AlertDialogDescription>
-                                                                                                </AlertDialogHeader>
-                                                                                                <AlertDialogFooter>
-                                                                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                                                                    <AlertDialogAction 
-                                                                                                        onClick={() => handlePermanentDelete(category.id, category.category_name)}
-                                                                                                        className="bg-red-600 hover:bg-red-700"
-                                                                                                    >
-                                                                                                        Delete Permanently
-                                                                                                    </AlertDialogAction>
-                                                                                                </AlertDialogFooter>
-                                                                                            </AlertDialogContent>
-                                                                                        </AlertDialog>
-                                                                                    </>
-                                                                                )}
-                                                                            </>
-                                                                        )
+                                                                                                    Delete Permanently
+                                                                                                </AlertDialogAction>
+                                                                                            </AlertDialogFooter>
+                                                                                        </AlertDialogContent>
+                                                                                    </AlertDialog>
+                                                                                </>
+                                                                            )}
+                                                                        </>
                                                                     )}
                                                                 </DropdownMenuContent>
                                                             </DropdownMenu>
@@ -613,7 +628,7 @@ export default function Categories() {
                             </Table>
                         </div>
                     </CardContent>
-                    
+
                     {totalPages > 1 && (
                         <CardFooter className="flex items-center justify-between border-t py-4">
                             <div className="text-xs text-muted-foreground">
@@ -633,18 +648,18 @@ export default function Categories() {
                                             className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
                                         />
                                     </PaginationItem>
-                                    
+
                                     {generatePageNumbers().map((page, index) => (
                                         <PaginationItem key={index}>
                                             {page === '...' ? (
                                                 <span className="px-4 py-2">...</span>
                                             ) : (
-                                                <PaginationLink 
-                                                    href="#" 
-                                                    isActive={currentPage === page} 
-                                                    onClick={(e) => { 
-                                                        e.preventDefault(); 
-                                                        handlePageClick(page as number); 
+                                                <PaginationLink
+                                                    href="#"
+                                                    isActive={currentPage === page}
+                                                    onClick={(e) => {
+                                                        e.preventDefault();
+                                                        handlePageClick(page as number);
                                                     }}
                                                 >
                                                     {page}
@@ -652,7 +667,7 @@ export default function Categories() {
                                             )}
                                         </PaginationItem>
                                     ))}
-                                    
+
                                     <PaginationItem>
                                         <PaginationNext
                                             href="#"

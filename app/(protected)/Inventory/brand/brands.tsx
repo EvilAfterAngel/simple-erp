@@ -1,3 +1,4 @@
+//app\(protected) \Inventory\brand\brands.tsx
 "use client";
 
 import { getBrands, createBrand, updateBrand, deleteBrand } from "./actions/Brandsactions";
@@ -24,8 +25,8 @@ import { useAuth } from "@/context/AuthContext";
 const ITEMS_PER_PAGE = 10;
 
 type FormData = {
-  brand_name: string;
-  supplier: number;
+    brand_name: string;
+    supplier: number;
 };
 
 const initialFormData: FormData = {
@@ -37,14 +38,19 @@ export default function BrandsPage() {
     const [brands, setBrands] = useState<Brand[]>([]);
     const [suppliers, setSuppliers] = useState<Supplier[]>([]);
     const [tableLoading, setTableLoading] = useState(true);
-    const { can, loading: authLoading } = useAuth();
+    const { can, user, loading: authLoading } = useAuth();
     const [showAddForm, setShowAddForm] = useState(false);
     const [addFormData, setAddFormData] = useState<FormData>(initialFormData);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [editData, setEditData] = useState<FormData>({ brand_name: "", supplier: 0 });
     const [isSubmitting, setIsSubmitting] = useState(false);
-    
-    
+
+    // Determine user role for debugging
+    const userGroups = user?.groups?.map(g => typeof g === 'string' ? g : g.name) ?? [];
+    const isAdministrator = user?.is_superuser || userGroups.includes('Administrator');
+    const isManager = isAdministrator || userGroups.includes('Manager');
+    const isUser = isManager || userGroups.includes('User');
+
     // Pagination and Search State
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
@@ -73,7 +79,7 @@ export default function BrandsPage() {
             setTableLoading(false);
         }
     }, []);
-    
+
     useEffect(() => {
         if (!authLoading) {
             fetchBrands(currentPage, debouncedSearchTerm);
@@ -106,6 +112,7 @@ export default function BrandsPage() {
 
     const handleAddSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        // Check 'add' permission (matches ACTION_GROUP_MAP)
         if (!can('add')) {
             toast.error("You don't have permission to add brands.");
             return;
@@ -114,7 +121,7 @@ export default function BrandsPage() {
         try {
             if (!addFormData.brand_name.trim()) throw new Error("Brand name is required.");
             if (!addFormData.supplier) throw new Error("Supplier is required.");
-            
+
             await createBrand(addFormData);
             toast.success("Brand added successfully!");
             setShowAddForm(false);
@@ -128,7 +135,8 @@ export default function BrandsPage() {
     };
 
     const startEditing = (brand: Brand) => {
-        if (!can('change')) {
+        // Check 'edit' permission (matches ACTION_GROUP_MAP)
+        if (!can('edit')) {
             toast.error("You don't have permission to edit brands.");
             return;
         }
@@ -150,20 +158,21 @@ export default function BrandsPage() {
     };
 
     const handleUpdate = async (id: number) => {
-        if (!can('change')) {
+        // Check 'edit' permission for updates
+        if (!can('edit')) {
             toast.error("You don't have permission to update brands.");
             return;
         }
         setIsSubmitting(true);
         try {
             if (!editData.brand_name.trim()) throw new Error("Brand name cannot be empty.");
-            
+
             const originalBrand = brands.find((b) => b.id === id);
             if (originalBrand && originalBrand.brand_name === editData.brand_name && originalBrand.supplier === editData.supplier) {
                 cancelEditing();
                 return;
             }
-            
+
             await updateBrand(id, editData);
             toast.success("Brand updated successfully!");
             setEditingId(null);
@@ -176,6 +185,7 @@ export default function BrandsPage() {
     };
 
     const handleDelete = async (id: number) => {
+        // Check 'delete' permission
         if (!can('delete')) {
             toast.error("You don't have permission to delete brands.");
             return;
@@ -224,7 +234,7 @@ export default function BrandsPage() {
         }
         return pages;
     };
-    
+
     if (authLoading) {
         return (
             <div className="flex items-center justify-center h-screen">
@@ -233,6 +243,7 @@ export default function BrandsPage() {
         );
     }
 
+    // Check 'view' permission (maps to GET in backend)
     if (!can('view')) {
         return (
             <div className="w-full max-w-7xl mx-auto mt-8 text-center">
@@ -258,6 +269,7 @@ export default function BrandsPage() {
                 <CardHeader>
                     <div className="flex justify-between items-center">
                         <CardTitle>Brands ({totalCount})</CardTitle>
+                        {/* Add button only visible to users with 'add' permission */}
                         {can('add') && (
                             <Button size="sm" onClick={() => setShowAddForm(true)}>
                                 <Plus className="mr-2 h-4 w-4" /> Add New Brand
@@ -265,7 +277,8 @@ export default function BrandsPage() {
                         )}
                     </div>
                 </CardHeader>
-                
+
+                {/* Add form - only shown if user has 'add' permission */}
                 {showAddForm && can('add') && (
                     <div className="p-6 border-b">
                         <form onSubmit={handleAddSubmit} className="space-y-4">
@@ -291,11 +304,17 @@ export default function BrandsPage() {
                         </form>
                     </div>
                 )}
-                
+
                 <div className="px-6 pb-4 border-b">
                     <div className="relative mt-4">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input type="search" placeholder="Search brands..." className="pl-8 w-full" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                        <Input
+                            type="search"
+                            placeholder="Search brands..."
+                            className="pl-8 w-full"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
                     </div>
                 </div>
 
@@ -321,14 +340,14 @@ export default function BrandsPage() {
                                     <TableRow key={brand.id}>
                                         <TableCell>{startSerialNumber + index}</TableCell>
                                         <TableCell>
-                                            {editingId === brand.id && can('change') ? (
+                                            {editingId === brand.id && can('edit') ? (
                                                 <Input value={editData.brand_name} name="brand_name" onChange={handleEditInputChange} />
                                             ) : (
                                                 brand.brand_name
                                             )}
                                         </TableCell>
                                         <TableCell>
-                                            {editingId === brand.id && can('change') ? (
+                                            {editingId === brand.id && can('edit') ? (
                                                 <Select value={String(editData.supplier)} onValueChange={handleEditSupplierChange}>
                                                     <SelectTrigger><SelectValue placeholder="Select supplier" /></SelectTrigger>
                                                     <SelectContent>
@@ -344,21 +363,51 @@ export default function BrandsPage() {
                                         <TableCell className="text-right">
                                             {editingId === brand.id ? (
                                                 <div className="flex justify-end gap-2">
-                                                    <Button variant="ghost" size="icon" onClick={() => handleUpdate(brand.id)} disabled={isSubmitting}><Check className="h-4 w-4 text-green-600" /></Button>
-                                                    <Button variant="ghost" size="icon" onClick={cancelEditing} disabled={isSubmitting}><X className="h-4 w-4 text-red-600" /></Button>
+                                                    <Button variant="ghost" size="icon" onClick={() => handleUpdate(brand.id)} disabled={isSubmitting}>
+                                                        <Check className="h-4 w-4 text-green-600" />
+                                                    </Button>
+                                                    <Button variant="ghost" size="icon" onClick={cancelEditing} disabled={isSubmitting}>
+                                                        <X className="h-4 w-4 text-red-600" />
+                                                    </Button>
                                                 </div>
                                             ) : (
                                                 <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <Button variant="ghost" className="h-8 w-8 p-0">
+                                                            <MoreHorizontal className="h-4 w-4" />
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
-                                                        {can('change') && <DropdownMenuItem onClick={() => startEditing(brand)}><Edit className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
-                                                        {can('delete') && <AlertDialog>
-                                                            <AlertDialogTrigger asChild><DropdownMenuItem className="text-red-600" onSelect={(e) => e.preventDefault()}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem></AlertDialogTrigger>
-                                                            <AlertDialogContent>
-                                                                <AlertDialogHeader><AlertDialogTitle>Delete {brand.brand_name}?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the brand.</AlertDialogDescription></AlertDialogHeader>
-                                                                <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDelete(brand.id)}>Delete</AlertDialogAction></AlertDialogFooter>
-                                                            </AlertDialogContent>
-                                                        </AlertDialog>}
+                                                        {/* Edit option only for users with 'edit' permission */}
+                                                        {can('edit') && (
+                                                            <DropdownMenuItem onClick={() => startEditing(brand)}>
+                                                                <Edit className="mr-2 h-4 w-4" /> Edit
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                        {/* Delete option only for users with 'delete' permission */}
+                                                        {can('delete') && (
+                                                            <AlertDialog>
+                                                                <AlertDialogTrigger asChild>
+                                                                    <DropdownMenuItem className="text-red-600" onSelect={(e) => e.preventDefault()}>
+                                                                        <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                                    </DropdownMenuItem>
+                                                                </AlertDialogTrigger>
+                                                                <AlertDialogContent>
+                                                                    <AlertDialogHeader>
+                                                                        <AlertDialogTitle>Delete {brand.brand_name}?</AlertDialogTitle>
+                                                                        <AlertDialogDescription>
+                                                                            This action cannot be undone. This will permanently delete the brand.
+                                                                        </AlertDialogDescription>
+                                                                    </AlertDialogHeader>
+                                                                    <AlertDialogFooter>
+                                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                        <AlertDialogAction onClick={() => handleDelete(brand.id)}>
+                                                                            Delete
+                                                                        </AlertDialogAction>
+                                                                    </AlertDialogFooter>
+                                                                </AlertDialogContent>
+                                                            </AlertDialog>
+                                                        )}
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
                                             )}
@@ -369,6 +418,7 @@ export default function BrandsPage() {
                         </TableBody>
                     </Table>
                 </CardContent>
+
                 {totalPages > 1 && (
                     <CardFooter className="flex items-center justify-between border-t py-4">
                         <div className="text-xs text-muted-foreground">
@@ -377,19 +427,35 @@ export default function BrandsPage() {
                         <Pagination>
                             <PaginationContent>
                                 <PaginationItem>
-                                    <PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); handlePreviousPage(); }} aria-disabled={currentPage === 1} className={currentPage === 1 ? "pointer-events-none opacity-50" : ""} />
+                                    <PaginationPrevious
+                                        href="#"
+                                        onClick={(e) => { e.preventDefault(); handlePreviousPage(); }}
+                                        aria-disabled={currentPage === 1}
+                                        className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
+                                    />
                                 </PaginationItem>
                                 {generatePageNumbers().map((page, index) => (
                                     <PaginationItem key={index}>
                                         {page === '...' ? (
                                             <span className="px-4 py-2">...</span>
                                         ) : (
-                                            <PaginationLink href="#" isActive={currentPage === page} onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}>{page}</PaginationLink>
+                                            <PaginationLink
+                                                href="#"
+                                                isActive={currentPage === page}
+                                                onClick={(e) => { e.preventDefault(); handlePageClick(page as number); }}
+                                            >
+                                                {page}
+                                            </PaginationLink>
                                         )}
                                     </PaginationItem>
                                 ))}
                                 <PaginationItem>
-                                    <PaginationNext href="#" onClick={(e) => { e.preventDefault(); handleNextPage(); }} aria-disabled={currentPage === totalPages} className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""} />
+                                    <PaginationNext
+                                        href="#"
+                                        onClick={(e) => { e.preventDefault(); handleNextPage(); }}
+                                        aria-disabled={currentPage === totalPages}
+                                        className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
+                                    />
                                 </PaginationItem>
                             </PaginationContent>
                         </Pagination>
