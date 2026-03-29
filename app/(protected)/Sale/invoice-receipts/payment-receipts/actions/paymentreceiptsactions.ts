@@ -1,5 +1,3 @@
-// app/(protected)/Sale/invoice-receipts/payment-receipts/actions/paymentreceiptsactions.ts
-
 "use server";
 
 import { API_BASE_URL } from "@/config/defaults";

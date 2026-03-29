@@ -66,10 +66,10 @@ const PurchaseOrderList: React.FC = () => {
   const [ordering, setOrdering] = useState<string>('-created_at');
 
   // Permission checks
-  const canView = can('view');
-  const canAdd = can('add');
-  const canEdit = can('edit');
-  const canDelete = can('delete');
+  const canView = can('view_purchaseorder');
+  const canAdd = can('add_purchaseorder');
+  const canEdit = can('change_purchaseorder');
+  const canDelete = can('delete_purchaseorder');
 
   const fetchOrders = useCallback(async (page: number, search: string, order: string) => {
     if (!canView) {
@@ -279,7 +279,7 @@ const PurchaseOrderList: React.FC = () => {
 
         <div className="flex items-center gap-2">
           {/* Create button - requires 'add' permission */}
-          <Can perform="add">
+          <Can perform="add_purchaseorder">
             <Link href="/Inventory/purchaseorder/create" passHref>
               <Button>
                 <PlusCircle className="mr-2 h-4 w-4" />
@@ -371,7 +371,7 @@ const PurchaseOrderList: React.FC = () => {
                           <DropdownMenuSeparator />
 
                           {/* View Details - requires 'view' permission */}
-                          <Can perform="view">
+                          <Can perform="view_purchaseorder">
                             <DropdownMenuItem asChild>
                               <Link href={`/Inventory/purchaseorder/${order.id}`}>
                                 <Eye className="mr-2 h-4 w-4" />
@@ -381,7 +381,7 @@ const PurchaseOrderList: React.FC = () => {
                           </Can>
 
                           {/* Update Order - requires 'edit' permission and non-completed/cancelled status */}
-                          <Can perform="edit">
+                          <Can perform="change_purchaseorder">
                             <DropdownMenuItem
                               onClick={() => openUpdateForm(order.id)}
                               disabled={order.status === "completed" || order.status === "cancelled"}
@@ -403,7 +403,7 @@ const PurchaseOrderList: React.FC = () => {
                           </Can>
 
                           {/* Cancel Order - requires 'delete' permission and ordered status */}
-                          <Can perform="delete">
+                          <Can perform="delete_purchaseorder">
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
                                 <DropdownMenuItem

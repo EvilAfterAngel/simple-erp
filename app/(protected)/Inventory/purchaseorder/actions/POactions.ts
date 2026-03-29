@@ -111,6 +111,14 @@ export const getPurchaseOrder = async (id: number): Promise<T.PurchaseOrder> => 
   return response.json();
 };
 
+export const getHydratedPurchaseOrderForPrint = async (
+  id: number,
+): Promise<T.HydratedPurchaseOrder> => {
+  const formattedEndpoint = ensureTrailingSlash(purchaseOrderEndpoint);
+  const response = await apiFetch(`${formattedEndpoint}${id}/`);
+  return response.json();
+};
+
 export const createPurchaseOrder = async (data: T.CreatePurchaseOrderPayload): Promise<T.PurchaseOrder> => {
   return createItem(purchaseOrderEndpoint, data, createPOSchema, [mainPath]);
 };

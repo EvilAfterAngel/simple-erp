@@ -211,7 +211,7 @@ const InvoiceList: React.FC = () => {
 
   // SOFT DELETE (Archive)
   const handleSoftDeleteInvoice = async (id: number, number: string) => {
-    if (!can('delete') && !isSuperuser) {
+    if (!can('delete_saleorder') && !isSuperuser) {
       toast.error("You do not have permission to archive invoices.");
       return;
     }
@@ -231,7 +231,7 @@ const InvoiceList: React.FC = () => {
 
   // RESTORE
   const handleRestoreInvoice = async (id: number, number: string) => {
-    if (!can('change') && !isSuperuser) {
+    if (!can('change_saleorder') && !isSuperuser) {
       toast.error("You do not have permission to restore invoices.");
       return;
     }
@@ -275,7 +275,7 @@ const InvoiceList: React.FC = () => {
 
   // CANCEL
   const handleCancelInvoice = async (id: number, number: string) => {
-    if (!can('change')) {
+    if (!can('change_saleorder')) {
       toast.error("You do not have permission to cancel invoices.");
       return;
     }
@@ -298,7 +298,7 @@ const InvoiceList: React.FC = () => {
     invoiceId: number,
     deliveryData: { delivery_charge: string; delivery_status: DeliveryStatus } // Changed to DeliveryStatus
   ) => {
-    if (!can('change')) {
+    if (!can('change_saleorder')) {
       toast.error("You do not have permission to edit invoices.");
       return;
     }
@@ -419,7 +419,7 @@ const InvoiceList: React.FC = () => {
             {showInactive ? "Showing Archived" : "Show Archived"}
           </Button>
 
-          {can('add') && (
+          {can('add_saleorder') && (
             <Link href="/Sale/invoice/create">
               <Button size="sm">
                 <PlusCircle className="mr-2 h-4 w-4" /> New Invoice
@@ -485,7 +485,7 @@ const InvoiceList: React.FC = () => {
                         </TableCell>
 
                         <TableCell>
-                          {can('view') && isActive ? (
+                          {can('view_saleorder') && isActive ? (
                             <Link
                               href={`/Sale/invoice/${invoice.id}`}
                               className="hover:underline font-medium text-blue-600"
@@ -553,7 +553,7 @@ const InvoiceList: React.FC = () => {
                               <DropdownMenuSeparator />
 
                               {/* View Details - Only for active invoices */}
-                              {can('view') && isActive && (
+                              {can('view_saleorder') && isActive && (
                                 <DropdownMenuItem asChild>
                                   <Link href={`/Sale/invoice/${invoice.id}`}>
                                     <Eye className="mr-2 h-4 w-4" />
@@ -563,7 +563,7 @@ const InvoiceList: React.FC = () => {
                               )}
 
                               {/* View PDF - Only for active invoices */}
-                              {can('view') && isActive && (
+                              {can('view_saleorder') && isActive && (
                                 <DropdownMenuItem asChild>
                                   <Link href={`/Sale/invoice/${invoice.id}/invoice-pdf-viewer`}>
                                     <FileText className="mr-2 h-4 w-4" />
@@ -573,7 +573,7 @@ const InvoiceList: React.FC = () => {
                               )}
 
                               {/* Edit Delivery - Only for active, non-cancelled invoices */}
-                              {can('change') && isActive && invoice.status !== 'cancelled' && (
+                              {can('change_saleorder') && isActive && invoice.status !== 'cancelled' && (
                                 <DropdownMenuItem
                                   onSelect={() => {
                                     setSelectedInvoiceForDelivery(invoice);
@@ -586,7 +586,7 @@ const InvoiceList: React.FC = () => {
                               )}
 
                               {/* Cancel Invoice - Only for active, non-completed/non-cancelled */}
-                              {can('change') && isActive &&
+                              {can('change_saleorder') && isActive &&
                                 invoice.status !== 'completed' &&
                                 invoice.status !== 'cancelled' && (
                                   <DropdownMenuItem
@@ -599,7 +599,7 @@ const InvoiceList: React.FC = () => {
                                 )}
 
                               {/* Restore - Only for inactive invoices */}
-                              {!isActive && can('change') && (
+                              {!isActive && can('change_saleorder') && (
                                 <DropdownMenuItem
                                   onSelect={() => handleRestoreInvoice(invoice.id, invoice.invoice_number)}
                                   className="text-green-600 focus:text-green-600"
@@ -610,7 +610,7 @@ const InvoiceList: React.FC = () => {
                               )}
 
                               {/* Soft Delete / Archive - For active invoices */}
-                              {isActive && can('delete') && (
+                              {isActive && can('delete_saleorder') && (
                                 <AlertDialog>
                                   <AlertDialogTrigger asChild>
                                     <DropdownMenuItem

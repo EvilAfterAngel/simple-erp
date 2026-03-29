@@ -1,124 +1,165 @@
-// app/(protected)/Sale/invoice-receipts/payment-receipts/actions/paymentreceiptsactions.ts
+"use client";
 
-'use server';
+import { useState, useEffect, useCallback } from "react";
+import { useAuth } from "@/context/AuthContext";
+import { toast } from "sonner";
+import { getPaymentReceipts } from "./actions/paymentreceiptsactions";
+import { PaymentReceipt } from "./types/paymentreceiptstypes";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Search, Loader2, FileText, MoreHorizontal } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
+import Link from "next/link";
+import { formatCurrency } from "@/lib/utils/utils";
 
-import { API_BASE_URL } from '@/config/defaults';
-import { getValidAccessToken } from '@/lib/auth';
-import type {
-    PaymentReceipt,
-    PaymentReceiptListResponse,
-    PaymentReceiptListQueryParams,
-    Invoice,
-    InvoiceItem
-} from './types/paymentreceiptstypes';
-import { getInvoiceById, getInvoiceItemsByInvoice } from '@/app/(protected)/Sale/invoice/actions/invoiceactions';
+const ITEMS_PER_PAGE = 10;
 
-const ensureTrailingSlash = (url: string) => url.endsWith('/') ? url : `${url}/`;
+export default function PaymentReceiptsList() {
+    const { can } = useAuth();
+    const [receipts, setReceipts] = useState<PaymentReceipt[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalCount, setTotalCount] = useState(0);
+    const [searchTerm, setSearchTerm] = useState("");
+    const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
 
-export interface PaginatedResponse<T> {
-    count: number;
-    next: string | null;
-    previous: string | null;
-    results: T[];
-}
+    // Debounce search
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearchTerm(searchTerm);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
 
-export interface HydratedReceipt extends PaymentReceipt {
-    invoice_details: Invoice | null;
-    invoice_items: InvoiceItem[];
-}
-
-async function handleApiError(response: Response): Promise<never> {
-    let errorMessage = `API Error: ${response.status} ${response.statusText}`;
-    try {
-        const errorData = await response.json();
-        if (response.status === 400 && typeof errorData === 'object' && errorData !== null) {
-            errorMessage = Object.entries(errorData)
-                .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`)
-                .join('; ');
-        } else {
-            errorMessage = errorData?.detail || JSON.stringify(errorData);
+    const fetchReceipts = useCallback(async (search: string, page: number) => {
+        setLoading(true);
+        try {
+            const data = await getPaymentReceipts({
+                page,
+                page_size: ITEMS_PER_PAGE,
+                search: search || undefined,
+            });
+            setReceipts(data.results);
+            setTotalCount(data.count);
+        } catch (error: any) {
+            toast.error("Failed to fetch payment receipts");
+            console.error(error);
+        } finally {
+            setLoading(false);
         }
-    } catch (e) { /* Fallback if the error response is not JSON */ }
-    throw new Error(errorMessage);
+    }, []);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [debouncedSearchTerm]);
+
+    useEffect(() => {
+        fetchReceipts(debouncedSearchTerm, currentPage);
+    }, [debouncedSearchTerm, currentPage, fetchReceipts]);
+
+    const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
+
+    return (
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-3">
+                <CardTitle className="text-lg">Payment Receipts</CardTitle>
+                <div className="relative w-64">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        placeholder="Search receipts..."
+                        className="pl-10"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                </div>
+            </CardHeader>
+            <CardContent className="p-0">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Receipt #</TableHead>
+                            <TableHead>Invoice #</TableHead>
+                            <TableHead>Customer</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead className="text-right">Amount</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {loading ? (
+                            <TableRow>
+                                <TableCell colSpan={6} className="text-center py-12">
+                                    <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+                                </TableCell>
+                            </TableRow>
+                        ) : receipts.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                                    No receipts found.
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            receipts.map((receipt) => (
+                                <TableRow key={receipt.id}>
+                                    <TableCell className="font-medium">{receipt.receipt_number}</TableCell>
+                                    <TableCell>{receipt.invoice_number}</TableCell>
+                                    <TableCell>{receipt.customer_name}</TableCell>
+                                    <TableCell>{new Date(receipt.payment_date).toLocaleDateString()}</TableCell>
+                                    <TableCell className="text-right font-semibold">
+                                        {formatCurrency(receipt.amount_paid)}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button variant="ghost" size="icon">
+                                                    <MoreHorizontal className="h-4 w-4" />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuItem asChild>
+                                                    <Link href={`/Sale/invoice-receipts/payment-receipts/${receipt.id}`}>
+                                                        <FileText className="mr-2 h-4 w-4" /> View Details
+                                                    </Link>
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                </Table>
+            </CardContent>
+            {totalPages > 1 && (
+                <CardFooter className="border-t py-4">
+                    <div className="flex items-center justify-between w-full">
+                        <p className="text-xs text-muted-foreground">
+                            Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, totalCount)} of {totalCount} receipts
+                        </p>
+                        <div className="flex gap-2">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={currentPage === 1}
+                                onClick={() => setCurrentPage(p => p - 1)}
+                            >
+                                Previous
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={currentPage === totalPages}
+                                onClick={() => setCurrentPage(p => p + 1)}
+                            >
+                                Next
+                            </Button>
+                        </div>
+                    </div>
+                </CardFooter>
+            )}
+        </Card>
+    );
 }
-
-async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
-    const accessToken = await getValidAccessToken();
-    if (!accessToken) throw new Error("Authentication failed: No access token.");
-
-    const headers = new Headers(options.headers || {});
-    headers.set('Authorization', `Bearer ${accessToken}`);
-
-    if (!(options.body instanceof FormData)) {
-        headers.set('Content-Type', 'application/json');
-    }
-    const cleanEndpoint = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
-    const url = `${API_BASE_URL}${cleanEndpoint}`;
-
-    const response = await fetch(url, {
-        ...options,
-        headers,
-        cache: 'no-store',
-    });
-
-    if (!response.ok) return handleApiError(response);
-    if (response.status === 204) return response;
-    return response;
-}
-
-async function fetchPaginatedData<T>(endpoint: string, params?: URLSearchParams): Promise<PaginatedResponse<T>> {
-    const response = await apiFetch(`${endpoint}?${params?.toString() || ''}`);
-    return response.json();
-}
-
-// --- API Endpoints ---
-const paymentReceiptsEndpoint = 'pos/payment-receipts/';
-
-// --- Payment Receipt Actions ---
-
-export const getPaymentReceipts = async (queryParams?: PaymentReceiptListQueryParams): Promise<PaymentReceiptListResponse> => {
-    const params = new URLSearchParams();
-    if (queryParams) {
-        Object.entries(queryParams).forEach(([key, value]) => {
-            if (value !== undefined && value !== null) {
-                params.append(key, String(value));
-            }
-        });
-    }
-    return fetchPaginatedData<PaymentReceipt>(paymentReceiptsEndpoint, params);
-};
-
-export const getPaymentReceiptById = async (id: number): Promise<PaymentReceipt> => {
-    const formattedEndpoint = ensureTrailingSlash(paymentReceiptsEndpoint);
-    const response = await apiFetch(`${formattedEndpoint}${id}/`);
-    return response.json();
-};
-
-export const getHydratedPaymentReceiptForPrint = async (id: number): Promise<HydratedReceipt> => {
-    try {
-        const paymentReceipt = await getPaymentReceiptById(id);
-        if (!paymentReceipt.invoice_id) {
-            return {
-                ...paymentReceipt,
-                invoice_details: null,
-                invoice_items: [],
-            };
-        }
-        const invoiceId = paymentReceipt.invoice_id;
-        const [invoiceDetails, invoiceItems] = await Promise.all([
-            getInvoiceById(invoiceId),
-            getInvoiceItemsByInvoice(invoiceId),
-        ]);
-
-        // FIX: Cast to the expected types
-        return {
-            ...paymentReceipt,
-            invoice_details: invoiceDetails as any, // Temporary cast
-            invoice_items: invoiceItems as any,     // Temporary cast
-        };
-
-    } catch (error) {
-        console.error(`Failed to fetch hydrated data for receipt ID ${id}:`, error);
-        throw new Error(`Failed to load necessary data for printing: ${error instanceof Error ? error.message : String(error)}`);
-    }
-};

@@ -1,6 +1,6 @@
 // app/(protected)/Sale/refund-receipts/refund-receipts/[id]/refund-pdf-viewer/page.tsx
 
-import { fetchLogoData } from '@/app/(protected)/PrintData/actions';
+import { fetchCompanyLogoData } from '@/app/(protected)/PrintData/actions';
 import RefundPdfViewerClient from './refund-pdf-viewer-client';
 import type { Metadata } from 'next';
 import { getHydratedRefundReceiptForPrint } from '../../actions/refundreceiptsactions';
@@ -27,7 +27,7 @@ export default async function Page({ params }: PageProps) {
     // Fetch the fully hydrated refund receipt and logo data on the server
     const [hydratedRefundReceipt, logoData] = await Promise.all([
       getHydratedRefundReceiptForPrint(id),
-      fetchLogoData(),
+      fetchCompanyLogoData(),
     ]);
 
     // Pass the complete data objects to the client component
