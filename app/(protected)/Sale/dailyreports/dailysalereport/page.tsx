@@ -2,7 +2,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import BreadCrumb from "@/components/BreadCrumb";
 import { AppSidebar } from "@/components/app-sidebar";
-import DailySalesReportPage from "./";
+import DailySalesReportPage from "./dailysalereport";
 
 
 

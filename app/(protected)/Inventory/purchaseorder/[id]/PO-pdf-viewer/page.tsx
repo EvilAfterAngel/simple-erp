@@ -1,8 +1,8 @@
 // app/(protected)/Inventory/purchaseorder/[id]/po-pdf-viewer/page.tsx
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
-import { getHydratedPurchaseOrderForPrint } from '../../actions/purchaseOrderActions';
-import { fetchLogoData } from '@/app/(protected)/PrintData/actions';
+import { getHydratedPurchaseOrderForPrint } from '../../actions/POactions';
+import { fetchCompanyLogoData } from '@/app/(protected)/PrintData/actions';
 import PurchaseOrderPdfViewerClient from './po-pdf-viewer-client';
 
 interface PurchaseOrderPdfViewerPageProps {
@@ -43,7 +43,7 @@ export default async function PurchaseOrderPdfViewerPage({ params }: PurchaseOrd
 
   const [purchaseOrder, logoData] = await Promise.all([
     getHydratedPurchaseOrderForPrint(poId),
-    fetchLogoData(),
+    fetchCompanyLogoData(),
   ]);
 
   if (!purchaseOrder) {

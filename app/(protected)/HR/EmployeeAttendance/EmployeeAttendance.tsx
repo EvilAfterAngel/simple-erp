@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useDebounce } from "use-debounce";
 import { toast } from "sonner";
-import { Loader2, Search } from "lucide-react";
+import { Loader2, Search, ShieldX } from "lucide-react";
 import Link from "next/link";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
@@ -14,8 +14,10 @@ import { getEmployeeAttendances } from '@/app/(protected)/HR/actions/HRactions';
 import { EmployeeListItem } from '@/app/(protected)/HR/types/HRtypes';
 import { getAllBranches } from '@/app/(protected)/Settings/branch/actions/Branchactions';
 import { Branch } from '@/app/(protected)/Settings/branch/types/branchtypes';
+import { useAuth } from "@/context/AuthContext";
 
 export default function EmployeeAttendance() {
+  const { can, loading: authLoading } = useAuth();
   const [employees, setEmployees] = useState<EmployeeListItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
@@ -145,6 +147,29 @@ export default function EmployeeAttendance() {
     const uniquePages = Array.from(new Set(pages));
     return uniquePages.filter(page => page >= 1 && page <= totalPages || page === -1 || page === -2);
   };
+
+  if (authLoading) {
+      return (
+          <div className="flex items-center justify-center h-screen">
+              <Loader2 className="h-8 w-8 animate-spin" />
+          </div>
+      );
+  }
+
+  if (!can('view_attendance')) {
+      return (
+          <div className="container mx-auto px-4 py-8 text-center">
+              <div className="inline-block p-8 border-dashed border-red-500 bg-red-50 rounded-lg">
+                  <ShieldX className="h-12 w-12 text-red-600 mx-auto mb-4" />
+                  <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>
+                  <p className="text-red-600 mt-2">You do not have permission to view attendance records.</p>
+                  <Link href="/dashboard">
+                      <Button className="mt-4" variant="outline">Go to Dashboard</Button>
+                  </Link>
+              </div>
+          </div>
+      );
+  }
 
   return (
     <div className="container mx-auto px-4 py-8">
